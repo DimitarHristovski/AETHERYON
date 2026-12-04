@@ -28,11 +28,16 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  accounts  Account[]
-  sessions  Session[]
-  roles     UserRole[]
-  auditLogs AuditLog[]
+  accounts    Account[]
+  sessions    Session[]
+  roles       UserRole[]
+  auditLogs   AuditLog[]
   loreReveals LoreReveal[]
+
+  assetVersionsCreated  AssetVersion[]    @relation("AssetVersionCreatedBy")
+  assetVersionsReviewed AssetVersion[]    @relation("AssetVersionReviewedBy")
+  batchesRequested      GenerationBatch[] @relation("BatchRequestedBy")
+  batchesApproved       GenerationBatch[] @relation("BatchApprovedBy")
 }
 
 /// Auth.js-compatible OAuth account link.
@@ -73,7 +78,7 @@ model Session {
 
 model VerificationToken {
   identifier String
-  token      String   @unique
+  token      String       @unique
   expires    DateTime
   purpose    TokenPurpose @default(EMAIL_VERIFICATION)
 
@@ -150,41 +155,42 @@ model Continent {
   visibility  Visibility @default(PUBLIC)
   planetId    String
 
-  planet       Planet    @relation(fields: [planetId], references: [id], onDelete: Restrict)
-  kingdoms     Kingdom[]
+  planet        Planet    @relation(fields: [planetId], references: [id], onDelete: Restrict)
+  kingdoms      Kingdom[]
   ancestralRace Race?
 
   @@index([planetId, visibility])
 }
 
 model Kingdom {
-  id          String     @id @default(cuid())
-  slug        String     @unique
-  name        String
-  capitalName String     @unique
-  terrain     String
-  identity    String
-  values      String[]
+  id             String     @id @default(cuid())
+  slug           String     @unique
+  name           String
+  capitalName    String     @unique
+  terrain        String
+  identity       String
+  values         String[]
   /// Heraldry descriptor (division, tinctures, charge) — validated by @aetheryon/lore schemas.
-  heraldry    Json
+  heraldry       Json
   /// Deep culture block when authored; versioned with contentVersion.
-  culture     Json?
+  culture        Json?
   contentVersion String
-  visibility  Visibility @default(PUBLIC)
-  continentId String
+  visibility     Visibility @default(PUBLIC)
+  continentId    String
 
-  continent  Continent         @relation(fields: [continentId], references: [id], onDelete: Restrict)
-  subrace    Subrace?
-  dialects   Dialect[]
-  provinces  Province[]
-  religions  KingdomReligion[]
+  continent Continent         @relation(fields: [continentId], references: [id], onDelete: Restrict)
+  subrace   Subrace?
+  dialects  Dialect[]
+  provinces Province[]
+  religions KingdomReligion[]
+  assets    Asset[]
 
   @@index([continentId, visibility])
 }
 
 model Province {
-  id        String   @id @default(cuid())
-  slug      String   @unique
+  id        String @id @default(cuid())
+  slug      String @unique
   name      String
   kingdomId String
 
@@ -195,8 +201,8 @@ model Province {
 }
 
 model Region {
-  id         String       @id @default(cuid())
-  slug       String       @unique
+  id         String @id @default(cuid())
+  slug       String @unique
   name       String
   provinceId String
 
@@ -281,14 +287,14 @@ model Subrace {
 }
 
 model Language {
-  id         String     @id @default(cuid())
-  slug       String     @unique
-  name       String     @unique
-  script     String
-  phonology  String
-  greeting   String
+  id              String     @id @default(cuid())
+  slug            String     @unique
+  name            String     @unique
+  script          String
+  phonology       String
+  greeting        String
   greetingMeaning String
-  visibility Visibility @default(PUBLIC)
+  visibility      Visibility @default(PUBLIC)
 
   race     Race?
   dialects Dialect[]
@@ -336,17 +342,17 @@ model KingdomReligion {
 // ───────────────────────── Lore & the divine ─────────────────────────
 
 model LoreEntry {
-  id         String     @id @default(cuid())
-  slug       String     @unique
-  title      String
-  category   String // races, kingdoms, history, magic, divine…
-  body       String
-  visibility Visibility
+  id             String     @id @default(cuid())
+  slug           String     @unique
+  title          String
+  category       String // races, kingdoms, history, magic, divine…
+  body           String
+  visibility     Visibility
   /// Narrative trigger key that may reveal this entry (DISCOVERABLE / RESTRICTED).
-  revealKey  String?
+  revealKey      String?
   contentVersion String
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
 
   reveals LoreReveal[]
 
@@ -408,4 +414,183 @@ model DivineEncounter {
   being DivineBeing @relation(fields: [divineBeingId], references: [id], onDelete: Cascade)
 
   @@index([divineBeingId, enabled])
+}
+
+// ───────────────────────── Visual assets ─────────────────────────
+// Metadata only; files live in S3-compatible storage under keys from @aetheryon/asset-engine.
+
+enum AssetCollection {
+  SUBRACE
+  AEVARYN
+  VAEL_UNAR
+}
+
+/// One catalog slot (+ tier + view) of one collection. Versions hold the actual images.
+model Asset {
+  id                 String          @id @default(cuid())
+  collection         AssetCollection @default(SUBRACE)
+  /// Kingdom slug for SUBRACE assets; "aevaryn" / "vael-unar" for sealed collections.
+  scopeKey           String
+  kingdomId          String?
+  group              String // catalog group, e.g. "buildings"
+  slot               String // catalog slot key, e.g. "castle"
+  /// 0 = not tiered; 1–5 = building upgrade tier.
+  tier               Int             @default(0)
+  /// "master" = canonical three-quarter view; others: front, side, rear, top-down, anim:<state>.
+  view               String          @default("master")
+  name               String
+  description        String?
+  visibility         Visibility      @default(PUBLIC)
+  publishedVersionId String?         @unique
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  kingdom          Kingdom?          @relation(fields: [kingdomId], references: [id], onDelete: Restrict)
+  versions         AssetVersion[]    @relation("AssetVersions")
+  publishedVersion AssetVersion?     @relation("PublishedVersion", fields: [publishedVersionId], references: [id], onDelete: SetNull)
+  jobs             GenerationJob[]
+  links            AssetEntityLink[]
+
+  @@unique([scopeKey, group, slot, tier, view])
+  @@index([kingdomId, group])
+  @@index([collection, visibility])
+}
+
+enum AssetVersionStatus {
+  GENERATED
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum AssetSource {
+  GENERATED
+  UPLOADED
+}
+
+model AssetVersion {
+  id              String             @id @default(cuid())
+  assetId         String
+  version         Int
+  status          AssetVersionStatus @default(IN_REVIEW)
+  source          AssetSource
+  provider        String? // "openai", "comfyui", "upload"…
+  model           String?
+  seed            BigInt?
+  prompt          String?
+  negativePrompt  String?
+  /// Hash of prompt-engine inputs (asset-engine inputHash) and the engine version used.
+  promptHash      String?
+  engineVersion   String?
+  referenceImages String[]
+  storageKey      String             @unique
+  format          String // png, webp, avif
+  width           Int
+  height          Int
+  background      String // transparent | opaque
+  fileBytes       Int
+  /// Perceptual hash for duplicate detection across subraces.
+  perceptualHash  String?
+  rarity          String?
+  animationState  String?
+  /// Building footprint in tiles, e.g. { "w": 3, "h": 3 }.
+  footprint       Json?
+  gameplayScale   Float?
+  costCents       Int                @default(0)
+  /// Results of automated checks (dimensions, alpha, cropping, banned terms).
+  checks          Json?
+  reviewNotes     String?
+  createdById     String?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  createdAt       DateTime           @default(now())
+
+  asset       Asset          @relation("AssetVersions", fields: [assetId], references: [id], onDelete: Cascade)
+  publishedOf Asset?         @relation("PublishedVersion")
+  createdBy   User?          @relation("AssetVersionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedBy  User?          @relation("AssetVersionReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  job         GenerationJob?
+
+  @@unique([assetId, version])
+  @@index([status, createdAt])
+  @@index([perceptualHash])
+}
+
+/// Assigns an asset to a game entity (building type, creature species, unit, item…).
+model AssetEntityLink {
+  assetId    String
+  entityType String
+  entityId   String
+  role       String @default("primary") // primary, icon, portrait, sprite…
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([assetId, entityType, entityId, role])
+  @@index([entityType, entityId])
+}
+
+enum BatchStatus {
+  AWAITING_APPROVAL
+  APPROVED
+  RUNNING
+  DONE
+  CANCELLED
+}
+
+/// Paid generation never starts until an administrator approves the batch and its spend cap.
+model GenerationBatch {
+  id                 String      @id @default(cuid())
+  title              String
+  status             BatchStatus @default(AWAITING_APPROVAL)
+  provider           String
+  model              String
+  estimatedCostCents Int
+  maxCostCents       Int
+  spentCostCents     Int         @default(0)
+  concurrency        Int         @default(2)
+  requestedById      String
+  approvedById       String?
+  approvedAt         DateTime?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  requestedBy User            @relation("BatchRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy  User?           @relation("BatchApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  jobs        GenerationJob[]
+
+  @@index([status, createdAt])
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+model GenerationJob {
+  id              String    @id @default(cuid())
+  batchId         String
+  assetId         String
+  status          JobStatus @default(QUEUED)
+  /// Full prompt-engine request + result snapshot, so a job can be replayed exactly.
+  request         Json
+  /// Prevents the same generation from being charged twice on retry.
+  idempotencyKey  String    @unique
+  attempts        Int       @default(0)
+  costCents       Int       @default(0)
+  error           String?
+  resultVersionId String?   @unique
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  createdAt       DateTime  @default(now())
+
+  batch         GenerationBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  asset         Asset           @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  resultVersion AssetVersion?   @relation(fields: [resultVersionId], references: [id], onDelete: SetNull)
+
+  @@index([batchId, status])
+  @@index([assetId])
 }

@@ -1,0 +1,256 @@
+{
+  "foundation": {
+    "race": "abyssals",
+    "essence": "Mystery beyond reality; impossible geometry made of stone, dream and void, never metal tech",
+    "anatomy": "Unusual and varied: tentacles, many eyes, shifting or shapeless forms",
+    "architecture": "Impossible stone temples, distorted citadels, floating structures",
+    "avoid": [
+      "sci-fi aliens",
+      "spaceships",
+      "metal panels",
+      "neon circuitry"
+    ]
+  },
+  "subraces": {
+    "xal-vorn": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#0a0a14",
+        "secondary": "#3a3a5a",
+        "accent": "#9ad0ff"
+      },
+      "materials": [
+        "void-stone",
+        "black glass",
+        "silence"
+      ],
+      "architecture": "Hollow cathedrals around a central emptiness",
+      "anatomy": "Featureless dark humanoids, faint starlight within",
+      "attire": "Robes that seem to have no edges",
+      "magic": "Void absorption, dimming light",
+      "flora": "No living plants; drifting motes of pale void-dust",
+      "fauna": "Void wisps",
+      "atmosphere": "Profound silence"
+    },
+    "xal-goth": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#3a2a4a",
+        "secondary": "#2a4a3a",
+        "accent": "#d0ff6a"
+      },
+      "materials": [
+        "wet stone",
+        "coral-like growths",
+        "bone"
+      ],
+      "architecture": "Organic-looking eldritch temples",
+      "anatomy": "Tentacled faces, many eyes",
+      "attire": "Priestly robes with pact sigils",
+      "magic": "Sickly green eldritch light",
+      "flora": "Fungal growths",
+      "fauna": "Tentacled beasts",
+      "atmosphere": "Unsettling and damp"
+    },
+    "xal-theris": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#2a3a6a",
+        "secondary": "#6a4a8a",
+        "accent": "#f0f0ff"
+      },
+      "materials": [
+        "portal stone",
+        "silver",
+        "blue crystal"
+      ],
+      "architecture": "Ring-gates and toll-towers along rifts",
+      "anatomy": "Tall, translucent edges, flickering",
+      "attire": "Travel cloaks, key-sigils",
+      "magic": "Portal rings in blue-white",
+      "flora": "Rift blooms",
+      "fauna": "Rift moths",
+      "atmosphere": "Crossroads of worlds"
+    },
+    "xal-nul": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#e0e0e0",
+        "secondary": "#8a8a8a",
+        "accent": "#2a2a2a"
+      },
+      "materials": [
+        "grey stone",
+        "lead",
+        "dead glass"
+      ],
+      "architecture": "Plain grey stasis fortresses that dampen magic",
+      "anatomy": "Grey, expressionless, colour-drained",
+      "attire": "Plain grey wraps",
+      "magic": "Anti-magic greyness, colour drain",
+      "flora": "Grey grass",
+      "fauna": "Almost no animals; silent grey wading birds",
+      "atmosphere": "Muted, colourless"
+    },
+    "xal-morath": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#6a4a8a",
+        "secondary": "#a8d0e0",
+        "accent": "#f0d0f0"
+      },
+      "materials": [
+        "dream-mist",
+        "soft stone",
+        "silk"
+      ],
+      "architecture": "Hazy towers that seem half-remembered",
+      "anatomy": "Soft-featured, moth-like antennae",
+      "attire": "Gauzy pastel robes",
+      "magic": "Pastel dream-mist",
+      "flora": "Sleep flowers",
+      "fauna": "Dream moths",
+      "atmosphere": "Drowsy haze"
+    },
+    "xal-zith": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#4a2a5a",
+        "secondary": "#1a1a2a",
+        "accent": "#6af0d0"
+      },
+      "materials": [
+        "cavern stone",
+        "brain-coral stone",
+        "crystal"
+      ],
+      "architecture": "Hive-like cavern cities with linked chambers",
+      "anatomy": "Tentacled mouths, enlarged craniums",
+      "attire": "Collared robes",
+      "magic": "Teal psychic waves",
+      "flora": "Cave lichen",
+      "fauna": "Thrall beasts",
+      "atmosphere": "Collective hum"
+    },
+    "xal-noct": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#0a0a1a",
+        "secondary": "#2a2a3a",
+        "accent": "#d4b04a"
+      },
+      "materials": [
+        "lightless stone",
+        "gold lamps",
+        "black silk"
+      ],
+      "architecture": "Vigil-towers with lamps pointed at empty sky",
+      "anatomy": "Dark skin with empty star-socket markings",
+      "attire": "Mourning robes, gold lamps",
+      "magic": "Tiny gold lights in darkness",
+      "flora": "Night reeds",
+      "fauna": "Blind birds",
+      "atmosphere": "Starless mourning"
+    },
+    "xal-khaos": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#2a2a2a",
+        "secondary": "#8a5a2a",
+        "accent": "#e0e0e0"
+      },
+      "materials": [
+        "crumbling stone",
+        "rust-coloured sand",
+        "ash"
+      ],
+      "architecture": "Ruins built to decay gracefully",
+      "anatomy": "Bodies slowly flaking into dust",
+      "attire": "Fraying robes",
+      "magic": "Entropy dust, decay",
+      "flora": "Withered plants",
+      "fauna": "Dust motes",
+      "atmosphere": "Gentle ending"
+    },
+    "xal-veris": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#5ab4c9",
+        "secondary": "#c95ab4",
+        "accent": "#f0f05a"
+      },
+      "materials": [
+        "shifting stone",
+        "mirror",
+        "prism"
+      ],
+      "architecture": "Rearranging archipelago, upside-down towers",
+      "anatomy": "Faces shifting between expressions",
+      "attire": "Colour-changing cloth",
+      "magic": "Prismatic reality bends",
+      "flora": "Impossible flowers",
+      "fauna": "Shifting creatures",
+      "atmosphere": "Playful impossibility"
+    },
+    "xal-chron": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#2a3a5a",
+        "secondary": "#c9b46a",
+        "accent": "#e0f0ff"
+      },
+      "materials": [
+        "hourglass sand",
+        "bronze",
+        "aged stone"
+      ],
+      "architecture": "Spire with rooms existing at different moments",
+      "anatomy": "Afterimages trailing movement",
+      "attire": "Bronze-trimmed robes, sand vials",
+      "magic": "Golden time-ripples, slowed motion",
+      "flora": "Plants in different seasons at once",
+      "fauna": "Time-echo birds",
+      "atmosphere": "Moments overlapping"
+    },
+    "xal-orr": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#4a8a9a",
+        "secondary": "#1a2a3a",
+        "accent": "#b46ad0"
+      },
+      "materials": [
+        "liquid stone",
+        "water",
+        "glass"
+      ],
+      "architecture": "Flowing coastal structures that reshape with tides",
+      "anatomy": "Fluid bodies, temporary features",
+      "attire": "None or mimicked clothing",
+      "magic": "Violet shape-shifting flux",
+      "flora": "Tidal plants",
+      "fauna": "Mimic fish",
+      "atmosphere": "Fluid, curious"
+    },
+    "xal-azoth": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#0a0505",
+        "secondary": "#4a0a14",
+        "accent": "#e0c04a"
+      },
+      "materials": [
+        "primordial stone",
+        "bone",
+        "deep earth"
+      ],
+      "architecture": "Vast sunken pits with ancient monoliths",
+      "anatomy": "Colossal, many-limbed, ancient",
+      "attire": "Offerings draped upon them",
+      "magic": "Overwhelming dread aura",
+      "flora": "Nothing grows; black glassy earth around the pits",
+      "fauna": "Lesser horrors",
+      "atmosphere": "Ancient dread"
+    }
+  }
+}

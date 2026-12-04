@@ -1,0 +1,254 @@
+{
+  "foundation": {
+    "race": "demons",
+    "essence": "Ambition and contract; sigils, clauses and personal sovereignty shape every form",
+    "anatomy": "Supernatural and varied: some horned, some winged, some neither; not all red, not all fiery",
+    "architecture": "Obsidian fortresses, contract-inscribed halls, infernal temples",
+    "avoid": [
+      "every demon red and horned",
+      "fire on every subrace"
+    ]
+  },
+  "subraces": {
+    "infernak": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#8e1b1b",
+        "secondary": "#1a1414",
+        "accent": "#d4a83a"
+      },
+      "materials": [
+        "obsidian",
+        "red gold",
+        "sigil-etched basalt"
+      ],
+      "architecture": "Court-palaces with contract-inscribed walls and endless audience halls",
+      "anatomy": "Tall, crimson-skinned, curling ram horns",
+      "attire": "Brocade court robes, gold sigil chains",
+      "magic": "Infernal fire in gold-edged red",
+      "flora": "Ember thorns",
+      "fauna": "Hellhounds",
+      "atmosphere": "Grand, hot, courtly intrigue"
+    },
+    "impyrion": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#c2552a",
+        "secondary": "#3a2a1a",
+        "accent": "#8ad94a"
+      },
+      "materials": [
+        "clay",
+        "parchment stacks",
+        "brass"
+      ],
+      "architecture": "Crooked warrens of tiny chambers stacked with scrolls and letters",
+      "anatomy": "Small winged imps, big ears, quick hands",
+      "attire": "Clerk's sleeves, ink-stained aprons, message satchels",
+      "magic": "Small green-orange sparks, teleport puffs",
+      "flora": "Sulphur moss",
+      "fauna": "Messenger bats",
+      "atmosphere": "Busy, chattering, cramped"
+    },
+    "hellspire": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#3a1a1a",
+        "secondary": "#8a8f96",
+        "accent": "#ff6a2a"
+      },
+      "materials": [
+        "iron",
+        "volcanic stone",
+        "chains"
+      ],
+      "architecture": "A single colossal tiered spire-fortress, each level a rank",
+      "anatomy": "Muscular soldiers with backward horns and armoured hides",
+      "attire": "Ranked spiked plate, rank sigils on pauldrons",
+      "magic": "Orange war-flames, rank auras",
+      "flora": "Ash fields and iron-thorn hedges",
+      "fauna": "War-lizards",
+      "atmosphere": "Martial, endless ascent"
+    },
+    "sanguorath": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#5a0a1a",
+        "secondary": "#2a1a2a",
+        "accent": "#e8c0a0"
+      },
+      "materials": [
+        "bloodstone",
+        "bone",
+        "silk"
+      ],
+      "architecture": "Marsh palaces with blood-pools and pact-altars",
+      "anatomy": "Pallid with dark veins, crimson lips, luxurious hair",
+      "attire": "Silk wraps, bloodstone jewellery",
+      "magic": "Dark blood ribbons, binding pacts",
+      "flora": "Bloodreeds",
+      "fauna": "Leeches, crimson herons",
+      "atmosphere": "Decadent, humid, red mist"
+    },
+    "umbra-gor": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#0f0f14",
+        "secondary": "#2a2a4a",
+        "accent": "#9a7af0"
+      },
+      "materials": [
+        "shadow-glass",
+        "black stone",
+        "smoke"
+      ],
+      "architecture": "A dusk-only city whose outlines blur at the edges",
+      "anatomy": "Shadow-bodied, featureless faces with violet eyes",
+      "attire": "Living shadow cloaks",
+      "magic": "Violet-black shadow tendrils, no fire at all",
+      "flora": "Shadow ivy",
+      "fauna": "Shade cats",
+      "atmosphere": "Perpetual dusk, total privacy"
+    },
+    "khaorath": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#6a2a8a",
+        "secondary": "#e0a020",
+        "accent": "#20c0a0"
+      },
+      "materials": [
+        "shifting stone",
+        "mismatched tiles",
+        "glass"
+      ],
+      "architecture": "A capital that rearranges itself, mismatched impossible angles",
+      "anatomy": "Asymmetric bodies, mismatched limbs and eyes",
+      "attire": "Patchwork of colours and styles",
+      "magic": "Multicoloured chaos bursts",
+      "flora": "Mutating flowers",
+      "fauna": "Chimeric critters",
+      "atmosphere": "Vivid, unpredictable, playful"
+    },
+    "dreadrealm": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#2a1a3a",
+        "secondary": "#6a6a8a",
+        "accent": "#e8e8ff"
+      },
+      "materials": [
+        "dream-stone",
+        "mist",
+        "mirror"
+      ],
+      "architecture": "Dream-palaces with stairs to nowhere and mirrored corridors",
+      "anatomy": "Tall thin figures with elongated fingers and shifting faces",
+      "attire": "Tattered night-coloured robes",
+      "magic": "Pale nightmare mist, fear illusions",
+      "flora": "Sleep-poppies",
+      "fauna": "Nightmare steeds",
+      "atmosphere": "Dreamlike, unsettling"
+    },
+    "frozen-abyss": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#a8c8e0",
+        "secondary": "#1a2a3a",
+        "accent": "#c02a2a"
+      },
+      "materials": [
+        "abyssal ice",
+        "black iron",
+        "frozen bone"
+      ],
+      "architecture": "Glacial fortresses with galleries of frozen prisoners",
+      "anatomy": "Blue-white skin, icicle horns, cold breath",
+      "attire": "Frost-plate, fur-less icy robes",
+      "magic": "Freezing chains, frost curses",
+      "flora": "Ice thorns",
+      "fauna": "Frost hellhounds",
+      "atmosphere": "Silent cold cruelty"
+    },
+    "pestiloria": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#6a7a2a",
+        "secondary": "#4a3a2a",
+        "accent": "#e0d060"
+      },
+      "materials": [
+        "rotting wood",
+        "clay jars",
+        "bone"
+      ],
+      "architecture": "Hospice-temples with herb gardens and specimen jars",
+      "anatomy": "Bloated or gaunt, sores, insect companions",
+      "attire": "Plague-doctor-style robes and beaked masks",
+      "magic": "Yellow-green miasma, insect swarms",
+      "flora": "Fungal blooms",
+      "fauna": "Flies, rats",
+      "atmosphere": "Humid decay, clinical calm"
+    },
+    "soulmaw": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#1a1a2a",
+        "secondary": "#4a3a6a",
+        "accent": "#6ad0ff"
+      },
+      "materials": [
+        "dark crystal",
+        "soul-glass",
+        "black iron"
+      ],
+      "architecture": "Market-temples with soul-glass display vaults",
+      "anatomy": "Wide-mouthed, gaunt, glowing blue in the throat",
+      "attire": "Merchant robes with soul-glass pendants",
+      "magic": "Pale blue soul-drain streams",
+      "flora": "Glass flowers",
+      "fauna": "Soul moths",
+      "atmosphere": "Hushed trading halls"
+    },
+    "velmoria": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#8a2a5a",
+        "secondary": "#f0d9e0",
+        "accent": "#d4a83a"
+      },
+      "materials": [
+        "rose marble",
+        "silk",
+        "gold"
+      ],
+      "architecture": "Pleasure-courts, fountains and perfumed gardens",
+      "anatomy": "Beautiful, subtle horns, captivating eyes",
+      "attire": "Elegant silks, gold jewellery",
+      "magic": "Pink-gold charm auras, scent-magic",
+      "flora": "Roses, jasmine",
+      "fauna": "Peacocks, songbirds",
+      "atmosphere": "Seductive warmth"
+    },
+    "nathrazar": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#1a1a1a",
+        "secondary": "#4a1a3a",
+        "accent": "#c0c0d0"
+      },
+      "materials": [
+        "basalt",
+        "dark steel",
+        "map-vellum"
+      ],
+      "architecture": "War-rooms in basalt citadels with vast strategy tables",
+      "anatomy": "Tall, bat-winged, long faces, calculating eyes",
+      "attire": "Dark steel armour, long military coats",
+      "magic": "Silver-violet command sigils, sleep curses",
+      "flora": "Barren basalt with sparse black lichen",
+      "fauna": "Gargoyles",
+      "atmosphere": "Cold strategy, long shadows"
+    }
+  }
+}

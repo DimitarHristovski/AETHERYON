@@ -1,0 +1,58 @@
+{
+  "kingdom": "valdoria",
+  "racialResource": "royal-influence",
+  "startingResources": { "gold": 200, "wood": 150, "stone": 60, "food": 250, "iron": 0, "mana": 0, "royal-influence": 10 },
+  "start": {
+    "building": "town-hall",
+    "units": [
+      { "unit": "worker", "count": 5 },
+      { "unit": "scout", "count": 2 }
+    ]
+  },
+  "buildings": [
+    {
+      "id": "town-hall",
+      "name": "Town Hall",
+      "category": "government",
+      "footprint": { "w": 4, "h": 4 },
+      "maxHealth": 2400,
+      "visionTiles": 10,
+      "populationCapacity": 10,
+      "cost": { "wood": 400, "stone": 200, "gold": 100 },
+      "buildSeconds": 120,
+      "age": 1,
+      "assetKey": "humans/imperial-humans/buildings/town-hall",
+      "description": "Seat of the settlement's reeve under the Valdorian crown; stores goods and trains workers."
+    }
+  ],
+  "units": [
+    {
+      "id": "worker",
+      "name": "Valdorian Freeholder",
+      "role": "worker",
+      "maxHealth": 60,
+      "speed": 2200,
+      "visionTiles": 5,
+      "carryCapacity": 10,
+      "populationCost": 1,
+      "cost": { "food": 50 },
+      "trainSeconds": 15,
+      "assetKey": "humans/imperial-humans/units/worker",
+      "description": "Freeholders farm, fell timber, quarry stone and raise the buildings of the realm."
+    },
+    {
+      "id": "scout",
+      "name": "Crown Outrider",
+      "role": "scout",
+      "maxHealth": 80,
+      "speed": 4200,
+      "visionTiles": 9,
+      "carryCapacity": 0,
+      "populationCost": 1,
+      "cost": { "food": 60, "gold": 30 },
+      "trainSeconds": 20,
+      "assetKey": "humans/imperial-humans/units/scout",
+      "description": "Light riders who chart the land around the settlement and watch for raiders."
+    }
+  ]
+}

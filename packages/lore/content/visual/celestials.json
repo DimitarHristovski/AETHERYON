@@ -1,0 +1,254 @@
+{
+  "foundation": {
+    "race": "celestials",
+    "essence": "Different interpretations of the divine: duty, zeal, mercy, dissent; powerful but not gods",
+    "anatomy": "Luminous humanoids, most winged, 1.8–2.3 m; wing count and form differ by kind",
+    "architecture": "White marble sanctuaries, golden palaces, enchanted floating temples",
+    "avoid": [
+      "identical white-and-gold angels",
+      "halos on every unit"
+    ]
+  },
+  "subraces": {
+    "aurelia": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#f2efe6",
+        "secondary": "#d4b04a",
+        "accent": "#7ab4e0"
+      },
+      "materials": [
+        "white marble",
+        "gold",
+        "cloud-stone"
+      ],
+      "architecture": "Floating choir-temples linked by light bridges",
+      "anatomy": "Feathered white wings, serene faces",
+      "attire": "Flowing white robes, gold circlets",
+      "magic": "Soft golden healing light",
+      "flora": "White lilies",
+      "fauna": "Doves, white stags",
+      "atmosphere": "Sunlit clouds, choral calm"
+    },
+    "archalion": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#d4a83a",
+        "secondary": "#2a3f7a",
+        "accent": "#f2f2f2"
+      },
+      "materials": [
+        "gilded steel",
+        "marble",
+        "sunstone"
+      ],
+      "architecture": "Fortress-cathedrals with war banners",
+      "anatomy": "Tall, broad wings, commanding stature",
+      "attire": "Gold-blue plate, winged helms",
+      "magic": "Radiant sword-light",
+      "flora": "Laurel groves and white oaks",
+      "fauna": "Griffins",
+      "atmosphere": "Martial grandeur"
+    },
+    "seraphor": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#ffcc33",
+        "secondary": "#c22a1a",
+        "accent": "#fff6e0"
+      },
+      "materials": [
+        "burning gold",
+        "fire-opal",
+        "white stone"
+      ],
+      "architecture": "Flame sanctuaries with eternal braziers",
+      "anatomy": "Six wings of flame-edged feathers, eyes like embers",
+      "attire": "Minimal, wrapped in their own wings",
+      "magic": "Purifying white-gold fire",
+      "flora": "Fire-blossoms",
+      "fauna": "Phoenixes",
+      "atmosphere": "Blazing holy heat"
+    },
+    "cheruvia": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#e0e8d0",
+        "secondary": "#3a6a3a",
+        "accent": "#d4b04a"
+      },
+      "materials": [
+        "green marble",
+        "bronze",
+        "garden stone"
+      ],
+      "architecture": "Walled sacred gardens and sealed vault gates",
+      "anatomy": "Many-eyed wings, four faces on elders",
+      "attire": "Bronze guardian armour, key-chains",
+      "magic": "Watching-eye wards",
+      "flora": "Sacred garden trees",
+      "fauna": "Lions, eagles, oxen",
+      "atmosphere": "Hushed vigilance"
+    },
+    "nephalor": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#c2b49a",
+        "secondary": "#8a2a2a",
+        "accent": "#e8d080"
+      },
+      "materials": [
+        "mortal stone",
+        "timber",
+        "marble trim"
+      ],
+      "architecture": "Mixed mortal-celestial towns; marble on timber frames",
+      "anatomy": "Near-human, small or partial wings, faint glow",
+      "attire": "Practical mortal clothing with celestial accents",
+      "magic": "Warm amber half-light",
+      "flora": "Farmland, orchards",
+      "fauna": "Horses, hawks",
+      "atmosphere": "Belonging between worlds"
+    },
+    "dawnspire": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#f0a060",
+        "secondary": "#7ac0e0",
+        "accent": "#fff0d0"
+      },
+      "materials": [
+        "rose quartz",
+        "pale gold",
+        "seashell stone"
+      ],
+      "architecture": "East-facing dawn towers and herald balconies",
+      "anatomy": "Rosy skin, pastel wings",
+      "attire": "Pink and gold herald robes",
+      "magic": "Sunrise glow, renewal blooms",
+      "flora": "Morning glories",
+      "fauna": "Larks, flamingos and dawn herons",
+      "atmosphere": "Perpetual sunrise"
+    },
+    "stellaris": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#1a2a5a",
+        "secondary": "#e0e0ff",
+        "accent": "#ffd060"
+      },
+      "materials": [
+        "star-marble",
+        "silver",
+        "meteorite"
+      ],
+      "architecture": "Observatory citadels with orreries of floating stone",
+      "anatomy": "Dark star-flecked skin, translucent wings",
+      "attire": "Constellation robes",
+      "magic": "Starfall light",
+      "flora": "Night blooms",
+      "fauna": "Star moths",
+      "atmosphere": "Clear star-strewn night"
+    },
+    "solarium": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#ffb020",
+        "secondary": "#a83a1a",
+        "accent": "#fff8e0"
+      },
+      "materials": [
+        "sun-gold",
+        "sandstone",
+        "bronze"
+      ],
+      "architecture": "Sun-crusader fortresses in bright desert",
+      "anatomy": "Golden-skinned, flame-like wings",
+      "attire": "Bronze sun-plate, red tabards",
+      "magic": "Searing sunbeams",
+      "flora": "Desert palms",
+      "fauna": "Sun-lions",
+      "atmosphere": "Harsh bright noon"
+    },
+    "lunarium": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#c0c8e0",
+        "secondary": "#2a3a6a",
+        "accent": "#e0f0ff"
+      },
+      "materials": [
+        "moon-marble",
+        "pearl",
+        "silver"
+      ],
+      "architecture": "Island infirmaries with moonlit cloisters",
+      "anatomy": "Silver-pale, moth-like soft wings",
+      "attire": "Silver-blue healer robes",
+      "magic": "Cool silver healing light",
+      "flora": "Moonflowers",
+      "fauna": "Owls, white hares",
+      "atmosphere": "Calm moonlit seas"
+    },
+    "ascendria": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#d9d0c0",
+        "secondary": "#5a7a9a",
+        "accent": "#d4a83a"
+      },
+      "materials": [
+        "mixed stone",
+        "gold",
+        "glass"
+      ],
+      "architecture": "A city climbing one endless stair, each landing a different culture",
+      "anatomy": "Former mortals of every race with newly grown wings",
+      "attire": "Varied, marked by ascension sigils",
+      "magic": "Rising light motes",
+      "flora": "Varied by landing",
+      "fauna": "Creatures brought by ascendants of every land",
+      "atmosphere": "Aspiration and effort"
+    },
+    "sanctum": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#e0e0e8",
+        "secondary": "#3a5a8a",
+        "accent": "#c0a060"
+      },
+      "materials": [
+        "white granite",
+        "steel",
+        "bronze"
+      ],
+      "architecture": "Unbroken bastion walls, shield-halls",
+      "anatomy": "Broad armoured guardians, folded wings",
+      "attire": "Heavy blue-white plate, tower shields",
+      "magic": "Protective light barriers",
+      "flora": "Hardy shrubs",
+      "fauna": "Guardian hounds",
+      "atmosphere": "Steadfast, defensive"
+    },
+    "exilium": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#3a3a3a",
+        "secondary": "#e0e0e0",
+        "accent": "#c02a2a"
+      },
+      "materials": [
+        "ash-grey marble",
+        "black iron",
+        "broken gold"
+      ],
+      "architecture": "Cracked halo-towers, reused celestial ruins",
+      "anatomy": "Grey or black wings, scarred halos",
+      "attire": "Dark robes with torn gold trim",
+      "magic": "Grey-red defiant light",
+      "flora": "Ash trees",
+      "fauna": "Crows, grey owls and feral griffins",
+      "atmosphere": "Defiant twilight"
+    }
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "foundation": {
+    "race": "elves",
+    "essence": "Ancient grace; every line flows, every material is cultivated rather than merely built",
+    "anatomy": "Slender, long-limbed, 1.7–2.0 m, pointed ears whose length and angle vary by subrace",
+    "architecture": "Organic curves, slender towers, materials shaped by magic over centuries",
+    "avoid": ["identical blonde elves", "generic leaf armour on every subrace"]
+  },
+  "subraces": {
+    "aelthalas": {
+      "detail": "complete",
+      "palette": { "primary": "#f2ede1", "secondary": "#c9a227", "accent": "#7b54c4" },
+      "materials": ["white marble", "gold leaf", "arcane crystal"],
+      "architecture": "Tall elegant white towers with golden roofs, crystal-capped spires and cliffside archive halls",
+      "anatomy": "Very tall and willowy, long swept-back ears, luminous pale eyes",
+      "attire": "Refined layered silks, elegant fitted armour, intricate magical jewellery",
+      "magic": "Gold, ivory and violet arcane light in precise layered sigils",
+      "flora": "Silver-leaf birches, white roses, cultivated crystal blossoms",
+      "fauna": "Auric griffins, crystal lions, mana serpents",
+      "atmosphere": "Clear sea-light on white cliffs, serene and ancient",
+      "more": {
+        "roofs": "Golden tapering roofs with crystal finials",
+        "doorsAndWindows": "Pointed ogee arches, gold filigree screens, crystal panes",
+        "ornaments": "Silverleaf calligraphy friezes, crescent-and-tower motifs",
+        "religiousSymbols": "The Eternal Tree inscribed within a circle of stars",
+        "armor": "Gilded white-steel spellblade armour with violet crystal focus stones",
+        "weapons": "Slender curved spellblades, crystal-tipped staves, white-wood longbows",
+        "face": "Long oval faces, high arched brows, calm expressions",
+        "skin": "Porcelain to warm ivory",
+        "hair": "Long, silver-gold or platinum, braided with gold wire",
+        "patterns": "Interlocking leaf-and-star filigree",
+        "nativeCreatures": ["Auric Griffin", "Crystal Lion", "Mana Serpent", "Ivory Phoenix", "Sunwing Stag", "Arcane Lynx"],
+        "military": "Royal spellblades, arcane guardians, high sorcerers"
+      }
+    },
+    "sylvarion": {
+      "detail": "complete",
+      "palette": { "primary": "#2f6b3a", "secondary": "#6b4a2b", "accent": "#a8d86e" },
+      "materials": ["living trees", "woven branches", "moss and root"],
+      "architecture": "Living trees shaped into dwellings, woven-branch bridges, root-halls under the canopy",
+      "anatomy": "Lithe and wiry, shorter than high elves, swept-back ears, earthy eyes",
+      "attire": "Organic clothing, leaf ornaments, bark armour, natural pigments on skin",
+      "magic": "Emerald light, leaves, roots and drifting spirit motes",
+      "flora": "Giant oaks, moss carpets, ferns, glowing toadstools",
+      "fauna": "Thornback bears, spiritwolves, mossveil stags",
+      "atmosphere": "Deep green canopy shade pierced by sunbeams",
+      "more": {
+        "roofs": "Living leaf canopies trained over branch frames",
+        "doorsAndWindows": "Round openings framed by grown roots, curtain-vine doors",
+        "ornaments": "Carved antler, seed beads, woven grass charms",
+        "religiousSymbols": "Spiral of the turning seasons around a seedling",
+        "armor": "Layered living bark plates over leather, thorn-studded pauldrons",
+        "weapons": "Recurve bows of living yew, leaf-bladed spears, bone knives",
+        "face": "Angular faces with sharp chins, freckled with natural pigment",
+        "skin": "Tan to bark-brown",
+        "hair": "Auburn, moss-green or chestnut, woven with leaves",
+        "patterns": "Leaf-vein lines, spirals, root knots",
+        "nativeCreatures": ["Thornback Bear", "Verdant Spiritwolf", "Mossveil Stag", "Rootbound Guardian", "Canopy Drake", "Blossomwing"],
+        "military": "Forest rangers, druids, thorn guardians"
+      }
+    },
+    "nethrathil": { "detail": "outline", "palette": { "primary": "#1b1626", "secondary": "#6a3f8c", "accent": "#5fe0c2" }, "materials": ["black basalt", "spider silk", "luminous fungus"], "architecture": "Stalactite palaces carved downward from cavern roofs, silk-draped bridges over chasms", "anatomy": "Lean and sharp-featured, ash-grey to violet skin, large dark-adapted eyes", "attire": "Spider-silk robes, close-fitting dark leathers, house sigils in silver thread", "magic": "Violet shadow tendrils and teal bioluminescent glyphs", "flora": "Glowcap fungi, cave moss, pale root-curtains", "fauna": "Giant cave spiders, blind lizards, shadow bats", "atmosphere": "Darkness lit by cold teal fungus glow" },
+    "sanguinar": { "detail": "outline", "palette": { "primary": "#7a1426", "secondary": "#d8b45a", "accent": "#1a1212" }, "materials": ["red marble", "gold", "blood-garnet"], "architecture": "Crimson-and-gold palaces with sharp spires, garnet-lit sanctums and walled hidden gardens", "anatomy": "Gaunt elegance, fine crimson veining at the temples, hungry bright eyes", "attire": "High-collared crimson and gold robes, garnet circlets, thin gloves", "magic": "Dark-red blood glyphs and garnet sparks drawn from the caster's veins", "flora": "Blood-red maples, thorned roses, crimson-sapped vines", "fauna": "Phoenix-hawks, red lynxes, garnet moths", "atmosphere": "Autumn forest at sunset, opulent and tense" },
+    "lunareth": { "detail": "outline", "palette": { "primary": "#23305e", "secondary": "#c9d3e6", "accent": "#9fd0ff" }, "materials": ["moonstone", "silvered birch", "pearl inlay"], "architecture": "Night-temples with open roofs aligned to the moon, crescent arches over still lakes", "anatomy": "Pale, slight, silver-blue eyes that shine faintly at night", "attire": "Flowing midnight-blue gowns, silver crescent diadems, veils", "magic": "Soft silver moonlight, tidal shimmer, reflections that move on their own", "flora": "Night-blooming jasmine, white water-lilies, silver birch", "fauna": "Moon moths, white owls, silver foxes", "atmosphere": "Moonlit mist over mirror-still lakes" },
+    "solandriel": { "detail": "outline", "palette": { "primary": "#e3a72f", "secondary": "#a8321f", "accent": "#fff4d2" }, "materials": ["golden sandstone", "sunstone", "bronze"], "architecture": "Open amphitheatres, sun-temples with mirrored domes, colonnaded avenues", "anatomy": "Bronze-skinned and statuesque, golden eyes, radiant presence", "attire": "Sun-bright draped linen, bronze sunburst collars, open-faced bronze helms", "magic": "Blazing golden sunfire, solar discs, heat-shimmer", "flora": "Sunflowers, olive groves, golden grasses", "fauna": "Sun-lions, golden ibises, fire-tailed horses", "atmosphere": "Bright summer noon, warm and expansive" },
+    "isilvar": {
+      "detail": "complete",
+      "palette": { "primary": "#e9f1f5", "secondary": "#8fb3c8", "accent": "#bfe8ff" },
+      "materials": ["enchanted ice", "pale stone", "silver"],
+      "architecture": "Palaces of living ice and pale stone, faceted crystal towers, silver-ornamented halls",
+      "anatomy": "Tall and austere, near-white skin with faint blue undertone, ice-pale eyes",
+      "attire": "Layered white furs, frost-resistant armour, crystalline jewellery",
+      "magic": "Pale blue light, frost particles, crystalline formations",
+      "flora": "Snow pines, frost ferns, ice-blossoms",
+      "fauna": "Glacial sabercats, frosthorn elk, crystalwing owls",
+      "atmosphere": "Still, silent blue-white glacier light",
+      "more": {
+        "roofs": "Faceted ice-crystal spires and silver-capped domes",
+        "doorsAndWindows": "Tall narrow archways of clear ice, frost-etched panes",
+        "ornaments": "Snowflake geometry in silver, frozen-wave carvings",
+        "religiousSymbols": "Six-pointed snow-star within the Eternal Tree",
+        "armor": "Overlapping frosted-silver scales with fur linings",
+        "weapons": "Ice-glass longswords, silver recurve bows, frost-crystal staves",
+        "face": "Severe, symmetrical, high-browed, emotionally still",
+        "skin": "White with blue undertones",
+        "hair": "White or silver-blue, long and straight",
+        "patterns": "Hexagonal snow crystals and frozen ripple lines",
+        "nativeCreatures": ["Glacial Sabercat", "Frosthorn Elk", "Snowveil Serpent", "Crystalwing Owl", "Icebound Guardian", "Aurora Drake"],
+        "military": "Frost archers, glacial spellblades, winter guardians"
+      }
+    },
+    "thalassir": { "detail": "outline", "palette": { "primary": "#1d6d7a", "secondary": "#f0e6d0", "accent": "#ff8f6b" }, "materials": ["living coral", "mother-of-pearl", "driftwood"], "architecture": "Coral-grown island palaces, shell-domed halls, open harbours with sail-like canopies", "anatomy": "Lithe swimmers, faint gill-lines at the neck, sea-green or grey eyes", "attire": "Light sea-silk wraps, pearl strings, sharkskin bracers", "magic": "Turquoise water spirals, sea-song light, bubbling tidal wards", "flora": "Kelp forests, coral gardens, sea grape", "fauna": "Dolphins, sea turtles, sea horses", "atmosphere": "Sparkling turquoise shallows and salt wind" },
+    "faelwood": { "detail": "outline", "palette": { "primary": "#3c5a1f", "secondary": "#2a1f14", "accent": "#d14b2f" }, "materials": ["raw timber", "hide", "painted bone"], "architecture": "Temporary nest-camps in jungle trees, painted hide shelters, no permanent stone", "anatomy": "Muscular and feral, long tangled ears, tribal scar patterns", "attire": "Minimal hides, red ochre paint, feather and claw ornaments", "magic": "Wild red-green nature fury, thorn bursts, animal-spirit howls", "flora": "Strangler figs, briars, jungle orchids", "fauna": "Jungle panthers, parrots, giant boars", "atmosphere": "Humid untamed jungle, dense and loud" },
+    "astraleth": { "detail": "outline", "palette": { "primary": "#2a1d4f", "secondary": "#d9d4f2", "accent": "#ffd86b" }, "materials": ["star-iron", "polished obsidian", "lapis"], "architecture": "Mountaintop observatories, armillary towers, star-chart floors under open sky", "anatomy": "Tall, faintly luminous skin flecked like starfields, distant gaze", "attire": "Deep indigo robes embroidered with constellations, star-iron circlets", "magic": "Starlight motes, constellation lines, falling-star bolts", "flora": "Alpine starflowers, thin pines, night-blooming moss", "fauna": "Star-hart, comet owls, celestial ibex", "atmosphere": "Clear high-altitude night sky, cold and vast" },
+    "crysthalas": { "detail": "outline", "palette": { "primary": "#a7d8e8", "secondary": "#6d4fa1", "accent": "#f4f8ff" }, "materials": ["singing crystal", "quartz", "silver wire"], "architecture": "Prism halls of grown crystal that refract light into colour, resonant crystal spires", "anatomy": "Slight and delicate, skin with faint prismatic sheen, crystal-clear eyes", "attire": "Translucent layered fabrics, faceted crystal shoulder pieces", "magic": "Prismatic refracted beams, harmonic resonance rings", "flora": "Crystal moss, glass-petal flowers, quartz trees", "fauna": "Prism moths, crystal-backed lizards, resonance bats", "atmosphere": "Mountain caverns full of rainbow light and soft chimes" },
+    "eldrassil": { "detail": "outline", "palette": { "primary": "#4a5d3a", "secondary": "#c2b48a", "accent": "#e8dfa0" }, "materials": ["petrified heartwood", "ancient moss", "amber"], "architecture": "Halls within colossal ancient trees, amber-lit chambers, roots older than kingdoms", "anatomy": "Aged yet ageless, bark-like skin texture at the hands, very slow movements", "attire": "Heavy moss-green mantles, amber clasps, staffs of living wood", "magic": "Deep amber-gold primeval light, slow growing roots, memory-whispers", "flora": "World-trees, ancient ferns, amber resin falls", "fauna": "Elder stags, giant tortoises, ancient owls", "atmosphere": "Timeless forest twilight, deep silence" }
+  }
+}

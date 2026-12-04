@@ -151,3 +151,67 @@ export const vaelUnar = UniqueDivineBeing.parse({
   },
   visibility: "sealed",
 });
+
+// ───────────── Sealed visual direction (asset pipeline, server-side only) ─────────────
+
+export const DivineVisualDirection = z.object({
+  essence: z.string(),
+  architecture: z.string(),
+  materials: z.array(z.string()).min(2),
+  avoid: z.array(z.string()).min(1),
+  orders: z.record(slug, z.object({ motif: z.string(), light: z.string() })),
+});
+
+export const aevarynVisual = DivineVisualDirection.parse({
+  essence:
+    "Primordial beings older than the known world; individual sovereigns, not a stronger kind of celestial",
+  architecture:
+    "Sanctuaries that predate every mortal style: weathered monoliths, gardens grown over unbroken stone, gateways framing nothing, proportions that feel inevitable rather than designed",
+  materials: ["stone with no visible tool marks", "living light held in still water", "ancient wood that never decays"],
+  avoid: ["feathered angel wings", "golden haloes", "thrones and armies", "celestial white-and-gold palette", "visible power auras"],
+  orders: {
+    aevorim: { motif: "unfinished spirals and first forms", light: "dawn before colour" },
+    mortherim: { motif: "closed doors and still water", light: "the hour after sunset" },
+    chronarim: { motif: "worn steps and layered strata", light: "light that falls slightly late" },
+    veytharim: { motif: "thresholds and long perspectives", light: "horizon glow" },
+    elyarim: { motif: "seeds, roots and breath", light: "green-gold through leaves" },
+    khaorim: { motif: "broken symmetry and scattered stones", light: "flickering, changing hue" },
+    ordarim: { motif: "precise grids and balanced weights", light: "even, shadowless" },
+    noctharim: { motif: "veils and deep wells", light: "starless indigo" },
+    solvarim: { motif: "open courts and mirrored pools", light: "clear white noon" },
+    mystrarim: { motif: "woven lines and floating script", light: "shifting violet" },
+    fatarim: { motif: "threads, knots and crossing paths", light: "candle-amber" },
+    netharim: { motif: "empty frames and negative space", light: "almost none" },
+  },
+});
+
+/**
+ * Vael'Unar's appearance must not reveal power, allegiance or order. These rules are sealed
+ * and constrain every prompt, reference sheet and review of his collection.
+ */
+export const vaelUnarVisual = z
+  .object({
+    mustConvey: z.array(z.string()).min(4),
+    never: z.array(z.string()).min(4),
+    sanctuary: z.string(),
+  })
+  .parse({
+    mustConvey: [
+      "absolute independence",
+      "ancient existence",
+      "neutrality",
+      "quiet intelligence",
+      "emotional restraint",
+      "indifference toward ordinary conflicts",
+      "an unclassifiable nature",
+    ],
+    never: [
+      "generic angel, demon, wizard or celestial monarch tropes",
+      "throne, army, worshippers or servants",
+      "intense or obvious power effects",
+      "any divine order's motif or colour",
+      "crowns or regalia of rule",
+    ],
+    sanctuary:
+      "The Silent Dominion: a secluded, unadorned retreat (private library, quiet gardens, personal objects of unclear purpose) that shares no motif with other Aevaryn sanctuaries",
+  });

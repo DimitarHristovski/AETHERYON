@@ -10,10 +10,19 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@aetheryon/asset-engine": "workspace:*",
     "@aetheryon/lore": "workspace:*",
     "next": "16.5.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@aetheryon/game-config": "workspace:*",
+    "@aetheryon/rendering-engine": "workspace:*",
+    "@aetheryon/simulation": "workspace:*",
+    "@aetheryon/terrain-engine": "workspace:*",
+    "@aetheryon/camera-engine": "workspace:*",
+    "@aetheryon/game-engine": "workspace:*",
+    "@aetheryon/map-engine": "workspace:*",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

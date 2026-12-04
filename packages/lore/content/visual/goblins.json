@@ -1,0 +1,257 @@
+{
+  "foundation": {
+    "race": "goblins",
+    "essence": "Magical ingenuity; crooked hand-built craft, potions, charms and markets, never machines",
+    "anatomy": "Compact, 0.9–1.3 m, large ears and noses, long nimble fingers, sharp grins",
+    "architecture": "Crooked timber buildings, enchanted markets, warren-towns, potion shops",
+    "avoid": [
+      "gears",
+      "cogs",
+      "engines",
+      "pipes and boilers",
+      "steampunk goggles"
+    ]
+  },
+  "subraces": {
+    "grizzleport": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#4a7a3a",
+        "secondary": "#c99a3a",
+        "accent": "#e04a2a"
+      },
+      "materials": [
+        "mismatched planks",
+        "canvas awnings",
+        "copper lanterns"
+      ],
+      "architecture": "Leaning harbour stalls stacked into crooked market towers",
+      "anatomy": "Classic green goblins, big ears, gold-capped teeth",
+      "attire": "Patchwork merchant coats, coin purses everywhere",
+      "magic": "Bright charm-lights, haggling hexes",
+      "flora": "Potted herbs on every ledge",
+      "fauna": "Harbour cats, parrots",
+      "atmosphere": "Bustling, noisy, colourful harbour market"
+    },
+    "hobgarr": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#8a2a1a",
+        "secondary": "#2a2a2a",
+        "accent": "#d4a83a"
+      },
+      "materials": [
+        "dressed stone",
+        "iron",
+        "oak"
+      ],
+      "architecture": "Orderly fortified camps, square barracks and drill yards",
+      "anatomy": "Taller hobgoblins (1.5–1.7 m), orange-red skin, disciplined posture",
+      "attire": "Lamellar armour, regimental banners",
+      "magic": "Battle-chant wards in dull red",
+      "flora": "Trimmed hedges",
+      "fauna": "War wolves",
+      "atmosphere": "Regimented order"
+    },
+    "gloomdeep": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#2a3a3a",
+        "secondary": "#5a4a3a",
+        "accent": "#7af07a"
+      },
+      "materials": [
+        "cave rock",
+        "mushroom stalk",
+        "rope"
+      ],
+      "architecture": "Cavern villages on rope-bridges, mushroom-stalk huts",
+      "anatomy": "Grey-green, very large eyes, pale from darkness",
+      "attire": "Mushroom-leather, glow-lantern hats",
+      "magic": "Green glowcap light, cave echoes",
+      "flora": "Giant mushrooms",
+      "fauna": "Cave crickets, glow-worms",
+      "atmosphere": "Dim glowing caverns"
+    },
+    "thornwick": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#3a5a2a",
+        "secondary": "#6a4a2a",
+        "accent": "#c04a8a"
+      },
+      "materials": [
+        "briar",
+        "bark",
+        "dried herbs"
+      ],
+      "architecture": "Huts hidden in thorn thickets, herb-drying racks",
+      "anatomy": "Mossy-green, thin, twig-like fingers",
+      "attire": "Leaf cloaks, herb pouches",
+      "magic": "Pink-purple herb-witch charms, confusion paths",
+      "flora": "Briars, foxglove",
+      "fauna": "Hedgehogs, crows",
+      "atmosphere": "Tangled forest edge"
+    },
+    "copperpeak": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#b8733a",
+        "secondary": "#4a5a6a",
+        "accent": "#7ad0c0"
+      },
+      "materials": [
+        "copper sheet",
+        "slate",
+        "pine"
+      ],
+      "architecture": "Cliffside prospector shacks, ore-sorting terraces",
+      "anatomy": "Tough, copper-tinged skin, stubby fingers",
+      "attire": "Leather aprons, runed picks, charm lanterns",
+      "magic": "Turquoise tool-enchantments",
+      "flora": "Mountain scrub",
+      "fauna": "Mountain goats",
+      "atmosphere": "Windy mountain mining camps"
+    },
+    "mirebolt": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#4a5a2a",
+        "secondary": "#3a2a3a",
+        "accent": "#f0e03a"
+      },
+      "materials": [
+        "stilts",
+        "reeds",
+        "clay cauldrons"
+      ],
+      "architecture": "Stilt-towns over swamp, bubbling cauldron yards",
+      "anatomy": "Murky-green, webbed toes, singed eyebrows",
+      "attire": "Stained aprons, vial bandoliers",
+      "magic": "Volatile yellow-green potion bursts",
+      "flora": "Swamp reeds",
+      "fauna": "Frogs, newts",
+      "atmosphere": "Steamy swamp, bubbling pots"
+    },
+    "sandwick": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#d9b46a",
+        "secondary": "#8a4a2a",
+        "accent": "#3a8ab4"
+      },
+      "materials": [
+        "sun-dried brick",
+        "canvas",
+        "tomb stone"
+      ],
+      "architecture": "Tent bazaars beside excavated ruins",
+      "anatomy": "Tan skin, wide ears for heat",
+      "attire": "Sand wraps, treasure maps tucked everywhere",
+      "magic": "Blue dowsing charms",
+      "flora": "Barrel cactus and thornbush",
+      "fauna": "Camels, scorpions",
+      "atmosphere": "Hot dunes, treasure fever"
+    },
+    "coldwick": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#a8c0d0",
+        "secondary": "#6a3a2a",
+        "accent": "#ff7a2a"
+      },
+      "materials": [
+        "snow-packed timber",
+        "fur",
+        "ember glass"
+      ],
+      "architecture": "Snow-buried huts glowing with ember charms",
+      "anatomy": "Blue-tinged, fur-covered, rosy noses",
+      "attire": "Fur bundles, ember-charm necklaces",
+      "magic": "Warm orange ember charms",
+      "flora": "Snow shrubs",
+      "fauna": "Snow hares",
+      "atmosphere": "Bitter cold, cosy glow"
+    },
+    "redfang": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#a82a1a",
+        "secondary": "#2a1a1a",
+        "accent": "#e0d0a0"
+      },
+      "materials": [
+        "raided goods",
+        "hide",
+        "bone"
+      ],
+      "architecture": "Raider camps of stolen wagons and tents",
+      "anatomy": "Red-skinned, scarred, filed teeth",
+      "attire": "Mismatched looted armour",
+      "magic": "Red curse-slings",
+      "flora": "Steppe grass",
+      "fauna": "Riding wolves",
+      "atmosphere": "Lawless steppe"
+    },
+    "sneakspire": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#2a2a3a",
+        "secondary": "#4a2a5a",
+        "accent": "#d4b04a"
+      },
+      "materials": [
+        "dark timber",
+        "secret doors",
+        "velvet"
+      ],
+      "architecture": "Twisted spire full of hidden rooms",
+      "anatomy": "Dark grey-violet, small, quiet",
+      "attire": "Hooded cloaks, many pockets",
+      "magic": "Illusions in violet and gold",
+      "flora": "Shadow ivy",
+      "fauna": "Black cats",
+      "atmosphere": "Whispers and secrets"
+    },
+    "ironwick": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#4a4a4a",
+        "secondary": "#8a3a1a",
+        "accent": "#e0b040"
+      },
+      "materials": [
+        "hand-forged iron",
+        "oak",
+        "stone"
+      ],
+      "architecture": "Smithy warrens with hand bellows and anvil yards",
+      "anatomy": "Burly for goblins, soot-dark skin",
+      "attire": "Leather aprons, iron gauntlets",
+      "magic": "Durability enchantments glowing gold",
+      "flora": "Sooty scrub",
+      "fauna": "Iron beetles",
+      "atmosphere": "Ringing anvils, sparks"
+    },
+    "hexspark": {
+      "detail": "outline",
+      "palette": {
+        "primary": "#5a2a8a",
+        "secondary": "#3a7a5a",
+        "accent": "#ffd03a"
+      },
+      "materials": [
+        "enchanted timber",
+        "glowing crystal",
+        "silk banners"
+      ],
+      "architecture": "Workshop islands with floating crooked towers",
+      "anatomy": "Wild-haired, static-frizzed ears, singed robes",
+      "attire": "Patched wizard robes, crystal monocles",
+      "magic": "Erratic purple-gold sparks",
+      "flora": "Mutated glow plants",
+      "fauna": "Familiar toads",
+      "atmosphere": "Chaotic magical experimentation"
+    }
+  }
+}

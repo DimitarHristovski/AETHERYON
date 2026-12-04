@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import * as publicLore from "../src/index";
-import { aevaryn, divineOrders, vaelUnar } from "../src/restricted/index";
+import { aevaryn, aevarynVisual, divineOrders, vaelUnar } from "../src/restricted/index";
+import { visualFiles } from "../src/visual-index";
 
 const publicDump = JSON.stringify({
   races: publicLore.races,
   languages: publicLore.languages,
   continents: publicLore.continents,
+  visual: visualFiles,
 });
 
 describe("restricted divine lore", () => {
@@ -38,5 +40,12 @@ describe("restricted divine lore", () => {
     expect(vaelUnar.gameplay.recruitableAsCompanion).toBe(false);
     expect(vaelUnar.gameplay.showPowerLevel).toBe(false);
     expect(vaelUnar.visibility).toBe("sealed");
+  });
+});
+
+describe("sealed visual direction", () => {
+  it("keeps Aevaryn visual direction out of public visual profiles", () => {
+    expect(publicDump).not.toContain(aevarynVisual.essence);
+    expect(Object.keys(aevarynVisual.orders)).toHaveLength(12);
   });
 });

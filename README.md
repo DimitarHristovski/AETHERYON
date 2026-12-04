@@ -2,17 +2,28 @@
 
 An original high-fantasy RPG world: twelve civilizations, 144 kingdoms, and older powers that are rarely seen.
 
-- Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- Game architecture (RTS): [`docs/RTS_ARCHITECTURE.md`](docs/RTS_ARCHITECTURE.md)
+- Platform architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - Roadmap & status: [`docs/ROADMAP.md`](docs/ROADMAP.md)
 - Decisions: [`docs/adr/`](docs/adr)
+- Visual asset pipeline: [`docs/ASSETS.md`](docs/ASSETS.md)
 
 ## Repository layout
 
 ```
-apps/web            Next.js 16 (App Router) player client — Atlas and Codex
+apps/web            Next.js 16 (App Router) — game (/play), Atlas and Codex
 packages/lore       World-content schemas (Zod) + canonical content (12 races, 144 kingdoms, 13 languages)
                     └─ /restricted   server-only divine lore (never imported by apps/web)
+                    └─ /visual       visual identity profiles for all 144 subraces
+packages/asset-engine  Asset catalog (101 slots/subrace), prompt engine, storage keys, tech guard
 packages/database   Prisma 7 schema, migrations and seed for PostgreSQL
+packages/game-engine      PRNG, ECS, fixed-step clock, core components
+packages/terrain-engine   Terrain definitions, typed-array tile maps, autotiling
+packages/map-engine       Seeded map generation and playability validation
+packages/camera-engine    Strict top-down camera math
+packages/game-config      Validated civilization definitions (Valdoria first)
+packages/simulation       Game session: world setup, picking, population
+packages/rendering-engine PixiJS renderer (chunked terrain, culling, input) and minimap
 packages/tsconfig   Shared strict TypeScript config
 ```
 
@@ -30,7 +41,11 @@ pnpm content:validate        # schema + cross-record checks on all world content
 pnpm --filter @aetheryon/web dev   # http://localhost:3000
 ```
 
+Open http://localhost:3000/play to found a settlement (Phase 1: map, camera, selection, minimap).
+
 The web app reads public world content directly from `@aetheryon/lore`; it does not need a database yet.
+
+In development, the asset prompt workbench is at http://localhost:3000/admin/assets (it returns 404 in production until authentication exists).
 
 ### Database
 

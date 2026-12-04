@@ -7,6 +7,10 @@ import { PageTitle, SectionHeading } from "@/components/PageTitle";
 import { formatTerrain } from "@/lib/heraldry";
 
 // Only the twelve public continents exist as routes; anything else is a 404.
+// Unknown continents and kingdoms (including any hidden land) must return a real 404, which needs
+// the params check to run before streaming starts; every valid path is prerendered anyway.
+export const instant = false;
+
 export function generateStaticParams() {
   return races.map((r) => ({ continent: r.continent.slug }));
 }

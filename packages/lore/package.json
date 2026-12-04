@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
-    "./restricted": "./src/restricted/index.ts"
+    "./restricted": "./src/restricted/index.ts",
+    "./visual": "./src/visual-index.ts"
   },
   "scripts": {
     "validate": "tsx scripts/validate.ts",

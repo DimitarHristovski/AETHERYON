@@ -1,0 +1,129 @@
+# Aetheryon RTS — Game Architecture
+
+> Supersedes the turn-based combat plan in ARCHITECTURE.md §8. World lore, content model, lore secrecy, database and asset pipeline carry over unchanged.
+>
+> Status: Phase 1 (core rendering) implemented. Everything listed under later phases is design, not code.
+
+## 1. Core loop
+
+```
+Explore → Gather → Build → Farm → Research → Recruit → Invade → Conquer → Defend → Expand
+```
+
+The player rules a settlement that grows through five civilization ages (Settlement → Town → Kingdom → Empire → Mythic). The first playable version is **Imperial Humans of Valdoria** on a 128×128 map against one AI settlement, with three ages.
+
+## 2. Layering
+
+```
+┌──────────────────────── apps/web (Next.js) ────────────────────────┐
+│ React HUD (Zustand)  ◀── throttled UI snapshots ──┐                 │
+│   resource bar, panels, minimap, menus            │                 │
+│              │ commands                            │                 │
+│              ▼                                     │                 │
+│ rendering-engine (PixiJS, WebGL)  ◀── reads ── Simulation state     │
+│   chunked tilemap, sprites, overlays, input        │  (ECS, in memory)│
+└───────────────────────────────────────────────────┼─────────────────┘
+                                                    │
+     game-engine   PRNG · ECS · fixed-step clock · command/event bus
+     terrain-engine   terrain definitions, tile data, autotiling
+     map-engine       seeded generation, start placement, validation
+     camera-engine    pure top-down camera math (pan, zoom, bounds, focus)
+     game-config      validated civilization definitions (buildings, units, resources)
+     (later) construction, worker, farming, economy, population, combat,
+     pathfinding, creature, magic, research, territory, diplomacy, ai, fog, networking
+```
+
+Rules:
+- **Simulation never imports rendering.** Engines are pure TypeScript with no DOM, Pixi or React.
+- **React never renders world objects.** Tiles, units and buildings are Pixi display objects. React receives only small, throttled snapshots (selection, hovered tile, resources), and only when they change.
+- **Content is data.** Civilizations, buildings and units come from validated JSON in `packages/game-config`, never from React or engine constants.
+
+## 3. Simulation rules
+
+- **Fixed timestep:** 20 ticks/s (configurable 10–30). Rendering runs at display rate and interpolates. The accumulator caps catch-up steps to avoid a spiral of death.
+- **Determinism:** one `sfc32` PRNG seeded per game; no `Math.random`, `Date.now` or iteration over unordered collections in engine code. Entity iteration is in ascending id order. All gameplay quantities are integers (fixed-point ×1000 where fractional).
+- **Commands, not mutations:** every player or AI action is a command `{ tick, player, seq, type, payload }` validated by the simulation. This is the same path multiplayer uses later (server-authoritative), and it makes command logs replayable.
+- **Events out:** the simulation emits typed events (`BuildingCompleted`, `UnitKilled`…) consumed by UI, audio and persistence.
+
+## 4. Entity Component System
+
+Data-oriented: entities are integer ids; components live in per-type stores keyed by entity id; systems are functions `(world, ctx) => void` run in a fixed order each tick.
+
+Phase 1 components: `Position` (tile-space, fixed-point), `Footprint`, `Ownership`, `Renderable` (asset key + placeholder), `Selectable`, `Health`, `Vision`, `UnitKind` / `BuildingKind` (definition ids).
+
+Planned components (later phases): Movement, Collision, Inventory, Resource, Gathering, Construction, Production, Combat, Ability, AI, Population, Farming, Territory, StatusEffect, Animation.
+
+System order per tick: commands → AI → movement/pathfinding → gathering/construction/production → combat → status effects → death/cleanup → vision/fog → events.
+
+## 5. World data
+
+Tiles are stored as parallel typed arrays (`Uint8Array` terrain, `Int16Array` elevation, `Uint8Array` fertility, deposits, owner…) indexed `y * width + x`, so a 512×512 map is a few MB and cache-friendly. Each terrain definition supplies movement cost, buildability, visibility modifier, defence bonus, hazard and water flags. Per-tile values (elevation, fertility, magic, deposits, owner) live in the arrays.
+
+Map generation is seeded: layered value noise gives elevation, moisture and temperature; a climate setting shifts temperature and moisture; thresholds pick the terrain. Deposits follow terrain (stone and iron near hills and mountains, gold rare, wood in forests, fertile soil on grassland). Generation then **validates**:
+- starts lie on a large connected walkable landmass,
+- each start has a buildable area for the Town Hall plus room to grow,
+- each start has wood, stone and fertile land within a fixed radius (the generator adds deposits if the noise did not provide them),
+- player and AI starts are far apart.
+
+Autotiling uses 4-neighbour bitmasks (same-terrain neighbours) so renderers can draw shorelines and terrain edges. Later, art replaces the edge strips with 16- or 47-tile transition sets.
+
+## 6. Rendering
+
+- PixiJS v8 with WebGL. Terrain is baked per **32×32-tile chunk** into a texture once. Chunks outside the viewport are hidden (viewport culling).
+- Layers: terrain → deposits → territory (later) → buildings → units → selection and hover overlays → fog (later).
+- **Strict top-down orthographic camera:** no rotation, no perspective, no isometric projection. Zoom is a uniform scale.
+- Assets resolve through a manifest (`assetKey → texture`). Missing keys fall back to clearly marked **placeholder** primitives, so approved art drops in without code changes.
+
+## 7. Camera and input
+
+| Input                 | Action                                                     |
+| --------------------- | ---------------------------------------------------------- |
+| Mouse wheel           | Zoom toward cursor (point under cursor stays fixed)        |
+| W A S D / arrows      | Pan (speed configurable)                                   |
+| Middle-drag, Space+drag | Pan                                                      |
+| Screen edges          | Edge scrolling (toggleable)                                |
+| Left-click            | Select entity, otherwise inspect tile                      |
+| F                     | Focus selected entity                                      |
+| H / Home              | Jump to capital                                            |
+| Minimap click/drag    | Move camera                                                |
+| Touch: one finger     | Pan; tap selects                                           |
+| Touch: pinch          | Zoom                                                       |
+
+The camera is clamped to map bounds with a small margin. Zoom ranges from roughly 4 to 64 pixels per tile, from close settlement detail out to regional overview.
+
+## 8. Map levels
+
+Planet → Continent → Kingdom → Settlement/Battlefield. Phase 1 implements the settlement level (primary gameplay). Higher levels reuse the same camera and chunk renderer with coarser tile semantics, and a shared persistent state store will keep progress when switching levels.
+
+## 9. Persistence
+
+Active simulation stays in memory. Saves are versioned snapshots `{ version, seed, config, tick, world arrays, entities, commandLogTail }` with a checksum for corruption detection. Single-player saves go to IndexedDB. Multiplayer and persistent worlds go to Postgres, written in batches and on important events, never per movement frame.
+
+## 10. Multiplayer (Phase 8)
+
+Server-authoritative: clients send commands with sequence numbers, and the server runs the same deterministic simulation. Clients receive visibility-filtered deltas (interest management), interpolate, and resync from snapshots on reconnect.
+
+## 11. Phased plan
+
+| Phase | Scope | Status |
+| ----- | ----- | ------ |
+| 1 Core rendering | Pixi canvas, top-down camera, terrain grid, zoom/pan/edge/keys/touch, seeded map gen, tile + building selection, minimap, Valdoria start | ✅ |
+| 2 Construction | placement preview/validation, footprints, costs, timers, builders, upgrades, demolish, repair | ⬜ |
+| 3 Economy & farming | deposits, gathering state machine, warehouses, farms, crop growth, population, transport | ⬜ |
+| 4 Military | barracks, recruitment, RTS selection/commands, A* + flow fields, real-time combat, formations | ⬜ |
+| 5 Invasion & defence | walls (drag-build, autoconnect), gates, towers, siege, AI settlement, raids, capture | ⬜ |
+| 6 Civilization | ages, research trees, racial resources, exclusive buildings/units, creatures, magic | ⬜ |
+| 7 Grand strategy | regional maps, diplomacy, trade, wars | ⬜ |
+| 8 Multiplayer | authoritative server, sync, reconnection | ⬜ |
+| 9–10 | remaining civilizations; Aevaryn and Vael'Unar | ⬜ |
+
+## 12. Risks
+
+| Risk | Mitigation |
+| ---- | ---------- |
+| Non-determinism (float drift, iteration order) | integer math, ordered iteration, PRNG port, replay-equality tests |
+| Pathfinding cost with large armies | flow fields per destination, hierarchical grid, path cache, budgeted per tick |
+| React re-render storms | Pixi owns the frame loop; Zustand updated only on change, throttled |
+| Scope explosion (144 civilizations) | one complete civilization (Valdoria) before any other |
+| Asset volume and top-down consistency | placeholder fallback, manifest-driven art, top-down gameplay presets separate from concept presets |
+| Large maps | chunked baking, culling, typed arrays; streaming chunks for >512 |

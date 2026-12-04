@@ -6,6 +6,10 @@ import { Heraldry } from "@/components/Heraldry";
 import { PageTitle, SectionHeading } from "@/components/PageTitle";
 import { formatTerrain } from "@/lib/heraldry";
 
+// Unknown continents and kingdoms (including any hidden land) must return a real 404, which needs
+// the params check to run before streaming starts; every valid path is prerendered anyway.
+export const instant = false;
+
 export function generateStaticParams() {
   return kingdoms.map((k) => ({ continent: k.race.continent.slug, kingdom: k.slug }));
 }

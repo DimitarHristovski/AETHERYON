@@ -4,7 +4,17 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // Internal workspace packages ship TypeScript source.
-  transpilePackages: ["@aetheryon/lore"],
+  transpilePackages: [
+    "@aetheryon/lore",
+    "@aetheryon/asset-engine",
+    "@aetheryon/game-engine",
+    "@aetheryon/terrain-engine",
+    "@aetheryon/map-engine",
+    "@aetheryon/camera-engine",
+    "@aetheryon/game-config",
+    "@aetheryon/simulation",
+    "@aetheryon/rendering-engine",
+  ],
   turbopack: {
     rules: {
       "*.css": {

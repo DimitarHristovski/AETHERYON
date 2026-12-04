@@ -1,5 +1,7 @@
 # Aetheryon — Roadmap
 
+> The game is now a real-time strategy game; see [RTS_ARCHITECTURE.md](RTS_ARCHITECTURE.md) §11 for the RTS phase plan and status. The list below tracks the world, lore and asset foundations it builds on.
+
 Legend: ✅ done · 🔨 in progress · ⬜ not started
 
 ## Phase 1 — Foundation 🔨
@@ -16,6 +18,7 @@ Legend: ✅ done · 🔨 in progress · ⬜ not started
 - ⬜ Design system package (`packages/ui`) + Storybook
 - ⬜ Interactive PixiJS world map (planet + continent views, filters, fog of war)
 - ⬜ Deep culture blocks for all 144 kingdoms (1 complete reference: Valdoria)
+- ✅ Visual asset foundation: 144 visual identity profiles, asset catalog, prompt engine, asset DB models, dev workbench (see ASSETS.md)
 - ⬜ Common Tongue + 12 language foundations (phonology, script, numerals, greetings)
 
 ## Phase 2 — Playable RPG prototype ⬜
