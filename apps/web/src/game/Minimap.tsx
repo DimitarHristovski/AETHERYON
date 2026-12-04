@@ -11,7 +11,16 @@ const SIZE = 200;
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 
 /** Terrain image is rendered once; the viewport rectangle and buildings redraw on camera change. */
-export function Minimap({ session, onNavigate }: { session: GameSession; onNavigate: (x: number, y: number) => void }) {
+export function Minimap({
+  session,
+  mapVersion,
+  onNavigate,
+}: {
+  session: GameSession;
+  /** Changes when terrain or deposits change, so the terrain image is redrawn. */
+  mapVersion: number;
+  onNavigate: (x: number, y: number) => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const terrainRef = useRef<HTMLCanvasElement | null>(null);
   const camera = useGameUi((s) => s.camera);
@@ -23,7 +32,7 @@ export function Minimap({ session, onNavigate }: { session: GameSession; onNavig
     off.height = map.height;
     off.getContext("2d")!.putImageData(new ImageData(minimapPixels(map) as Uint8ClampedArray<ArrayBuffer>, map.width, map.height), 0, 0);
     terrainRef.current = off;
-  }, [map]);
+  }, [map, mapVersion]);
 
   useEffect(() => {
     const ctx = canvasRef.current?.getContext("2d");
@@ -47,7 +56,7 @@ export function Minimap({ session, onNavigate }: { session: GameSession; onNavig
       ctx.lineWidth = 1.5;
       ctx.strokeRect(camera.cx * s - vw / 2, camera.cy * s - vh / 2, vw, vh);
     }
-  }, [camera, map, session]);
+  }, [camera, map, session, mapVersion]);
 
   const navigate = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

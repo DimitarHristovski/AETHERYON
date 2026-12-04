@@ -28,6 +28,8 @@ export const BuildingTier = z.object({
   storage: z.number().int().nonnegative().default(0),
   /** What visibly changes at this tier (drives tier art and the upgrade tooltip). */
   visual: z.string().min(10),
+  /** Percent bonus to crop growth on this farm (irrigation, hedgerows…). */
+  cropGrowthBonus: z.number().int().min(0).max(200).default(0),
 });
 export type BuildingTier = z.infer<typeof BuildingTier>;
 
@@ -60,6 +62,12 @@ export const BuildingDef = z.object({
   /** Whether players may place it from the build menu. */
   buildable: z.boolean().default(true),
   placement: PlacementRules.default({ ownTerritory: true }),
+  /** Resources workers may deposit here ("*" = all stored resources). */
+  dropOff: z.array(z.string()).default([]),
+  /** Present on farms: how many farmers can work the fields. */
+  farming: z.object({ maxFarmers: z.number().int().min(1).max(6) }).optional(),
+  /** Units this building can train. */
+  trains: z.array(id).default([]),
   tiers: z.array(BuildingTier).min(1).max(5),
   assetKey: z.string(),
   description: z.string().min(10),
@@ -75,6 +83,10 @@ export const UnitDef = z.object({
   speed: z.number().int().positive(),
   visionTiles: z.number().int().min(1).max(30),
   carryCapacity: z.number().int().nonnegative().default(0),
+  /** Units of each resource gathered per minute of work. */
+  gatherPerMinute: z.record(z.string(), z.number().int().positive()).default({}),
+  /** Food eaten per minute (upkeep). */
+  foodPerMinute: z.number().int().nonnegative().default(1),
   populationCost: z.number().int().nonnegative(),
   cost: Cost,
   trainSeconds: z.number().int().nonnegative(),
@@ -82,6 +94,28 @@ export const UnitDef = z.object({
   description: z.string().min(10),
 });
 export type UnitDef = z.infer<typeof UnitDef>;
+
+export const Season = z.enum(["spring", "summer", "autumn", "winter"]);
+export type Season = z.infer<typeof Season>;
+export const SEASONS = Season.options;
+
+export const CropDef = z.object({
+  id,
+  name: z.string(),
+  /** Seconds from planting to ripeness under ideal conditions. */
+  growSeconds: z.number().int().min(10),
+  /** Food harvested from a full farm. */
+  yield: z.number().int().positive(),
+  /** Seconds of farmer work to plant and to harvest. */
+  plantSeconds: z.number().int().min(1),
+  harvestSeconds: z.number().int().min(1),
+  /** Growth multiplier per season, in percent (0 = dormant). */
+  seasons: z.object({ spring: z.number().int().min(0), summer: z.number().int().min(0), autumn: z.number().int().min(0), winter: z.number().int().min(0) }),
+  /** Tolerates cold climates without the cold-climate growth penalty. */
+  coldHardy: z.boolean().default(false),
+  description: z.string().min(10),
+});
+export type CropDef = z.infer<typeof CropDef>;
 
 export const Civilization = z.object({
   kingdom: id,
@@ -93,5 +127,17 @@ export const Civilization = z.object({
   }),
   buildings: z.array(BuildingDef).min(1),
   units: z.array(UnitDef).min(1),
+  crops: z.array(CropDef).default([]),
+  /** Population rules. */
+  population: z
+    .object({
+      /** Seconds between natural arrivals when food and housing allow (0 = none). */
+      growthSeconds: z.number().int().min(0),
+      /** Food stock required before natural growth happens. */
+      growthFoodThreshold: z.number().int().min(0),
+      /** Seconds of starvation before an inhabitant leaves. */
+      starvationLeaveSeconds: z.number().int().min(1),
+    })
+    .default({ growthSeconds: 60, growthFoodThreshold: 150, starvationLeaveSeconds: 60 }),
 });
 export type Civilization = z.infer<typeof Civilization>;

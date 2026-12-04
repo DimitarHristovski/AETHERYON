@@ -2,7 +2,7 @@
 
 > Supersedes the turn-based combat plan in ARCHITECTURE.md §8. World lore, content model, lore secrecy, database and asset pipeline carry over unchanged.
 >
-> Status: Phases 1 (core rendering) and 2 (construction) implemented. Everything listed under later phases is design, not code.
+> Status: Phases 1 (core rendering), 2 (construction) and 3 (economy and farming) implemented. Everything listed under later phases is design, not code.
 
 ## 1. Core loop
 
@@ -67,6 +67,16 @@ System order per tick: commands → AI → movement/pathfinding → gathering/co
 - **Repair:** a full repair costs half of the building's tier I cost, charged gradually. Repair pauses, with a notification, when resources run out.
 - **Path budget:** at most 12 path searches per tick. Further requests wait a tick, so a burst of orders cannot stall a frame.
 
+## 4b. Economy rules (Phase 3)
+
+- **Gathering:** worker loop idle → walk → gather → carry → deposit → repeat. The rate comes from the unit's `gatherPerMinute` and uses exact integer accounting. Workers carry up to their capacity and deliver to the nearest completed drop-off that accepts the resource (Town Hall and Storehouse take everything; the lumber camp, quarry and mine take their own goods). When a deposit runs out, the worker moves to the nearest deposit of the same kind within 8 tiles.
+- **Deposits:** felled forest becomes a grassland clearing (terrain chunks rebake). Herbs and fish regrow slowly toward a cap.
+- **Storage:** each stored resource is capped at the sum of `storage` over completed buildings. Anything beyond is lost, with a warning at most every 30 seconds. Sandbox games have no cap.
+- **Seasons:** spring, summer, autumn and winter, each 180 game seconds. Crop growth per tick = base × season% × climate% × fertility% × water% × (100 + irrigation bonus)%. Cold-hardy crops ignore the cold-climate penalty.
+- **Farms:** fallow → planting (farmer work) → growing (on its own) → ripe → harvesting (farmer work) → stock. Farmers carry the stock home in loads, then replant with the chosen next crop. Ripe crops have a 4% chance of blight, which halves the yield.
+- **Population:** each unit eats food per minute. Unpaid upkeep starts a starvation timer, and every 60 seconds of starvation one inhabitant leaves (idle workers first). Natural growth adds a worker every 60 seconds while food ≥ 150, housing is free and no one is starving. The Town Hall trains workers through a queue of up to 5, paid when queued and paused while housing is full.
+- **Automation:** every 2 seconds, idle workers of players with auto-assign on take the job with the highest priority ÷ (workers already on it + 1). Farms need a free slot, and gathering needs a reachable deposit plus a drop-off.
+
 ## 5. World data
 
 Tiles are stored as parallel typed arrays (`Uint8Array` terrain, `Int16Array` elevation, `Uint8Array` fertility, deposits, owner…) indexed `y * width + x`, so a 512×512 map is a few MB and cache-friendly. Each terrain definition supplies movement cost, buildability, visibility modifier, defence bonus, hazard and water flags. Per-tile values (elevation, fertility, magic, deposits, owner) live in the arrays.
@@ -121,7 +131,7 @@ Server-authoritative: clients send commands with sequence numbers, and the serve
 | ----- | ----- | ------ |
 | 1 Core rendering | Pixi canvas, top-down camera, terrain grid, zoom/pan/edge/keys/touch, seeded map gen, tile + building selection, minimap, Valdoria start | ✅ |
 | 2 Construction | placement preview/validation, footprints, rotation, costs, timers, builders, queued sites, A* walking, upgrades, cancel, demolish, repair | ✅ (relocate and capture deferred to Phase 5) |
-| 3 Economy & farming | deposits, gathering state machine, warehouses, farms, crop growth, population, transport | ⬜ |
+| 3 Economy & farming | gathering state machine, drop-offs, storage limits, depletion and regrowth, farms with seasons and crops, training, food upkeep, starvation, natural growth, auto-assignment | ✅ (livestock, markets, trade and taxation arrive with Phases 6–7) |
 | 4 Military | barracks, recruitment, RTS selection/commands, A* + flow fields, real-time combat, formations | ⬜ |
 | 5 Invasion & defence | walls (drag-build, autoconnect), gates, towers, siege, AI settlement, raids, capture | ⬜ |
 | 6 Civilization | ages, research trees, racial resources, exclusive buildings/units, creatures, magic | ⬜ |

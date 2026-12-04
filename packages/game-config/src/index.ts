@@ -22,6 +22,13 @@ function loadCivilization(raw: unknown): Civilization {
   for (const b of civ.buildings)
     for (const d of b.placement.nearDeposit?.deposits ?? [])
       if (!depositKeys.has(d)) throw new Error(`${civ.kingdom} building ${b.id}: unknown deposit ${d}`);
+  for (const b of civ.buildings) {
+    for (const r of b.dropOff) if (r !== "*" && !resIds.has(r)) throw new Error(`${civ.kingdom} building ${b.id}: unknown drop-off ${r}`);
+    for (const u of b.trains) if (!civ.units.some((x) => x.id === u)) throw new Error(`${civ.kingdom} building ${b.id}: trains unknown unit ${u}`);
+  }
+  for (const u of civ.units) for (const r of Object.keys(u.gatherPerMinute)) if (!resIds.has(r)) throw new Error(`${civ.kingdom} unit ${u.id}: unknown resource ${r}`);
+  if (new Set(civ.crops.map((c) => c.id)).size !== civ.crops.length) throw new Error(`${civ.kingdom}: duplicate crop ids`);
+  if (civ.buildings.some((b) => b.farming) && civ.crops.length === 0) throw new Error(`${civ.kingdom}: farms need at least one crop`);
   if (new Set(civ.buildings.map((b) => b.id)).size !== civ.buildings.length) throw new Error(`${civ.kingdom}: duplicate building ids`);
   if (!resources.some((r) => r.id === civ.racialResource)) throw new Error(`${civ.kingdom}: unknown racial resource`);
   return civ;
@@ -33,3 +40,6 @@ export const civilizations: Record<string, Civilization> = {
 };
 
 export const getCivilization = (kingdom: string) => civilizations[kingdom];
+
+/** Game-time length of one season. */
+export const SEASON_SECONDS = 180;

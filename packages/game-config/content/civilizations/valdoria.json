@@ -80,6 +80,12 @@
           "storage": 1200,
           "visual": "Becomes a moated keep with corner towers and gilded griffin finials"
         }
+      ],
+      "dropOff": [
+        "*"
+      ],
+      "trains": [
+        "worker"
       ]
     },
     {
@@ -149,7 +155,7 @@
         "minFertility": 45
       },
       "assetKey": "humans/imperial-humans/buildings/farm",
-      "description": "Wheat fields around a barn; requires fertile ground. Crops and harvests arrive with the economy phase.",
+      "description": "Ploughed fields around a barn; farmers plant, tend and harvest crops. Requires fertile ground.",
       "tiers": [
         {
           "cost": {
@@ -172,9 +178,13 @@
           "visionTiles": 3,
           "populationCapacity": 0,
           "storage": 0,
-          "visual": "Hedgerows, a stone granary and an irrigation ditch from the nearest water"
+          "visual": "Hedgerows, a stone granary and an irrigation ditch from the nearest water",
+          "cropGrowthBonus": 25
         }
-      ]
+      ],
+      "farming": {
+        "maxFarmers": 2
+      }
     },
     {
       "id": "lumber-camp",
@@ -221,6 +231,9 @@
           "storage": 300,
           "visual": "Enclosed lodge with a covered timber yard and a hand-cart track"
         }
+      ],
+      "dropOff": [
+        "wood"
       ]
     },
     {
@@ -268,6 +281,9 @@
           "storage": 300,
           "visual": "Dressed-stone mason's lodge with a covered block store"
         }
+      ],
+      "dropOff": [
+        "stone"
       ]
     },
     {
@@ -317,6 +333,11 @@
           "storage": 200,
           "visual": "Stone-lined shaft house with an ore-washing trough"
         }
+      ],
+      "dropOff": [
+        "iron",
+        "gold",
+        "crystals"
       ]
     },
     {
@@ -369,6 +390,9 @@
           "storage": 1400,
           "visual": "Vaulted crown storehouse with guarded gates and violet pennants"
         }
+      ],
+      "dropOff": [
+        "*"
       ]
     },
     {
@@ -530,7 +554,17 @@
       },
       "trainSeconds": 15,
       "assetKey": "humans/imperial-humans/units/worker",
-      "description": "Freeholders farm, fell timber, quarry stone and raise the buildings of the realm."
+      "description": "Freeholders farm, fell timber, quarry stone and raise the buildings of the realm.",
+      "gatherPerMinute": {
+        "wood": 36,
+        "stone": 24,
+        "iron": 18,
+        "gold": 15,
+        "crystals": 10,
+        "herbs": 20,
+        "food": 30
+      },
+      "foodPerMinute": 2
     },
     {
       "id": "scout",
@@ -547,7 +581,46 @@
       },
       "trainSeconds": 20,
       "assetKey": "humans/imperial-humans/units/scout",
-      "description": "Light riders who chart the land around the settlement and watch for raiders."
+      "description": "Light riders who chart the land around the settlement and watch for raiders.",
+      "foodPerMinute": 3
     }
-  ]
+  ],
+  "crops": [
+    {
+      "id": "wheat",
+      "name": "Valdorian Wheat",
+      "growSeconds": 120,
+      "yield": 90,
+      "plantSeconds": 6,
+      "harvestSeconds": 8,
+      "seasons": {
+        "spring": 110,
+        "summer": 120,
+        "autumn": 70,
+        "winter": 0
+      },
+      "description": "The realm's staple grain; generous yields but dormant in winter."
+    },
+    {
+      "id": "turnips",
+      "name": "Winter Turnips",
+      "growSeconds": 75,
+      "yield": 45,
+      "plantSeconds": 4,
+      "harvestSeconds": 5,
+      "seasons": {
+        "spring": 100,
+        "summer": 80,
+        "autumn": 110,
+        "winter": 60
+      },
+      "coldHardy": true,
+      "description": "Hardy roots that keep growing through the cold months at a smaller yield."
+    }
+  ],
+  "population": {
+    "growthSeconds": 60,
+    "growthFoodThreshold": 150,
+    "starvationLeaveSeconds": 60
+  }
 }

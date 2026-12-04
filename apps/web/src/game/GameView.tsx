@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Ownership } from "@aetheryon/game-engine";
 import type { GameRenderer } from "@aetheryon/rendering-engine";
-import type { Command, GameEvent, GameSession } from "@aetheryon/simulation";
+import { seasonAt, storageLimit, ticksToNextSeason, workforce, type Command, type GameEvent, type GameSession } from "@aetheryon/simulation";
+import { EconomyPanel } from "./EconomyPanel";
 import { BuildMenu } from "./BuildMenu";
 import { Minimap } from "./Minimap";
 import { SelectionPanel } from "./SelectionPanel";
@@ -51,6 +53,22 @@ function eventText(e: GameEvent): { text: string; tone: "info" | "good" | "bad" 
       return { text: `Repair of ${e.name} paused: not enough ${resName(e.missing).toLowerCase()}`, tone: "bad" };
     case "unreachable":
       return { text: "A worker could not find a path", tone: "bad" };
+    case "storage-full":
+      return { text: `Storage full for ${resName(e.resource).toLowerCase()}: build or upgrade a Storehouse`, tone: "bad" };
+    case "no-drop-off":
+      return { text: `No drop-off accepts ${resName(e.resource).toLowerCase()}`, tone: "bad" };
+    case "harvest":
+      return { text: `${e.crop} harvested: ${e.amount} food`, tone: "good" };
+    case "blight":
+      return { text: `Blight struck the ${e.crop}: half the yield is lost`, tone: "bad" };
+    case "unit-trained":
+      return { text: `${e.name} ready`, tone: "good" };
+    case "housing-needed":
+      return { text: "Training paused: build more houses", tone: "bad" };
+    case "newcomer":
+      return { text: "A family has settled in your town", tone: "good" };
+    case "inhabitant-left":
+      return { text: "Hunger drove an inhabitant away", tone: "bad" };
     default:
       return null;
   }
@@ -73,11 +91,26 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
     const ids = r ? r.getSelection() : ui.selection.map((s) => s.entity);
     ui.set({
       selection: ids.map((e) => session.describe(e)).filter((d): d is NonNullable<typeof d> => d !== null),
-      economy: {
-        resources: { ...session.players[0]!.resources },
-        population: session.population(0),
-        storage: session.storageCapacity(0),
-      },
+      economy: (() => {
+        const p = session.players[0]!;
+        let foodPerMinute = 0;
+        for (const e of session.world.query()) {
+          if (session.world.get(e, Ownership)?.player === 0) foodPerMinute += session.unitDef(e)?.foodPerMinute ?? 0;
+        }
+        return {
+          resources: { ...p.resources },
+          population: session.population(0),
+          storage: storageLimit(session, 0),
+          season: seasonAt(session),
+          secondsToNextSeason: Math.ceil(ticksToNextSeason(session) / session.ticksPerSecond),
+          workforce: workforce(session, 0),
+          foodPerMinute,
+          starving: p.economy.starvingTicks > 0,
+          autoAssign: p.economy.autoAssign,
+          priorities: { ...p.economy.priorities },
+          mapVersion: session.mapVersion,
+        };
+      })(),
     });
     for (const e of session.drainEvents()) {
       if (e.player !== 0) continue;
@@ -91,7 +124,7 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
   const run = useCallback(
     (c: Command, success: string) => {
       const r = session.execute(c);
-      notify(r.ok ? success : r.reason, r.ok ? "info" : "bad");
+      if (!r.ok || success) notify(r.ok ? success : r.reason, r.ok ? "info" : "bad");
       refresh();
     },
     [session, notify, refresh],
@@ -168,12 +201,26 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
       {/* Top bar: resources and camera */}
       <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2">
         <div className="frame pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 bg-stone-900/90 px-4 py-2 text-sm backdrop-blur">
-          {SHOWN_RESOURCES.map((id) => (
-            <span key={id} title={resName(id)}>
-              <span className="font-display text-[10px] tracking-widest text-bronze uppercase">{resName(id)}</span>{" "}
-              <strong className="tabular-nums">{res[id] ?? 0}</strong>
+          {SHOWN_RESOURCES.map((id) => {
+            const cap = economy?.storage ?? Infinity;
+            const amount = res[id] ?? 0;
+            return (
+              <span key={id} title={Number.isFinite(cap) ? `${resName(id)}: ${amount} of ${cap} storage` : resName(id)}>
+                <span className="font-display text-[10px] tracking-widest text-bronze uppercase">{resName(id)}</span>{" "}
+                <strong className={`tabular-nums ${Number.isFinite(cap) && amount >= cap ? "text-ember" : ""}`}>{amount}</strong>
+              </span>
+            );
+          })}
+          {economy && Number.isFinite(economy.storage) && (
+            <span title="Storage limit per resource (Town Hall and Storehouses)" className="text-xs text-parchment-dim">
+              storage {economy.storage}
             </span>
-          ))}
+          )}
+          {economy && (
+            <span title="Season (affects crop growth)" className="text-xs capitalize text-parchment-dim">
+              {economy.season}
+            </span>
+          )}
           <span title="Population in use / capacity">
             <span className="font-display text-[10px] tracking-widest text-bronze uppercase">Population</span>{" "}
             <strong className={`tabular-nums ${pop.used >= pop.capacity ? "text-ember" : ""}`}>
@@ -221,7 +268,8 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
       </header>
 
       {/* Left: terrain + notifications */}
-      <div className="pointer-events-none absolute top-24 left-2 w-56 space-y-2 sm:top-16">
+      <div className="pointer-events-none absolute top-24 left-2 max-h-[calc(100vh-14rem)] w-56 space-y-2 overflow-y-auto sm:top-16">
+        <EconomyPanel run={run} />
         {tile && (
           <Panel title={hover ? "Terrain" : "Inspected tile"}>
             <TileDetails t={tile} />
@@ -248,7 +296,7 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
       <div className="pointer-events-none absolute inset-x-2 bottom-2 flex items-end justify-between gap-2">
         <SelectionPanel session={session} run={run} />
         <Panel title="Minimap" className="w-52 shrink-0">
-          <Minimap session={session} onNavigate={(x, y) => rendererRef.current?.centerOn(x, y)} />
+          <Minimap session={session} mapVersion={economy?.mapVersion ?? 0} onNavigate={(x, y) => rendererRef.current?.centerOn(x, y)} />
         </Panel>
       </div>
     </div>

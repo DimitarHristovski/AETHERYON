@@ -7,9 +7,9 @@ export const metadata: Metadata = { title: "Play" };
 export default function PlayPage() {
   return (
     <>
-      <PageTitle eyebrow="Phase 2 prototype" title="Found a Settlement">
-        Choose your kingdom and the land, then build: place buildings, send workers, queue projects, upgrade,
-        repair and demolish. Gathering, farming and warfare arrive in the next phases.
+      <PageTitle eyebrow="Phase 3 prototype" title="Found a Settlement">
+        Choose your kingdom and the land, then build and grow: gather timber, stone and ore, farm through the seasons,
+        train workers and keep your people fed. Warfare arrives in the next phases.
       </PageTitle>
       <GameSetup />
     </>

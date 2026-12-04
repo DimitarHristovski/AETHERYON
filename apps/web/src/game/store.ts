@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { CameraState } from "@aetheryon/camera-engine";
-import type { GameSession } from "@aetheryon/simulation";
+import type { GameSession, workforce } from "@aetheryon/simulation";
 
 export type TileInfo = {
   x: number;
@@ -33,7 +33,16 @@ export type Notice = { id: number; text: string; tone: "info" | "good" | "bad"; 
 export type EconomySnapshot = {
   resources: Record<string, number>;
   population: { used: number; capacity: number };
+  /** Per-resource storage limit (Infinity in sandbox games). */
   storage: number;
+  season: string;
+  secondsToNextSeason: number;
+  workforce: ReturnType<typeof workforce>;
+  foodPerMinute: number;
+  starving: boolean;
+  autoAssign: boolean;
+  priorities: Record<"food" | "wood" | "stone" | "iron" | "gold", number>;
+  mapVersion: number;
 };
 
 /**

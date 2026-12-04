@@ -24,7 +24,13 @@ export type Command =
   | { type: "stop"; player: number; units: Entity[] }
   | { type: "cancel"; player: number; building: Entity }
   | { type: "upgrade"; player: number; building: Entity; builders?: Entity[] }
-  | { type: "demolish"; player: number; building: Entity };
+  | { type: "demolish"; player: number; building: Entity }
+  /** Gather from the deposit at (x, y). */
+  | { type: "gather"; player: number; units: Entity[]; x: number; y: number; queue?: boolean }
+  | { type: "train"; player: number; building: Entity; unit: string }
+  | { type: "cancel-training"; player: number; building: Entity; index: number }
+  | { type: "set-crop"; player: number; farm: Entity; crop: string }
+  | { type: "set-economy"; player: number; autoAssign?: boolean; priorities?: Partial<Record<"food" | "wood" | "stone" | "iron" | "gold", number>> };
 
 export type CommandResult = { ok: true; entity?: Entity } | { ok: false; reason: string };
 
@@ -36,6 +42,14 @@ export type GameEvent =
   | { type: "demolished"; tick: number; player: number; name: string; refund: Record<string, number> }
   | { type: "repair-stalled"; tick: number; player: number; entity: Entity; name: string; missing: string }
   | { type: "repair-complete"; tick: number; player: number; entity: Entity; name: string }
-  | { type: "unreachable"; tick: number; player: number; unit: Entity };
+  | { type: "unreachable"; tick: number; player: number; unit: Entity }
+  | { type: "storage-full"; tick: number; player: number; resource: string }
+  | { type: "no-drop-off"; tick: number; player: number; unit: Entity; resource: string }
+  | { type: "harvest"; tick: number; player: number; entity: Entity; crop: string; amount: number }
+  | { type: "blight"; tick: number; player: number; entity: Entity; crop: string }
+  | { type: "unit-trained"; tick: number; player: number; unit: Entity; name: string }
+  | { type: "housing-needed"; tick: number; player: number }
+  | { type: "newcomer"; tick: number; player: number; unit: Entity }
+  | { type: "inhabitant-left"; tick: number; player: number };
 
 export type LoggedCommand = { tick: number; command: Command };

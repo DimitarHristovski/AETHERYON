@@ -1,7 +1,9 @@
 import { getCivilization, TIER_NAMES, type BuildingDef, type Civilization } from "@aetheryon/game-config";
 import {
   BuildingState,
+  Carrying,
   Construction,
+  Farming,
   FixedClock,
   Footprint,
   Health,
@@ -9,6 +11,7 @@ import {
   Movement,
   Ownership,
   Position,
+  Production,
   Renderable,
   RepairLedger,
   Rng,
@@ -24,6 +27,22 @@ import { generateMap, type GeneratedMap, type MapConfig } from "@aetheryon/map-e
 import { adjacentToRect, atTile, Pathfinder, type Goal } from "@aetheryon/pathfinding-engine";
 import { DepositId, terrainDef } from "@aetheryon/terrain-engine";
 import type { Command, CommandResult, GameEvent, LoggedCommand } from "./commands";
+import {
+  AUTO_ASSIGN_TICKS,
+  autoAssignSystem,
+  cancelTraining,
+  cropOf,
+  DEPOSIT_RESOURCE,
+  economyWorker,
+  enqueueTraining,
+  farmingSystem,
+  growthPerTick,
+  initFarm,
+  nearestDropOff,
+  populationSystem,
+  productionSystem,
+  trainingInfo,
+} from "./economy";
 
 export type PlayerSetup = { kingdom: string; controller: "human" | "ai" };
 
@@ -44,6 +63,21 @@ export type PlayerState = {
   capital: Entity;
   /** Civilization age (1 = Settlement). Advancement arrives in Phase 6. */
   age: number;
+  economy: EconomyState;
+};
+
+export type EconomyPriorities = { food: number; wood: number; stone: number; iron: number; gold: number };
+
+export type EconomyState = {
+  /** Automatically give idle workers jobs according to `priorities` (0–5 each). */
+  autoAssign: boolean;
+  priorities: EconomyPriorities;
+  /** Food owed for upkeep, in (food per minute × ticks); one unit is due per minute of ticks. */
+  foodOwed: number;
+  starvingTicks: number;
+  growthTicks: number;
+  /** Tick of the last "storage full" warning per resource (throttling). */
+  storageWarned: Record<string, number>;
 };
 
 export type PlacementCheck = {
@@ -78,6 +112,9 @@ export class GameSession {
   private events: GameEvent[] = [];
   /** Increments whenever territory ownership changes (renderers redraw borders on change). */
   territoryVersion = 0;
+  /** Increments when terrain or deposits change; `dirtyTiles` lists the changed tile indices. */
+  mapVersion = 0;
+  readonly dirtyTiles = new Set<number>();
   private pathfinder: Pathfinder;
   private pathBudget = 0;
 
@@ -109,7 +146,23 @@ export class GameSession {
             Object.keys({ gold: 0, wood: 0, stone: 0, food: 0, iron: 0, mana: 0, [civ.racialResource]: 0 }).map((k) => [k, SANDBOX_STOCK]),
           )
         : { ...civ.startingResources };
-      this.players.push({ index, kingdom: p.kingdom, controller: p.controller, civ, resources, capital: 0, age: 1 });
+      this.players.push({
+        index,
+        kingdom: p.kingdom,
+        controller: p.controller,
+        civ,
+        resources,
+        capital: 0,
+        age: 1,
+        economy: {
+          autoAssign: p.controller === "ai",
+          priorities: { food: 3, wood: 3, stone: 2, iron: 1, gold: 1 },
+          foodOwed: 0,
+          starvingTicks: 0,
+          growthTicks: 0,
+          storageWarned: {},
+        },
+      });
       const capital = this.spawnCompleteBuilding(index, civ.start.building, start.x, start.y);
       this.players[index]!.capital = capital;
       const def = buildingDef(civ, civ.start.building);
@@ -128,6 +181,11 @@ export class GameSession {
 
   get ticksPerSecond() {
     return this.clock.ticksPerSecond;
+  }
+
+  /** @internal Record a game event for the UI and other consumers. */
+  emit(e: GameEvent) {
+    this.events.push(e);
   }
 
   /** Events since the last call (UI notifications, audio, persistence). */
@@ -159,7 +217,13 @@ export class GameSession {
         let task: WorkerTask;
         if (this.world.has(target, Construction)) task = { type: "build", target };
         else if (this.needsRepair(target)) task = { type: "repair", target };
-        else return fail("this building needs no work");
+        else if (this.world.has(target, Farming)) {
+          const max = this.defOf(target)?.farming?.maxFarmers ?? 1;
+          if (this.workersAssigned(target, "farm") >= max) return fail(`this farm already has ${max} farmers`);
+          task = { type: "farm", target };
+          for (const w of workers.slice(0, max - this.workersAssigned(target, "farm"))) this.giveTask(w, task, c.queue);
+          return { ok: true };
+        } else return fail("this building needs no work");
         for (const w of workers) this.giveTask(w, task, c.queue);
         return { ok: true };
       }
@@ -187,6 +251,47 @@ export class GameSession {
         return this.upgrade(c.player, c.building, c.builders);
       case "demolish":
         return this.demolish(c.player, c.building);
+      case "gather": {
+        const workers = this.ownWorkers(c.player, c.units);
+        if (workers.length === 0) return fail("select workers to gather");
+        if (!this.map.inBounds(c.x, c.y)) return fail("outside the map");
+        const i = this.map.idx(c.x, c.y);
+        const deposit = this.map.deposit[i]!;
+        const resource = DEPOSIT_RESOURCE[deposit];
+        if (!resource || this.map.depositAmount[i] === 0) return fail("nothing to gather there");
+        const owner = this.map.owner[i]!;
+        if (owner !== -1 && owner !== c.player) return fail("that deposit lies in foreign territory");
+        if (!workers.some((w) => nearestDropOff(this, w, resource) !== undefined)) return fail(`build a drop-off that accepts ${resource} first`);
+        for (const w of workers) this.giveTask(w, { type: "gather", x: c.x, y: c.y, deposit }, c.queue);
+        return { ok: true };
+      }
+      case "train": {
+        if (!this.ownedBy(c.building, c.player)) return fail("not your building");
+        const err = enqueueTraining(this, c.player, c.building, c.unit);
+        return err ? fail(err) : { ok: true };
+      }
+      case "cancel-training": {
+        if (!this.ownedBy(c.building, c.player)) return fail("not your building");
+        const err = cancelTraining(this, c.player, c.building, c.index);
+        return err ? fail(err) : { ok: true };
+      }
+      case "set-crop": {
+        if (!this.ownedBy(c.farm, c.player)) return fail("not your farm");
+        const f = this.world.get(c.farm, Farming);
+        if (!f) return fail("not a working farm");
+        if (!this.players[c.player]!.civ.crops.some((x) => x.id === c.crop)) return fail("unknown crop");
+        f.nextCrop = c.crop;
+        return { ok: true };
+      }
+      case "set-economy": {
+        const eco = this.players[c.player]!.economy;
+        if (c.autoAssign !== undefined) eco.autoAssign = c.autoAssign;
+        for (const [k, v] of Object.entries(c.priorities ?? {})) {
+          if (!(k in eco.priorities) || !Number.isInteger(v) || v < 0 || v > 5) return fail("priorities must be whole numbers from 0 to 5");
+          eco.priorities[k as keyof EconomyPriorities] = v;
+        }
+        return { ok: true };
+      }
     }
   }
 
@@ -362,6 +467,10 @@ export class GameSession {
     this.movementSystem();
     this.constructionSystem();
     this.repairSystem();
+    farmingSystem(this);
+    productionSystem(this);
+    populationSystem(this);
+    if (this.tick % AUTO_ASSIGN_TICKS === 0) autoAssignSystem(this);
   }
 
   private workerSystem() {
@@ -380,6 +489,10 @@ export class GameSession {
         }
         if (!this.world.has(e, Movement) && this.startPath(e, atTile(task.x, task.y)) === "unreachable") this.dropTask(e, w);
         w.state = "moving";
+        continue;
+      }
+      if (task.type === "gather" || task.type === "farm") {
+        economyWorker(this, e, w, task);
         continue;
       }
       // build / repair
@@ -463,6 +576,7 @@ export class GameSession {
     hp.max = tier.maxHealth;
     this.world.get(b, Vision)!.radiusTiles = tier.visionTiles;
     this.world.remove(b, Construction);
+    if (con.kind === "build" && def.farming) initFarm(this, b);
     if (con.kind === "build" && def.territoryRadius > 0) {
       const f = this.world.get(b, Footprint)!;
       this.claimTerritory(owner, f.x + f.w / 2, f.y + f.h / 2, def.territoryRadius);
@@ -560,8 +674,38 @@ export class GameSession {
             secondsLeft: Math.ceil((con.total - con.work) / Math.max(1, Math.min(bdef?.maxBuilders ?? 1, this.workersAt(e, "building"))) / this.ticksPerSecond),
           }
         : null,
-      worker: worker ? { state: worker.state, queued: worker.tasks.length } : null,
+      worker: worker
+        ? {
+            state: worker.state,
+            queued: worker.tasks.length,
+            job: jobLabel(worker.tasks[0]),
+            carrying: (() => {
+              const c = this.world.get(e, Carrying);
+              return c && c.amount > 0 ? { resource: c.resource, amount: c.amount, capacity: udef?.carryCapacity ?? 0 } : null;
+            })(),
+          }
+        : null,
       isWorker: !!worker,
+      farm: (() => {
+        const f = this.world.get(e, Farming);
+        if (!f) return null;
+        const crop = cropOf(this, e, f.crop);
+        return {
+          crop: crop.name,
+          cropId: f.crop,
+          nextCrop: f.nextCrop,
+          stage: f.stage,
+          growth: f.growth / 1_000_000,
+          growthPerMinute: (growthPerTick(this, e, crop) * this.ticksPerSecond * 60) / 1_000_000,
+          stock: f.stock,
+          blighted: f.blighted,
+          farmers: this.workersAssigned(e, "farm"),
+          maxFarmers: bdef?.farming?.maxFarmers ?? 1,
+          fertility: f.fertility,
+          water: f.water,
+        };
+      })(),
+      training: bdef && bdef.trains.length > 0 && (state?.tier ?? 0) > 0 ? trainingInfo(this, e) : null,
     };
   }
 
@@ -608,6 +752,7 @@ export class GameSession {
   /** Order-stable digest of simulation state, for determinism tests and save validation. */
   checksum(): string {
     let h = 2166136261;
+    const w = this.world;
     const mix = (n: number) => {
       h ^= n & 0xffffffff;
       h = Math.imul(h, 16777619);
@@ -615,16 +760,21 @@ export class GameSession {
     mix(this.tick);
     for (const e of this.world.query()) {
       mix(e);
-      const p = this.world.get(e, Position);
+      const p = w.get(e, Position);
       if (p) (mix(p.x), mix(p.y));
-      const hp = this.world.get(e, Health);
+      const hp = w.get(e, Health);
       if (hp) (mix(hp.current), mix(hp.max));
-      const c = this.world.get(e, Construction);
+      const c = w.get(e, Construction);
       if (c) (mix(c.work), mix(c.total));
-      const s = this.world.get(e, BuildingState);
+      const s = w.get(e, BuildingState);
       if (s) mix(s.tier);
     }
-    for (const p of this.players) for (const k of Object.keys(p.resources).sort()) mix(p.resources[k]!);
+    for (const p of this.players) {
+      for (const k of Object.keys(p.resources).sort()) mix(p.resources[k]!);
+      mix(p.economy.foodOwed);
+      mix(p.economy.starvingTicks);
+      mix(p.economy.growthTicks);
+    }
     return (h >>> 0).toString(16).padStart(8, "0") + this.map.checksum();
   }
 
@@ -642,7 +792,8 @@ export class GameSession {
    * Plans a path for a unit. Path searches are budgeted per tick ("deferred" = retry next tick) so a
    * burst of orders never stalls a frame.
    */
-  private startPath(e: Entity, goal: Goal): "moving" | "arrived" | "deferred" | "unreachable" {
+  /** @internal used by system modules */
+  startPath(e: Entity, goal: Goal): "moving" | "arrived" | "deferred" | "unreachable" {
     const { x, y } = this.tileOf(e);
     if (goal.reached(x, y)) return "arrived";
     if (this.pathBudget <= 0) return "deferred";
@@ -657,7 +808,8 @@ export class GameSession {
     return "moving";
   }
 
-  private giveTask(w: Entity, task: WorkerTask, queue = false) {
+  /** @internal used by system modules */
+  giveTask(w: Entity, task: WorkerTask, queue = false) {
     const worker = this.world.get(w, Worker)!;
     if (queue && worker.tasks.length > 0) worker.tasks.push(task);
     else {
@@ -666,7 +818,8 @@ export class GameSession {
     }
   }
 
-  private dropTask(e: Entity, w: { tasks: WorkerTask[]; state: string }) {
+  /** @internal used by system modules */
+  dropTask(e: Entity, w: { tasks: WorkerTask[]; state: string }) {
     w.tasks.shift();
     this.world.remove(e, Movement);
   }
@@ -701,29 +854,43 @@ export class GameSession {
     return best === undefined ? [] : [best];
   }
 
-  private workersAt(b: Entity, state: "building" | "repairing"): number {
+  /** Workers whose current task targets `b` and who are in `state` (on site). */
+  workersAt(b: Entity, state: "building" | "repairing" | "farming"): number {
     let n = 0;
     for (const e of this.world.query(Worker)) {
       const w = this.world.get(e, Worker)!;
       const t = w.tasks[0];
-      if (w.state === state && t && t.type !== "move" && t.target === b) n++;
+      if (w.state === state && t && "target" in t && t.target === b) n++;
     }
     return n;
   }
 
-  private releaseWorkers(b: Entity) {
+  /** Workers assigned to `b` (current task), wherever they are. */
+  workersAssigned(b: Entity, type: "build" | "repair" | "farm"): number {
+    let n = 0;
+    for (const e of this.world.query(Worker)) {
+      const t = this.world.get(e, Worker)!.tasks[0];
+      if (t && t.type === type && t.target === b) n++;
+    }
+    return n;
+  }
+
+  /** @internal used by system modules */
+  releaseWorkers(b: Entity) {
     for (const e of this.world.query(Worker)) {
       const w = this.world.get(e, Worker)!;
-      w.tasks = w.tasks.filter((t) => t.type === "move" || t.target !== b);
+      w.tasks = w.tasks.filter((t) => !("target" in t) || t.target !== b);
     }
   }
 
-  private isAdjacent(e: Entity, f: { x: number; y: number; w: number; h: number }): boolean {
+  /** @internal used by system modules */
+  isAdjacent(e: Entity, f: { x: number; y: number; w: number; h: number }): boolean {
     const { x, y } = this.tileOf(e);
     return adjacentToRect(f.x, f.y, f.w, f.h).reached(x, y) && !this.world.has(e, Movement);
   }
 
-  private tileOf(e: Entity) {
+  /** @internal used by system modules */
+  tileOf(e: Entity) {
     const p = this.world.get(e, Position)!;
     return { x: Math.floor(p.x / 1000), y: Math.floor(p.y / 1000) };
   }
@@ -763,7 +930,8 @@ export class GameSession {
     return e;
   }
 
-  private removeBuilding(b: Entity) {
+  /** @internal used by system modules */
+  removeBuilding(b: Entity) {
     const f = this.world.get(b, Footprint)!;
     for (let yy = f.y; yy < f.y + f.h; yy++)
       for (let xx = f.x; xx < f.x + f.w; xx++) {
@@ -806,7 +974,8 @@ export class GameSession {
       }
   }
 
-  private claimTerritory(player: number, cx: number, cy: number, radius: number) {
+  /** @internal used by system modules */
+  claimTerritory(player: number, cx: number, cy: number, radius: number) {
     this.territoryVersion++;
     for (let y = Math.floor(cy - radius); y <= cy + radius; y++)
       for (let x = Math.floor(cx - radius); x <= cx + radius; x++) {
@@ -816,19 +985,23 @@ export class GameSession {
       }
   }
 
-  private ownedBy(e: Entity, player: number) {
+  /** @internal used by system modules */
+  ownedBy(e: Entity, player: number) {
     return this.world.isAlive(e) && this.world.get(e, Ownership)?.player === player;
   }
 
-  private ownUnits(player: number, units: Entity[]) {
+  /** @internal used by system modules */
+  ownUnits(player: number, units: Entity[]) {
     return [...new Set(units)].filter((u) => this.ownedBy(u, player) && !this.world.has(u, Footprint)).sort((a, b) => a - b);
   }
 
-  private ownWorkers(player: number, units: Entity[]) {
+  /** @internal used by system modules */
+  ownWorkers(player: number, units: Entity[]) {
     return this.ownUnits(player, units).filter((u) => this.world.has(u, Worker));
   }
 
-  private unitDef(e: Entity) {
+  /** @internal used by system modules */
+  unitDef(e: Entity) {
     const k = this.world.get(e, Kind);
     const o = this.world.get(e, Ownership);
     return k && o ? this.players[o.player]!.civ.units.find((u) => u.id === k.defId) : undefined;
@@ -840,7 +1013,8 @@ export class GameSession {
     return k && o && k.category === "building" ? this.players[o.player]!.civ.buildings.find((d) => d.id === k.defId) : undefined;
   }
 
-  private nameOf(b: Entity) {
+  /** @internal used by system modules */
+  nameOf(b: Entity) {
     return this.defOf(b)?.name ?? "building";
   }
 
@@ -851,14 +1025,35 @@ export class GameSession {
     return null;
   }
 
-  private pay(player: number, cost: Record<string, number>) {
+  /** @internal used by system modules */
+  pay(player: number, cost: Record<string, number>) {
     const res = this.players[player]!.resources;
     for (const [k, v] of Object.entries(cost)) res[k] = (res[k] ?? 0) - v;
   }
 
-  private earn(player: number, amount: Record<string, number>) {
+  /** @internal used by system modules */
+  earn(player: number, amount: Record<string, number>) {
     const res = this.players[player]!.resources;
     for (const [k, v] of Object.entries(amount)) res[k] = (res[k] ?? 0) + v;
+  }
+}
+
+const DEPOSIT_JOB: Record<string, string> = { wood: "Lumberjack", stone: "Quarrier", iron: "Miner", gold: "Miner", crystals: "Crystal cutter", herbs: "Herbalist", food: "Fisher" };
+
+/** Occupation shown for a worker's current task. */
+function jobLabel(t: WorkerTask | undefined): string {
+  if (!t) return "Idle";
+  switch (t.type) {
+    case "build":
+      return "Builder";
+    case "repair":
+      return "Builder (repair)";
+    case "farm":
+      return "Farmer";
+    case "move":
+      return "Travelling";
+    case "gather":
+      return DEPOSIT_JOB[DEPOSIT_RESOURCE[t.deposit] ?? ""] ?? "Gatherer";
   }
 }
 

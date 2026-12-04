@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Ownership, Position, Worker } from "@aetheryon/game-engine";
 import type { Command, GameSession } from "@aetheryon/simulation";
 import { useGameUi, type SelectionInfo } from "./store";
-import { actionButton, Cost, Panel } from "./ui";
+import { actionButton, Cost, Panel, resName } from "./ui";
 
 /** Idle workers of player 0, nearest to the given entity first. */
 function idleWorkersNear(session: GameSession, target: number): number[] {
@@ -26,7 +26,12 @@ const STATE_LABEL: Record<string, string> = {
   building: "Building",
   repairing: "Repairing",
   waiting: "Waiting",
+  gathering: "Gathering",
+  delivering: "Carrying goods home",
+  farming: "Tending the fields",
 };
+
+const STAGE_LABEL: Record<string, string> = { fallow: "Fallow — waiting to be planted", growing: "Growing", ripe: "Ripe — ready to harvest" };
 
 export function SelectionPanel({ session, run }: { session: GameSession; run: (c: Command, success: string) => void }) {
   const selection = useGameUi((s) => s.selection);
@@ -37,8 +42,8 @@ export function SelectionPanel({ session, run }: { session: GameSession; run: (c
     return (
       <Panel title="Selection" className="max-w-xl flex-1">
         <p className="text-sm text-parchment-dim">
-          Click a building or unit. Shift-click adds workers to the selection; right-click a site or a damaged building to assign
-          them, or open ground to move.
+          Click a building or unit. Shift-click adds workers to the selection; right-click a deposit to gather, a farm or site to
+          work it, or open ground to move.
         </p>
       </Panel>
     );
@@ -98,9 +103,82 @@ export function SelectionPanel({ session, run }: { session: GameSession; run: (c
 
       {s.worker && (
         <p className="mt-1 text-sm">
-          {STATE_LABEL[s.worker.state]}
+          <span className="text-gold-bright">{s.worker.job}</span> · {STATE_LABEL[s.worker.state]}
+          {s.worker.carrying && ` · carrying ${s.worker.carrying.amount}/${s.worker.carrying.capacity} ${resName(s.worker.carrying.resource).toLowerCase()}`}
           {s.worker.queued > 1 && ` · ${s.worker.queued - 1} more task${s.worker.queued > 2 ? "s" : ""} queued`}
         </p>
+      )}
+
+      {s.farm && (
+        <div className="mt-2 text-sm" aria-label="Farm">
+          <p>
+            <span className="text-gold-bright">{s.farm.crop}</span> · {STAGE_LABEL[s.farm.stage]}
+            {s.farm.blighted && <span className="text-ember"> · blighted</span>}
+          </p>
+          {s.farm.stage === "growing" && (
+            <div className="mt-1 h-2 w-full bg-stone-950" aria-label="Crop growth">
+              <div className="h-2 bg-[#5f9a3a]" style={{ width: `${Math.round(s.farm.growth * 100)}%` }} />
+            </div>
+          )}
+          <p className="mt-1 text-xs text-parchment-dim">
+            {s.farm.growthPerMinute > 0
+              ? `Growing ${Math.round(s.farm.growthPerMinute * 100)}% per minute`
+              : "Dormant this season"}{" "}
+            · fertility {s.farm.fertility} · water {s.farm.water} · stored {s.farm.stock} food · farmers {s.farm.farmers}/{s.farm.maxFarmers}
+          </p>
+          {mine && (
+            <label className="mt-1 flex items-center gap-2 text-xs">
+              Next crop
+              <select
+                value={s.farm.nextCrop}
+                onChange={(e) => run({ type: "set-crop", player: 0, farm: s.entity, crop: e.target.value }, "Crop chosen for the next planting")}
+                className="frame bg-stone-900 px-2 py-1 text-xs"
+              >
+                {session.players[0]!.civ.crops.map((c) => (
+                  <option key={c.id} value={c.id} title={c.description}>
+                    {c.name} ({c.yield} food, {c.growSeconds}s)
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+
+      {mine && s.training && (
+        <div className="mt-2 text-sm" aria-label="Training">
+          <div className="flex flex-wrap gap-2">
+            {s.training.options.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                className={actionButton}
+                disabled={!o.available}
+                title={o.reason ?? `${o.seconds}s`}
+                onClick={() => run({ type: "train", player: 0, building: s.entity, unit: o.id }, `${o.name} queued`)}
+              >
+                TRAIN {o.name.toUpperCase()} <span className="normal-case">(<Cost cost={o.cost} have={economy?.resources} />)</span>
+              </button>
+            ))}
+          </div>
+          {s.training.queue.length > 0 && (
+            <ol className="mt-1 flex flex-wrap gap-1 text-xs">
+              {s.training.queue.map((name, i) => (
+                <li key={i}>
+                  <button
+                    type="button"
+                    className="frame px-2 py-0.5 hover:border-ember"
+                    title="Cancel and refund"
+                    onClick={() => run({ type: "cancel-training", player: 0, building: s.entity, index: i }, "Training cancelled — refunded")}
+                  >
+                    {i === 0 ? `${name} ${Math.round(s.training!.progress * 100)}%` : name} ✕
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+          {s.training.blocked === "population" && <p className="mt-1 text-xs text-ember">Paused: build more houses.</p>}
+        </div>
       )}
 
       {mine && (
@@ -130,6 +208,17 @@ export function SelectionPanel({ session, run }: { session: GameSession; run: (c
               onClick={() => run({ type: "upgrade", player: 0, building: s.entity }, `Upgrading to ${upgrade.name}`)}
             >
               UPGRADE → {upgrade.name?.toUpperCase()} <span className="normal-case">(<Cost cost={upgrade.cost!} have={economy?.resources} />)</span>
+            </button>
+          )}
+          {s.farm && (
+            <button
+              type="button"
+              className={actionButton}
+              disabled={idle.length === 0 || s.farm.farmers >= s.farm.maxFarmers}
+              title={idle.length === 0 ? "No idle workers" : undefined}
+              onClick={() => run({ type: "assign", player: 0, units: idle.slice(0, 1), target: s.entity }, "Farmer assigned")}
+            >
+              + FARMER
             </button>
           )}
           {damaged && (
@@ -170,7 +259,9 @@ export function SelectionPanel({ session, run }: { session: GameSession; run: (c
         </div>
       )}
       {mine && s.isWorker && (
-        <p className="mt-2 text-xs text-parchment-dim">Pick a building in Construct to have this worker build it, or right-click a site.</p>
+        <p className="mt-2 text-xs text-parchment-dim">
+          Right-click trees, stone or ore to gather, a farm to tend it, or a site to build. Pick a building in Construct to have this worker build it.
+        </p>
       )}
     </Panel>
   );

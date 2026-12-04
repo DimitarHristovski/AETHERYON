@@ -50,9 +50,20 @@ export const Construction = defineComponent<Construction>("Construction");
 export type WorkerTask =
   | { type: "build"; target: number }
   | { type: "repair"; target: number }
-  | { type: "move"; x: number; y: number };
+  | { type: "move"; x: number; y: number }
+  /** Gather from the deposit at (x, y); `deposit` is the deposit kind id. */
+  | { type: "gather"; x: number; y: number; deposit: number; exhausted?: boolean }
+  | { type: "farm"; target: number };
 
-export type WorkerState = "idle" | "moving" | "building" | "repairing" | "waiting";
+export type WorkerState =
+  | "idle"
+  | "moving"
+  | "building"
+  | "repairing"
+  | "waiting"
+  | "gathering"
+  | "delivering"
+  | "farming";
 
 /** Worker behaviour: an ordered task queue processed by the worker system. */
 export type Worker = { tasks: WorkerTask[]; state: WorkerState };
@@ -65,3 +76,31 @@ export const Movement = defineComponent<Movement>("Movement");
 /** Fractional repair costs carried between ticks (thousandths of a resource unit). */
 export type RepairLedger = { owed: Record<string, number>; stalled: boolean };
 export const RepairLedger = defineComponent<RepairLedger>("RepairLedger");
+
+/** Resources a worker is carrying, plus progress toward the next unit (in per-minute-rate ticks). */
+export type Carrying = { resource: string; amount: number; frac: number };
+export const Carrying = defineComponent<Carrying>("Carrying");
+
+export type FarmStage = "fallow" | "growing" | "ripe";
+
+/** Crop state of a farm. Growth is in millionths of full ripeness. */
+export type Farming = {
+  crop: string;
+  /** Crop to plant next (player choice), applied at the next planting. */
+  nextCrop: string;
+  stage: FarmStage;
+  growth: number;
+  /** Builder-style work toward planting (fallow) or harvesting (ripe), in farmer-ticks. */
+  work: number;
+  /** Harvested food waiting to be carried away. */
+  stock: number;
+  blighted: boolean;
+  /** Cached site quality: average fertility and water of the footprint (0–100). */
+  fertility: number;
+  water: number;
+};
+export const Farming = defineComponent<Farming>("Farming");
+
+/** Unit training queue of a building. */
+export type Production = { queue: string[]; work: number; blocked: "population" | null };
+export const Production = defineComponent<Production>("Production");

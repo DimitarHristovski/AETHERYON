@@ -13,17 +13,21 @@ import {
 } from "@aetheryon/camera-engine";
 import {
   BuildingState,
+  Carrying,
   Construction,
+  Farming,
   Footprint,
   Health,
   Kind,
   Movement,
   Ownership,
   Position,
+  Production,
   Renderable,
   Worker,
   type Entity,
 } from "@aetheryon/game-engine";
+import { DEPOSIT_RESOURCE } from "@aetheryon/simulation";
 import type { GameSession, PlacementCheck } from "@aetheryon/simulation";
 import { PLAYER_COLORS } from "./palette";
 import { drawTile, TILE_PX } from "./terrain-draw";
@@ -58,6 +62,38 @@ type ChunkEntry = { sprite: Sprite; lastUsed: number };
 type EntityGfx = { root: Container; body: Container; bar: Graphics; signature: string };
 
 /** Placeholder roof colours by building category until approved top-down art exists. */
+const CARRY_COLOR: Record<string, number> = {
+  wood: 0x8a5a2a,
+  stone: 0xb8b2a6,
+  iron: 0x7a4a3a,
+  gold: 0xe2b93b,
+  food: 0xd9b45a,
+  crystals: 0x9b7bd8,
+  herbs: 0x9ccf5a,
+};
+
+/** Placeholder top-down fields: furrows when fallow, greening rows while growing, gold when ripe. */
+function drawFields(g: Graphics, W: number, H: number, stage: string, growth: number, crop: string) {
+  g.rect(-W / 2, -H / 2, W, H).fill(0x5a4630).stroke({ width: 1, color: 0x3a2a1a });
+  const horizontal = W >= H;
+  const rows = Math.floor((horizontal ? H : W) / 3);
+  const lerp = (a: number, b: number, t: number) => {
+    const ch = (c: number, s: number) => (c >> s) & 255;
+    const mix = (s: number) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * t);
+    return (mix(16) << 16) | (mix(8) << 8) | mix(0);
+  };
+  const green = crop === "turnips" ? 0x3f7a3a : 0x5f9a3a;
+  const ripe = crop === "turnips" ? 0x9a6a8a : 0xd9b44a;
+  const color = stage === "ripe" ? ripe : stage === "growing" ? lerp(0x6b5a3a, green, Math.min(1, growth * 1.4)) : 0x4a3a26;
+  for (let r = 0; r < rows; r++) {
+    const o = -((horizontal ? H : W) / 2) + 1.5 + r * 3;
+    if (horizontal) g.rect(-W / 2 + 1, o, W - 2, 1.6).fill(color);
+    else g.rect(o, -H / 2 + 1, 1.6, H - 2).fill(color);
+  }
+  // A small barn in one corner.
+  g.rect(W / 2 - 7, -H / 2 + 1, 6, 5).fill(0x7a3a2a).stroke({ width: 0.5, color: 0x1a1512 });
+}
+
 const ROOF: Record<string, number> = {
   government: 0x8a8f9a,
   residential: 0x9a6a4a,
@@ -98,6 +134,7 @@ export class GameRenderer {
   private placement: PlacementMode | null = null;
   private placementCheck: { key: string; at: { x: number; y: number }; check: PlacementCheck } | null = null;
   private territoryVersion = -1;
+  private mapVersion = 0;
   private lastCameraEmit = 0;
   private destroyed = false;
   private cleanup: (() => void)[] = [];
@@ -243,6 +280,11 @@ export class GameRenderer {
       this.drawTerritory();
       this.placementCheck = null;
     }
+    if (this.session.mapVersion !== this.mapVersion) {
+      this.mapVersion = this.session.mapVersion;
+      this.rebakeDirtyChunks();
+      this.placementCheck = null;
+    }
     if (this.frame % 6 === 0) this.refreshPlacement(false); // resources and units change over time
 
     this.applyCamera();
@@ -308,6 +350,31 @@ export class GameRenderer {
         c.sprite.texture.destroy(true);
         this.chunks.delete(key);
       }
+    }
+  }
+
+  /** Felled forests and other terrain changes: drop the affected chunk textures so they rebake. */
+  private rebakeDirtyChunks() {
+    const map = this.session.map;
+    const cols = Math.ceil(map.width / CHUNK);
+    const keys = new Set<number>();
+    for (const i of this.session.dirtyTiles) {
+      const x = i % map.width;
+      const y = Math.floor(i / map.width);
+      // A tile's autotile edges also affect its neighbours, which may sit in adjacent chunks.
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (map.inBounds(nx, ny)) keys.add(Math.floor(ny / CHUNK) * cols + Math.floor(nx / CHUNK));
+      }
+    }
+    this.session.dirtyTiles.clear();
+    for (const key of keys) {
+      const c = this.chunks.get(key);
+      if (!c) continue;
+      c.sprite.destroy();
+      c.sprite.texture.destroy(true);
+      this.chunks.delete(key);
     }
   }
 
@@ -388,7 +455,9 @@ export class GameRenderer {
     const s = w.get(e, BuildingState);
     const c = w.get(e, Construction);
     const f = w.get(e, Footprint);
-    return s ? `${s.tier}|${c ? c.kind : "-"}|${f!.w}x${f!.h}` : "unit";
+    const farm = w.get(e, Farming);
+    const crop = farm ? `|${farm.stage}|${Math.floor(farm.growth / 250_000)}|${farm.crop}` : "";
+    return s ? `${s.tier}|${c ? c.kind : "-"}|${f!.w}x${f!.h}${crop}` : "unit";
   }
 
   private createEntityGfx(e: Entity, signature: string): EntityGfx {
@@ -425,6 +494,14 @@ export class GameRenderer {
         g.rect(-W / 2 + 2, H / 2 - 6, Math.min(8, W - 4), 4).fill(0xb8b2a6);
       } else {
         const def = this.session.defOf(e);
+        const farm = w.get(e, Farming);
+        if (farm) {
+          drawFields(g, W, H, farm.stage, farm.growth / 1_000_000, farm.crop);
+          g.rect(-2.5, -H / 2 - 5, 5, 7).fill(color).stroke({ width: 1, color: 0x1a1512 });
+          for (let i = 0; i < tier; i++) g.circle(-W / 2 + 4 + i * 4, H / 2 - 4, 1.4).fill(0xecc94b);
+          body.addChild(g);
+          return { root, body, bar, signature };
+        }
         const roof = ROOF[def?.category ?? "government"] ?? 0x8a8f9a;
         g.rect(-W / 2, -H / 2, W, H).fill(0x4a3f36).stroke({ width: 1.5, color: 0x1a1512 });
         g.rect(-W / 2 + 2, -H / 2 + 2, W - 4, H - 4).fill(roof);
@@ -472,6 +549,16 @@ export class GameRenderer {
       bar.rect(-width / 2, y, width, 2.5).fill(0x1a1512);
       bar.rect(-width / 2, y, width * f, 2.5).fill(f > 0.6 ? 0x5fbf4a : f > 0.3 ? 0xe0a63a : 0xc0392b);
     }
+    const prod = w.get(e, Production);
+    if (prod && prod.queue.length > 0 && fp) {
+      const u = this.session.players[w.get(e, Ownership)!.player]!.civ.units.find((x) => x.id === prod.queue[0]);
+      const f = u ? Math.min(1, prod.work / (u.trainSeconds * this.session.ticksPerSecond)) : 0;
+      const y = (fp.h * TILE_PX) / 2 + 3;
+      bar.rect(-width / 2, y, width, 3).fill(0x1a1512);
+      bar.rect(-width / 2, y, width * f, 3).fill(prod.blocked ? 0xc0392b : 0x6fa3c7);
+    }
+    const carry = w.get(e, Carrying);
+    if (carry && carry.amount > 0) bar.rect(-7, -2, 4, 4).fill(CARRY_COLOR[carry.resource] ?? 0xd8c690).stroke({ width: 0.5, color: 0x1a1512 });
     // Worker activity hint: a small hammer mark while building or repairing.
     const wk = w.get(e, Worker);
     if (wk && (wk.state === "building" || wk.state === "repairing")) {
@@ -577,7 +664,15 @@ export class GameRenderer {
       this.callbacks.onCommand?.(r.ok, r.ok ? "Workers assigned" : r.reason);
       return;
     }
-    const r = this.session.execute({ type: "move", player: this.player, units, x: Math.floor(wx), y: Math.floor(wy), queue: this.shiftHeld });
+    const tx = Math.floor(wx);
+    const ty = Math.floor(wy);
+    const map = this.session.map;
+    if (map.inBounds(tx, ty) && DEPOSIT_RESOURCE[map.deposit[map.idx(tx, ty)]!] && units.some((u) => w.has(u, Worker))) {
+      const r = this.session.execute({ type: "gather", player: this.player, units, x: tx, y: ty, queue: this.shiftHeld });
+      this.callbacks.onCommand?.(r.ok, r.ok ? `Gathering ${DEPOSIT_RESOURCE[map.deposit[map.idx(tx, ty)]!]}` : r.reason);
+      return;
+    }
+    const r = this.session.execute({ type: "move", player: this.player, units, x: tx, y: ty, queue: this.shiftHeld });
     this.callbacks.onCommand?.(r.ok, r.ok ? "Moving" : r.reason);
   }
 
