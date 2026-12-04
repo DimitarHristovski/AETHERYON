@@ -1,0 +1,36 @@
+{
+  "slug": "abyssals",
+  "name": "Abyssal",
+  "plural": "Abyssals",
+  "continent": {
+    "slug": "xal-vorith",
+    "name": "Xal'Vorith",
+    "description": "A continent where distances do not always agree with maps, its impossible temples and floating citadels built along fractures in reality that no other people can safely cross."
+  },
+  "language": "Xalith",
+  "writingSystem": "Living Void Glyphs",
+  "culture": "Forbidden knowledge, metaphysical philosophy, mysticism and the pursuit of transcendence beyond ordinary existence.",
+  "architecture": "Impossible stone temples, distorted citadels and magically floating structures whose interiors are larger than their walls.",
+  "religion": "The Nameless Primordials",
+  "magic": ["Void", "Dreams", "Space", "Time", "Reality distortion"],
+  "military": ["Void knights", "Mind sorcerers", "Eldritch creatures"],
+  "sacredCreature": "Astral leviathan",
+  "racialMechanic": {
+    "name": "Reality Distortion",
+    "description": "Abyssals can bend local reality to displace positions, delay effects or blur lines of sight; each distortion leaves an instability that can backfire on them if pushed too far."
+  },
+  "kingdoms": [
+    { "slug": "xal-vorn", "name": "Xal'Vorn", "subrace": "Voidborn", "capital": "Vorn Absolute", "dialect": "Hollow Xalith", "terrain": "riftland", "heraldry": { "division": "plain", "field": ["sable"], "charge": "star", "chargeTincture": "celeste" }, "values": ["Emptiness as clarity", "Detachment", "Order"], "identity": "The ruling Voidborn, who govern Xal'Vorith from a city at the centre of a vast silence and speak only when necessary.", "detail": "outline" },
+    { "slug": "xal-goth", "name": "Xal'Goth", "subrace": "Eldritch", "capital": "Gothmaw", "dialect": "Eldritch Xalith", "terrain": "riftland", "heraldry": { "division": "per-pale", "field": ["purpure", "vert"], "charge": "eye", "chargeTincture": "sable" }, "values": ["Revelation", "Transformation", "Ancient pacts"], "identity": "Eldritch beings of many shapes whose priesthoods keep pacts with things beneath the world's surface.", "detail": "outline" },
+    { "slug": "xal-theris", "name": "Xal'Theris", "subrace": "Riftwalkers", "capital": "Theris Gate", "dialect": "Passage Xalith", "terrain": "riftland", "heraldry": { "division": "per-bend", "field": ["azure", "purpure"], "charge": "key", "chargeTincture": "argent" }, "values": ["Travel", "Connection", "Guarding the ways"], "identity": "Riftwalkers who open and guard the portals between continents, charging fees and refusing passage to those who break their rules.", "detail": "outline" },
+    { "slug": "xal-nul", "name": "Xal'Nul", "subrace": "Nullborn", "capital": "Nul Stasis", "dialect": "Silent Xalith", "terrain": "tundra", "heraldry": { "division": "plain", "field": ["argent"], "charge": "rune", "chargeTincture": "sable" }, "values": ["Negation", "Balance of power", "Silence"], "identity": "Nullborn whose very presence dampens magic, making them both despised and indispensable as wardens against runaway sorcery.", "detail": "outline" },
+    { "slug": "xal-morath", "name": "Xal'Morath", "subrace": "Dream Eaters", "capital": "Somnath", "dialect": "Dreaming Xalith", "terrain": "swamp", "heraldry": { "division": "per-fess", "field": ["purpure", "celeste"], "charge": "moon", "chargeTincture": "sable" }, "values": ["Dream-harvest", "Introspection", "Gentle predation"], "identity": "Dream eaters who feed on the dreams of the sleeping and claim, with some truth, that they take only what the dreamer would forget.", "detail": "outline" },
+    { "slug": "xal-zith", "name": "Xal'Zith", "subrace": "Mindflayers", "capital": "Zith Cerebral", "dialect": "Thought Xalith", "terrain": "underground", "heraldry": { "division": "chevron", "field": ["purpure", "sable"], "charge": "eye", "chargeTincture": "celeste" }, "values": ["Collective thought", "Dominion of mind", "Logic"], "identity": "Mind-sorcerers who share thoughts across their caverns and consider individual secrecy a form of illness.", "detail": "outline" },
+    { "slug": "xal-noct", "name": "Xal'Noct", "subrace": "Starless", "capital": "Darkfold", "dialect": "Starless Xalith", "terrain": "riftland", "heraldry": { "division": "per-pale", "field": ["sable", "azure"], "charge": "moon", "chargeTincture": "or" }, "values": ["Mourning of the stars", "Endurance", "Faith in return"], "identity": "Abyssals from a sky without stars who keep vigil for lights they say were stolen, and resent the Astraleth for watching the heavens they lost.", "detail": "outline" },
+    { "slug": "xal-khaos", "name": "Xal'Khaos", "subrace": "Entropyborn", "capital": "Unmaking", "dialect": "Decaying Xalith", "terrain": "riftland", "heraldry": { "division": "quarterly", "field": ["sable", "tenne"], "charge": "flame", "chargeTincture": "argent" }, "values": ["Entropy", "Acceptance", "Ending as renewal"], "identity": "Entropyborn who believe all things must end and see their role as midwives of endings rather than as destroyers.", "detail": "outline" },
+    { "slug": "xal-veris", "name": "Xal'Veris", "subrace": "Reality Shifters", "capital": "Veris Mirage", "dialect": "Shifting Xalith", "terrain": "islands", "heraldry": { "division": "per-bend", "field": ["celeste", "purpure"], "charge": "gem", "chargeTincture": "sable" }, "values": ["Possibility", "Play", "Truth as perspective"], "identity": "Shifters whose archipelago rearranges itself on whim, and who regard any fixed truth as a failure of imagination.", "detail": "outline" },
+    { "slug": "xal-chron", "name": "Xal'Chron", "subrace": "Timeborn", "capital": "Chronospire", "dialect": "Temporal Xalith", "terrain": "skyreach", "heraldry": { "division": "plain", "field": ["azure"], "charge": "key", "chargeTincture": "or" }, "values": ["Causality", "Caution", "Preservation of history"], "identity": "Timeborn who perceive moments out of order and keep a strict law against altering events they have already witnessed.", "detail": "outline" },
+    { "slug": "xal-orr", "name": "Xal'Orr", "subrace": "Formless", "capital": "Orr Fluxion", "dialect": "Fluid Xalith", "terrain": "coast", "heraldry": { "division": "per-fess", "field": ["celeste", "sable"], "charge": "wave", "chargeTincture": "purpure" }, "values": ["Fluidity", "Empathy", "Identity by choice"], "identity": "Formless beings who take whatever shape suits the moment and are the most curious of all abyssals about the mortal world.", "detail": "outline" },
+    { "slug": "xal-azoth", "name": "Xal'Azoth", "subrace": "Primordial Horrors", "capital": "Azoth Below", "dialect": "Primordial Xalith", "terrain": "riftland", "heraldry": { "division": "per-pale", "field": ["sable", "sanguine"], "charge": "eye", "chargeTincture": "or" }, "values": ["Antiquity", "Dread as reverence", "Isolation"], "identity": "Ancient horrors who claim to remember the world before the gods, and whom even other abyssals approach only with offerings.", "detail": "outline" }
+  ]
+}

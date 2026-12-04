@@ -1,0 +1,36 @@
+{
+  "slug": "goblins",
+  "name": "Goblin",
+  "plural": "Goblins",
+  "continent": {
+    "slug": "grizzlek",
+    "name": "Grizzlek",
+    "description": "A ragged continent of swamps, scrub hills, deep warrens and crooked harbour towns, where goblin guilds trade potions, charms and treasure maps with anyone who pays."
+  },
+  "language": "Grizzik",
+  "writingSystem": "Scratchmark Glyphs",
+  "culture": "Commerce, cleverness, magical craftsmanship, treasure hunting and fiercely independent guilds bound by a loose Merchant Compact.",
+  "architecture": "Crooked timber settlements, enchanted markets, underground warren-towns and stacked potion shops held together by charms as much as nails.",
+  "religion": "The Laughing Trickster",
+  "magic": ["Alchemy", "Illusion", "Curses", "Charms", "Enchantment"],
+  "military": ["Ambushers", "Illusionists", "Potion throwers", "Magical trap specialists"],
+  "sacredCreature": "Golden fox",
+  "racialMechanic": {
+    "name": "Magical Ingenuity",
+    "description": "Goblins can improvise a one-off alchemical or enchanted trick from what they carry, combining two consumables into an unexpected effect, with a chance that the mixture behaves in a different way than planned."
+  },
+  "kingdoms": [
+    { "slug": "grizzleport", "name": "Grizzleport", "subrace": "Green Goblins", "capital": "Grizzleport Market", "dialect": "Harbour Grizzik", "terrain": "coast", "heraldry": { "division": "per-fess", "field": ["vert", "or"], "charge": "key", "chargeTincture": "sable" }, "values": ["Profit", "Bargaining", "Guild freedom"], "identity": "The great free port of Grizzlek, governed by a rotating council of guild-masters whose market never closes.", "detail": "outline" },
+    { "slug": "hobgarr", "name": "Hobgarr", "subrace": "Hobgoblins", "capital": "Garr Bastion", "dialect": "Drill Grizzik", "terrain": "highlands", "heraldry": { "division": "per-pale", "field": ["gules", "sable"], "charge": "sword", "chargeTincture": "or" }, "values": ["Discipline", "Hierarchy", "Mercenary honour"], "identity": "Martial hobgoblins whose disciplined mercenary companies fight for coin and keep their contracts to the letter.", "detail": "outline" },
+    { "slug": "gloomdeep", "name": "Gloomdeep", "subrace": "Cave Goblins", "capital": "Lanternhole", "dialect": "Echo Grizzik", "terrain": "underground", "heraldry": { "division": "plain", "field": ["sable"], "charge": "gem", "chargeTincture": "vert" }, "values": ["Resourcefulness", "Treasure", "Fungus-lore"], "identity": "Warren-dwellers who farm glowing fungi, map every tunnel in Grizzlek, and sell the maps twice.", "detail": "outline" },
+    { "slug": "thornwick", "name": "Thornwick", "subrace": "Forest Goblins", "capital": "Bramblebury", "dialect": "Bramble Grizzik", "terrain": "forest", "heraldry": { "division": "per-bend", "field": ["vert", "tenne"], "charge": "leaf", "chargeTincture": "argent" }, "values": ["Herb-craft", "Trickery", "Hidden homes"], "identity": "Herb-witches and trap-makers whose villages hide in briar thickets and whose charms keep foresters walking in circles.", "detail": "outline" },
+    { "slug": "copperpeak", "name": "Copperpeak", "subrace": "Mountain Goblins", "capital": "Coppercrag", "dialect": "Crag Grizzik", "terrain": "mountains", "heraldry": { "division": "per-fess", "field": ["tenne", "vert"], "charge": "gem", "chargeTincture": "argent" }, "values": ["Craft", "Prospecting", "Stubborn independence"], "identity": "Prospectors and enchanted-tool makers whose runed picks and charmed lanterns are sold to dwarves, who complain about them and buy more.", "detail": "outline" },
+    { "slug": "mirebolt", "name": "Mirebolt", "subrace": "Swamp Goblins", "capital": "Bogsmoke", "dialect": "Bog Grizzik", "terrain": "swamp", "heraldry": { "division": "chevron", "field": ["vert", "sable"], "charge": "flame", "chargeTincture": "or" }, "values": ["Alchemy", "Risk", "Communal brewing"], "identity": "Swamp alchemists whose stilt-towns bubble with cauldrons and whose potions are both the best and most dangerous on the market.", "detail": "outline" },
+    { "slug": "sandwick", "name": "Sandwick", "subrace": "Desert Goblins", "capital": "Dune Bazaar", "dialect": "Caravan Grizzik", "terrain": "desert", "heraldry": { "division": "per-fess", "field": ["or", "tenne"], "charge": "sun", "chargeTincture": "sable" }, "values": ["Trade routes", "Hospitality for pay", "Treasure-hunting"], "identity": "Caravan goblins and tomb-delvers who know every buried ruin in the dunes and lead expeditions for a percentage.", "detail": "outline" },
+    { "slug": "coldwick", "name": "Coldwick", "subrace": "Frost Goblins", "capital": "Shiverhold", "dialect": "Chatter-cold Grizzik", "terrain": "tundra", "heraldry": { "division": "per-pale", "field": ["azure", "argent"], "charge": "flame", "chargeTincture": "gules" }, "values": ["Warmth-trade", "Thrift", "Survival"], "identity": "Frost goblins who sell everlasting-ember charms across the north and survive the winters on wit and well-traded heat.", "detail": "outline" },
+    { "slug": "redfang", "name": "Redfang", "subrace": "Blood Goblins", "capital": "Fangmarket", "dialect": "Raider Grizzik", "terrain": "steppe", "heraldry": { "division": "plain", "field": ["gules"], "charge": "fang", "chargeTincture": "sable" }, "values": ["Boldness", "Plunder", "Reputation"], "identity": "Raider-bands and curse-slingers of the red steppe, the least welcome goblins at the Merchant Compact and the most willing to fight.", "detail": "outline" },
+    { "slug": "sneakspire", "name": "Sneakspire", "subrace": "Shadow Goblins", "capital": "Whispering Spire", "dialect": "Cant Grizzik", "terrain": "riftland", "heraldry": { "division": "per-bend", "field": ["sable", "purpure"], "charge": "eye", "chargeTincture": "or" }, "values": ["Secrets", "Information trade", "Loyalty to the guild"], "identity": "Spies, fences and illusionists whose Guild of Whispers sells information to every court on Aetheryon.", "detail": "outline" },
+    { "slug": "ironwick", "name": "Ironwick", "subrace": "Iron Goblins", "capital": "Anvilwarren", "dialect": "Smithy Grizzik", "terrain": "highlands", "heraldry": { "division": "quarterly", "field": ["sable", "or"], "charge": "hammer", "chargeTincture": "gules" }, "values": ["Craftsmanship", "Repair", "Durability"], "identity": "Goblin smiths and enchanters who forge charmed locks, armour and trap-mechanisms by hand, and pride themselves on things that never break.", "detail": "outline" },
+    { "slug": "hexspark", "name": "Hexspark", "subrace": "Arcane Goblins", "capital": "Sparkwhistle", "dialect": "Spellcant Grizzik", "terrain": "islands", "heraldry": { "division": "per-pale", "field": ["purpure", "vert"], "charge": "rune", "chargeTincture": "or" }, "values": ["Experimentation", "Curiosity", "Reckless genius"], "identity": "Island enchanters whose spell-workshops produce the strangest charms on the continent, and occasionally relocate small islands by accident.", "detail": "outline" }
+  ]
+}

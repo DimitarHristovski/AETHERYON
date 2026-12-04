@@ -1,0 +1,411 @@
+// Aetheryon — authoritative persistent data model.
+// Phase 1 scope: identity & access, world geography, races, languages, religions,
+// lore with visibility, divine records and audit. Later phases extend this file
+// (characters, items, combat, economy, diplomacy); see docs/ARCHITECTURE.md §6.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Identity & access ─────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime?
+  name          String?
+  image         String?
+  /// Argon2id hash; null for OAuth-only accounts.
+  passwordHash  String?
+  totpSecret    String?
+  totpEnabled   Boolean   @default(false)
+  disabledAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts  Account[]
+  sessions  Session[]
+  roles     UserRole[]
+  auditLogs AuditLog[]
+  loreReveals LoreReveal[]
+}
+
+/// Auth.js-compatible OAuth account link.
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  ipHash       String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expires])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  purpose    TokenPurpose @default(EMAIL_VERIFICATION)
+
+  @@unique([identifier, token])
+}
+
+enum TokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+model Role {
+  id          String     @id @default(cuid())
+  key         String     @unique // e.g. "player", "moderator", "lore-keeper", "admin"
+  name        String
+  /// Permission strings such as "lore:read:restricted", "lore:read:sealed", "player:ban".
+  permissions String[]
+  users       UserRole[]
+}
+
+model UserRole {
+  userId    String
+  roleId    String
+  grantedAt DateTime @default(now())
+  grantedBy String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+/// Append-only. Never updated or deleted by application code.
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  actorId    String?
+  action     String // e.g. "lore.reveal", "admin.kingdom.update", "auth.login.failed"
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  ipHash     String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId])
+}
+
+// ───────────────────────── World geography ─────────────────────────
+
+enum Visibility {
+  PUBLIC
+  DISCOVERABLE
+  RESTRICTED
+  SEALED
+}
+
+model Planet {
+  id         String      @id @default(cuid())
+  slug       String      @unique
+  name       String
+  continents Continent[]
+}
+
+model Continent {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  name        String
+  description String
+  /// Hidden continents (Aevyra) are SEALED and excluded from public map queries.
+  visibility  Visibility @default(PUBLIC)
+  planetId    String
+
+  planet       Planet    @relation(fields: [planetId], references: [id], onDelete: Restrict)
+  kingdoms     Kingdom[]
+  ancestralRace Race?
+
+  @@index([planetId, visibility])
+}
+
+model Kingdom {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  name        String
+  capitalName String     @unique
+  terrain     String
+  identity    String
+  values      String[]
+  /// Heraldry descriptor (division, tinctures, charge) — validated by @aetheryon/lore schemas.
+  heraldry    Json
+  /// Deep culture block when authored; versioned with contentVersion.
+  culture     Json?
+  contentVersion String
+  visibility  Visibility @default(PUBLIC)
+  continentId String
+
+  continent  Continent         @relation(fields: [continentId], references: [id], onDelete: Restrict)
+  subrace    Subrace?
+  dialects   Dialect[]
+  provinces  Province[]
+  religions  KingdomReligion[]
+
+  @@index([continentId, visibility])
+}
+
+model Province {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  kingdomId String
+
+  kingdom Kingdom  @relation(fields: [kingdomId], references: [id], onDelete: Restrict)
+  regions Region[]
+
+  @@index([kingdomId])
+}
+
+model Region {
+  id         String       @id @default(cuid())
+  slug       String       @unique
+  name       String
+  provinceId String
+
+  province    Province     @relation(fields: [provinceId], references: [id], onDelete: Restrict)
+  settlements Settlement[]
+
+  @@index([provinceId])
+}
+
+enum SettlementKind {
+  CAPITAL
+  CITY
+  TOWN
+  VILLAGE
+  OUTPOST
+  RUIN
+}
+
+model Settlement {
+  id         String         @id @default(cuid())
+  slug       String         @unique
+  name       String
+  kind       SettlementKind
+  population Int?
+  visibility Visibility     @default(PUBLIC)
+  regionId   String
+
+  region    Region     @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  locations Location[]
+
+  @@index([regionId, kind])
+}
+
+model Location {
+  id           String     @id @default(cuid())
+  slug         String     @unique
+  name         String
+  kind         String // dungeon, shrine, market, landmark…
+  visibility   Visibility @default(DISCOVERABLE)
+  settlementId String
+
+  settlement Settlement @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+
+  @@index([settlementId, visibility])
+}
+
+// ───────────────────────── Peoples & cultures ─────────────────────────
+
+model Race {
+  id             String     @id @default(cuid())
+  slug           String     @unique
+  name           String
+  plural         String
+  culture        String
+  architecture   String
+  magic          String[]
+  military       String[]
+  sacredCreature String
+  mechanicName   String
+  mechanicText   String
+  playable       Boolean    @default(true)
+  visibility     Visibility @default(PUBLIC)
+  continentId    String     @unique
+  languageId     String     @unique
+
+  continent Continent @relation(fields: [continentId], references: [id], onDelete: Restrict)
+  language  Language  @relation(fields: [languageId], references: [id], onDelete: Restrict)
+  subraces  Subrace[]
+  religion  Religion? @relation("RaceAncestralReligion")
+}
+
+model Subrace {
+  id        String @id @default(cuid())
+  name      String
+  raceId    String
+  kingdomId String @unique
+
+  race    Race    @relation(fields: [raceId], references: [id], onDelete: Restrict)
+  kingdom Kingdom @relation(fields: [kingdomId], references: [id], onDelete: Restrict)
+
+  @@unique([raceId, name])
+}
+
+model Language {
+  id         String     @id @default(cuid())
+  slug       String     @unique
+  name       String     @unique
+  script     String
+  phonology  String
+  greeting   String
+  greetingMeaning String
+  visibility Visibility @default(PUBLIC)
+
+  race     Race?
+  dialects Dialect[]
+}
+
+model Dialect {
+  id         String @id @default(cuid())
+  name       String @unique
+  languageId String
+  kingdomId  String
+
+  language Language @relation(fields: [languageId], references: [id], onDelete: Restrict)
+  kingdom  Kingdom  @relation(fields: [kingdomId], references: [id], onDelete: Cascade)
+
+  @@index([languageId])
+  @@index([kingdomId])
+}
+
+model Religion {
+  id         String     @id @default(cuid())
+  slug       String     @unique
+  name       String     @unique
+  visibility Visibility @default(PUBLIC)
+  /// Ancestral race whose faith this is, if any.
+  raceId     String?    @unique
+
+  race     Race?             @relation("RaceAncestralReligion", fields: [raceId], references: [id], onDelete: SetNull)
+  kingdoms KingdomReligion[]
+}
+
+model KingdomReligion {
+  kingdomId  String
+  religionId String
+  /// Share of the population, 0–100. Enforced by a CHECK constraint in migration SQL.
+  share      Int     @default(100)
+  official   Boolean @default(false)
+
+  kingdom  Kingdom  @relation(fields: [kingdomId], references: [id], onDelete: Cascade)
+  religion Religion @relation(fields: [religionId], references: [id], onDelete: Restrict)
+
+  @@id([kingdomId, religionId])
+  @@index([religionId])
+}
+
+// ───────────────────────── Lore & the divine ─────────────────────────
+
+model LoreEntry {
+  id         String     @id @default(cuid())
+  slug       String     @unique
+  title      String
+  category   String // races, kingdoms, history, magic, divine…
+  body       String
+  visibility Visibility
+  /// Narrative trigger key that may reveal this entry (DISCOVERABLE / RESTRICTED).
+  revealKey  String?
+  contentVersion String
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  reveals LoreReveal[]
+
+  @@index([category, visibility])
+  @@index([revealKey])
+}
+
+/// A lore entry revealed to a specific account through authorized progression.
+model LoreReveal {
+  userId      String
+  loreEntryId String
+  source      String // quest id / encounter id that triggered it
+  revealedAt  DateTime @default(now())
+
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entry LoreEntry @relation(fields: [loreEntryId], references: [id], onDelete: Cascade)
+
+  @@id([userId, loreEntryId])
+}
+
+model DivineOrder {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  name        String        @unique
+  affinity    String
+  description String
+  visibility  Visibility    @default(RESTRICTED)
+  beings      DivineBeing[]
+}
+
+model DivineBeing {
+  id            String     @id @default(cuid())
+  slug          String     @unique
+  name          String
+  titles        String[]
+  alignment     String
+  /// Null = unclassified.
+  divineOrderId String?
+  /// Canon facts with reveal state ({ revealed: false } until authored). Never sent to clients.
+  canon         Json
+  gameplay      Json
+  /// Guarantees one canonical instance per unique being.
+  isUnique      Boolean    @default(false)
+  visibility    Visibility @default(SEALED)
+
+  order      DivineOrder?      @relation(fields: [divineOrderId], references: [id], onDelete: SetNull)
+  encounters DivineEncounter[]
+}
+
+model DivineEncounter {
+  id            String   @id @default(cuid())
+  key           String   @unique
+  divineBeingId String
+  /// Declarative world/narrative conditions; evaluated server-side only.
+  conditions    Json
+  enabled       Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  being DivineBeing @relation(fields: [divineBeingId], references: [id], onDelete: Cascade)
+
+  @@index([divineBeingId, enabled])
+}

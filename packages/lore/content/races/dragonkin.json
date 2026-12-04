@@ -1,0 +1,36 @@
+{
+  "slug": "dragonkin",
+  "name": "Dragonkin",
+  "plural": "Dragonkin",
+  "continent": {
+    "slug": "drakoria",
+    "name": "Drakoria",
+    "description": "A volcanic, storm-crowned continent of colossal peaks and elemental extremes, carved by the battles of the twelve Primordial Dragons in the first age."
+  },
+  "language": "Drakharic",
+  "writingSystem": "Dragonclaw Glyphs",
+  "culture": "Ancient bloodlines, draconic ancestry, sacred knowledge and royal sovereignty claimed by descent from the Primordial Dragons.",
+  "architecture": "Colossal mountain temples, volcanic citadels and dragon sanctuaries built at a scale meant for wings.",
+  "religion": "The Twelve Primordial Dragons",
+  "magic": ["Draconic", "Transformation", "Elemental breath"],
+  "military": ["Dragon knights", "Spellcasters", "Draconic guardians"],
+  "sacredCreature": "Primordial dragon",
+  "racialMechanic": {
+    "name": "Draconic Transformation",
+    "description": "Dragonkin gather draconic essence over a battle and can release it to partially transform, gaining their bloodline's breath and resilience for a short time before exhaustion follows."
+  },
+  "kingdoms": [
+    { "slug": "ignathor", "name": "Ignathor", "subrace": "Flame Dragonkin", "capital": "Pyrathul", "dialect": "Blaze Drakharic", "terrain": "volcanic", "heraldry": { "division": "plain", "field": ["gules"], "charge": "flame", "chargeTincture": "or" }, "values": ["Passion", "Dominion", "Trial by fire"], "identity": "Fire-blooded sovereigns enthroned inside an active volcano, whose heirs must walk the lava stair to claim their crown.", "detail": "outline" },
+    { "slug": "cryothrax", "name": "Cryothrax", "subrace": "Frost Dragonkin", "capital": "Vhal Cryos", "dialect": "Rime Drakharic", "terrain": "tundra", "heraldry": { "division": "per-pale", "field": ["argent", "azure"], "charge": "fang", "chargeTincture": "sable" }, "values": ["Patience", "Preservation", "Cold judgement"], "identity": "Glacier-lords who preserve the bodies of their ancestors in ice and consult them in formal councils of the dead.", "detail": "outline" },
+    { "slug": "tempestron", "name": "Tempestron", "subrace": "Storm Dragonkin", "capital": "Thundrakar", "dialect": "Gale Drakharic", "terrain": "skyreach", "heraldry": { "division": "per-bend", "field": ["azure", "sable"], "charge": "star", "chargeTincture": "or" }, "values": ["Freedom", "Volatility", "Glory in the sky"], "identity": "Storm-riders of the cloud peaks whose kings rule only as long as they can out-fly every challenger through the lightning season.", "detail": "outline" },
+    { "slug": "terragorn", "name": "Terragorn", "subrace": "Earth Dragonkin", "capital": "Gorm Terrath", "dialect": "Deepstone Drakharic", "terrain": "mountains", "heraldry": { "division": "plain", "field": ["tenne"], "charge": "mountain", "chargeTincture": "vert" }, "values": ["Endurance", "Stewardship", "Slow wrath"], "identity": "Massive, patient dragonkin who shape mountains over generations and are the reluctant arbiters of Drakorian disputes.", "detail": "outline" },
+    { "slug": "vyrathis", "name": "Vyrathis", "subrace": "Venom Dragonkin", "capital": "Vyr Ashkar", "dialect": "Serpent Drakharic", "terrain": "swamp", "heraldry": { "division": "chevron", "field": ["vert", "purpure"], "charge": "fang", "chargeTincture": "or" }, "values": ["Subtlety", "Alchemy", "Survival"], "identity": "Marsh-dwelling dragonkin of venom and alchemy whose poisoners and healers are often the same people.", "detail": "outline" },
+    { "slug": "hydrathor", "name": "Hydrathor", "subrace": "Ocean Dragonkin", "capital": "Thalaskar", "dialect": "Abyss-tide Drakharic", "terrain": "coast", "heraldry": { "division": "per-fess", "field": ["azure", "vert"], "charge": "wave", "chargeTincture": "argent" }, "values": ["Depth", "Sea-sovereignty", "Mercy to the drowned"], "identity": "Sea-sovereigns who rule the drowned trenches off Drakoria and are bound by an ancient vow to rescue any sailor who calls their name.", "detail": "outline" },
+    { "slug": "verdrax", "name": "Verdrax", "subrace": "Nature Dragonkin", "capital": "Sylvadrak", "dialect": "Verdant Drakharic", "terrain": "jungle", "heraldry": { "division": "plain", "field": ["vert"], "charge": "tree", "chargeTincture": "or" }, "values": ["Growth", "Renewal", "Harmony"], "identity": "Jungle dragonkin whose breath brings growth rather than ruin, tending vast terraced gardens on the flanks of extinct volcanoes.", "detail": "outline" },
+    { "slug": "ferragorn", "name": "Ferragorn", "subrace": "Metal Dragonkin", "capital": "Ferrumhold", "dialect": "Forged Drakharic", "terrain": "mountains", "heraldry": { "division": "quarterly", "field": ["argent", "sable"], "charge": "sword", "chargeTincture": "or" }, "values": ["Craft", "Order", "Armoured honour"], "identity": "Metal-scaled dragonkin who grow their own armour, forge with their breath, and keep a rigid code of armoured chivalry.", "detail": "outline" },
+    { "slug": "aurathion", "name": "Aurathion", "subrace": "Light Dragonkin", "capital": "Aurath Solar", "dialect": "Lumen Drakharic", "terrain": "highlands", "heraldry": { "division": "per-pale", "field": ["or", "argent"], "charge": "sun", "chargeTincture": "azure" }, "values": ["Truth", "Radiance", "Judgement"], "identity": "Radiant dragonkin who hold themselves as Drakoria's lawgivers and whose light-breath is said to reveal any lie spoken before it.", "detail": "outline" },
+    { "slug": "noctharion", "name": "Noctharion", "subrace": "Shadow Dragonkin", "capital": "Nox Dravhal", "dialect": "Umbral Drakharic", "terrain": "underground", "heraldry": { "division": "plain", "field": ["sable"], "charge": "moon", "chargeTincture": "purpure" }, "values": ["Secrecy", "Night-sovereignty", "Hidden knowledge"], "identity": "Dragonkin of the lightless caverns who trade in secrets, keep spies in every Drakorian court, and are trusted by none of them.", "detail": "outline" },
+    { "slug": "astragorn", "name": "Astragorn", "subrace": "Astral Dragonkin", "capital": "Stellarion", "dialect": "Starfall Drakharic", "terrain": "skyreach", "heraldry": { "division": "per-fess", "field": ["purpure", "azure"], "charge": "star", "chargeTincture": "argent" }, "values": ["Vision", "Detachment", "Cosmic order"], "identity": "Star-gazing dragonkin who believe the Primordial Dragons came from beyond the sky and that their people will one day follow.", "detail": "outline" },
+    { "slug": "drak-zor", "name": "Drak'Zor", "subrace": "Primal Dragonkin", "capital": "Zor Khaldrak", "dialect": "Primal Drakharic", "terrain": "volcanic", "heraldry": { "division": "per-bend", "field": ["gules", "sable"], "charge": "rune", "chargeTincture": "or" }, "values": ["Ancestral purity", "Raw power", "Reverence of the first fire"], "identity": "The eldest and least-diluted bloodline, who regard every other dragonkin realm as a branch grown from their trunk.", "detail": "outline" }
+  ]
+}

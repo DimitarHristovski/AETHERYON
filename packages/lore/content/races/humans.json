@@ -1,0 +1,407 @@
+{
+  "slug": "humans",
+  "name": "Human",
+  "plural": "Humans",
+  "continent": {
+    "slug": "arathorn",
+    "name": "Arathorn",
+    "description": "A broad, temperate continent of river valleys, chalk downs and fortified passes, where twelve crowns have argued over the same fertile heartland for two thousand years."
+  },
+  "language": "Arathian",
+  "writingSystem": "Royal Script",
+  "culture": "Medieval monarchies bound by noble houses, knightly orders, religious institutions and magical academies that compete for the ear of every throne.",
+  "architecture": "Stone castles, fortified market towns, soaring cathedrals, walled farmsteads and royal palaces built in successive layers by rival dynasties.",
+  "religion": "The Twelve Divine Patrons",
+  "magic": [
+    "Holy",
+    "Arcane",
+    "Runes"
+  ],
+  "military": [
+    "Knights",
+    "Infantry",
+    "Archers",
+    "Cavalry",
+    "Battle mages"
+  ],
+  "sacredCreature": "Golden griffin",
+  "racialMechanic": {
+    "name": "Adaptability",
+    "description": "Humans learn from what nearly killed them: after an encounter they may shift a small portion of their training toward the type of threat they just survived, at the cost of mastering nothing as deeply as the elder races."
+  },
+  "kingdoms": [
+    {
+      "slug": "valdoria",
+      "name": "Valdoria",
+      "subrace": "Imperial Humans",
+      "capital": "Aurelion Vael",
+      "dialect": "High Court Arathian",
+      "terrain": "plains",
+      "heraldry": {
+        "division": "plain",
+        "field": [
+          "purpure"
+        ],
+        "charge": "crown",
+        "chargeTincture": "or"
+      },
+      "values": [
+        "Law",
+        "Lineage",
+        "Order"
+      ],
+      "identity": "The oldest crown of Arathorn, whose emperors once ruled all twelve kingdoms and still sign treaties as though they do.",
+      "detail": "complete",
+      "culture": {
+        "flag": "A violet field bearing a golden crown of seven points, fringed in gold on state occasions.",
+        "crest": "The Sevenfold Crown above two crossed sceptres, supported by golden griffins rampant.",
+        "foundingHistory": "Founded when Queen Ysmaire the Unifier bound the warring river-lords with the Oath of Seven Rivers, Valdoria grew into the Old Empire that held all of Arathorn for four centuries before the Sundering of Crowns broke it into the kingdoms of today.",
+        "royalDynasty": {
+          "name": "House Vaelmont",
+          "seat": "The Amethyst Palace",
+          "founded": "Year 312 of the Arathian Reckoning"
+        },
+        "culturalValues": [
+          "Rule of written law",
+          "Duty of the noble to the realm",
+          "Continuity of the imperial line"
+        ],
+        "clothing": "Layered robes in violet and cream for courtiers; burgher guilds wear coloured sashes of office; knights wear tabards quartered with their house arms over plate.",
+        "religion": "Orthodox worship of the Twelve Divine Patrons, with the Patron of Justice given precedence at court.",
+        "cuisine": "Spiced river fish, saffron bread, honey-glazed fowl and dark Vaelmont wine served in tiered feasts.",
+        "music": "Choral liturgies with brass fanfares; court dances in stately triple time.",
+        "festivals": [
+          {
+            "name": "Crownwake",
+            "description": "A week of tourneys and petitions marking the emperor's coronation day, when any subject may present a grievance to the throne."
+          },
+          {
+            "name": "Night of Seven Rivers",
+            "description": "Lanterns are floated down each river to honour the oath that founded the realm."
+          }
+        ],
+        "funeralTraditions": "Nobles are interred in family crypts beneath chapels; commoners are buried in walled churchyards with a carved name-stone paid for by their guild.",
+        "marriageCustoms": "Noble marriages require an imperial charter; commoners marry before a Patron priest with two guild witnesses.",
+        "laws": [
+          "The Codex Vaelmont binds lord and peasant alike",
+          "No duel may be fought without a magistrate's writ",
+          "Unlicensed battle magic within city walls is a capital offence"
+        ],
+        "socialHierarchy": [
+          "Emperor",
+          "Imperial princes",
+          "High nobility",
+          "Knightly orders and clergy",
+          "Guild burghers",
+          "Freeholders",
+          "Serfs"
+        ],
+        "currency": {
+          "name": "Valdorian Crown",
+          "denominations": [
+            "Crown (gold)",
+            "Sceptre (silver)",
+            "Mite (copper)"
+          ]
+        },
+        "architecture": "Pale limestone palaces with violet slate roofs, domed basilicas and broad processional avenues.",
+        "militaryTraditions": "The Order of the Sevenfold Crown provides heavy cavalry; levies serve in disciplined pike squares behind them.",
+        "sacredLocations": [
+          "The Basilica of the Twelve",
+          "The Confluence Stone where the founding oath was sworn"
+        ],
+        "legendaryArtifacts": [
+          {
+            "name": "The Sevenfold Crown",
+            "description": "The imperial crown, said to grow heavier on the head of a ruler who breaks the law."
+          }
+        ],
+        "heroes": [
+          "Queen Ysmaire the Unifier",
+          "Ser Calden Brightwater, who held the Iron Bridge"
+        ],
+        "villains": [
+          "Emperor Malric the Hollow, whose tyranny triggered the Sundering of Crowns"
+        ],
+        "relations": [
+          {
+            "kingdom": "lioncrest",
+            "stance": "wary",
+            "note": "Lioncrest claims the imperial line passed to its own house."
+          },
+          {
+            "kingdom": "magisteria",
+            "stance": "friendly",
+            "note": "The Arcane Collegium trains Valdoria's court mages."
+          },
+          {
+            "kingdom": "nordheim",
+            "stance": "neutral",
+            "note": "Trade in furs and grain, with old border disputes."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "nordheim",
+      "name": "Nordheim",
+      "subrace": "Northern Humans",
+      "capital": "Skjaldvik",
+      "dialect": "Fjord Arathian",
+      "terrain": "tundra",
+      "heraldry": {
+        "division": "per-fess",
+        "field": [
+          "azure",
+          "argent"
+        ],
+        "charge": "axe",
+        "chargeTincture": "sable"
+      },
+      "values": [
+        "Endurance",
+        "Kinship",
+        "Plain speech"
+      ],
+      "identity": "Jarls of the frozen fjords who elect their king at a winter thing and judge a ruler by how many of his people survive the dark months.",
+      "detail": "outline"
+    },
+    {
+      "slug": "dunraven",
+      "name": "Dunraven",
+      "subrace": "Highland Humans",
+      "capital": "Carn Dubhros",
+      "dialect": "Glen Arathian",
+      "terrain": "highlands",
+      "heraldry": {
+        "division": "per-bend",
+        "field": [
+          "vert",
+          "sable"
+        ],
+        "charge": "mountain",
+        "chargeTincture": "argent"
+      },
+      "values": [
+        "Clan loyalty",
+        "Hospitality",
+        "Memory of wrongs"
+      ],
+      "identity": "Mist-bound glens ruled by clan chiefs who swear only to a High Chief and remember every feud for twenty generations.",
+      "detail": "outline"
+    },
+    {
+      "slug": "azharan",
+      "name": "Azharan",
+      "subrace": "Desert Humans",
+      "capital": "Qasr al-Sahim",
+      "dialect": "Dune Arathian",
+      "terrain": "desert",
+      "heraldry": {
+        "division": "plain",
+        "field": [
+          "tenne"
+        ],
+        "charge": "sun",
+        "chargeTincture": "argent"
+      },
+      "values": [
+        "Water-oath",
+        "Patience",
+        "Scholarship"
+      ],
+      "identity": "Oasis sultanates whose star-readers map the sky to cross the Ember Sands and whose libraries hold copies of texts lost elsewhere.",
+      "detail": "outline"
+    },
+    {
+      "slug": "stormhaven",
+      "name": "Stormhaven",
+      "subrace": "Island Humans",
+      "capital": "Port Tharrow",
+      "dialect": "Tidal Arathian",
+      "terrain": "islands",
+      "heraldry": {
+        "division": "per-fess",
+        "field": [
+          "azure",
+          "vert"
+        ],
+        "charge": "wave",
+        "chargeTincture": "or"
+      },
+      "values": [
+        "Seamanship",
+        "Free trade",
+        "Luck"
+      ],
+      "identity": "A merchant thalassocracy of storm-lashed isles, ruled by an admiral-prince elected by the captains of its greatest ships.",
+      "detail": "outline"
+    },
+    {
+      "slug": "rhodakar",
+      "name": "Rhodakar",
+      "subrace": "Nomadic Humans",
+      "capital": "Khaiyr Ordu",
+      "dialect": "Steppe Arathian",
+      "terrain": "steppe",
+      "heraldry": {
+        "division": "chevron",
+        "field": [
+          "gules",
+          "or"
+        ],
+        "charge": "star",
+        "chargeTincture": "sable"
+      },
+      "values": [
+        "Freedom of the road",
+        "Horsemanship",
+        "Generosity"
+      ],
+      "identity": "Horse clans of the great grass sea whose capital is a moving city of felt tents that follows the herds between summer and winter pastures.",
+      "detail": "outline"
+    },
+    {
+      "slug": "lioncrest",
+      "name": "Lioncrest",
+      "subrace": "Noble Humans",
+      "capital": "Hautemaine",
+      "dialect": "Chivalric Arathian",
+      "terrain": "plains",
+      "heraldry": {
+        "division": "quarterly",
+        "field": [
+          "gules",
+          "or"
+        ],
+        "charge": "sword",
+        "chargeTincture": "argent"
+      },
+      "values": [
+        "Chivalry",
+        "Glory",
+        "Courtesy"
+      ],
+      "identity": "A realm of tourneys and courtly love whose king insists the imperial bloodline runs through his house, not Valdoria's.",
+      "detail": "outline"
+    },
+    {
+      "slug": "greenwatch",
+      "name": "Greenwatch",
+      "subrace": "Woodland Humans",
+      "capital": "Hollin's Rest",
+      "dialect": "Weald Arathian",
+      "terrain": "forest",
+      "heraldry": {
+        "division": "plain",
+        "field": [
+          "vert"
+        ],
+        "charge": "leaf",
+        "chargeTincture": "or"
+      },
+      "values": [
+        "Stewardship",
+        "Common right",
+        "Quiet strength"
+      ],
+      "identity": "Forest wardens and longbow yeomen bound by a compact with the elder trees, governed by a Lord Warden rather than a king.",
+      "detail": "outline"
+    },
+    {
+      "slug": "ashenhold",
+      "name": "Ashenhold",
+      "subrace": "Ashborn Humans",
+      "capital": "Cinderkeep",
+      "dialect": "Ember Arathian",
+      "terrain": "volcanic",
+      "heraldry": {
+        "division": "per-pale",
+        "field": [
+          "sable",
+          "gules"
+        ],
+        "charge": "flame",
+        "chargeTincture": "or"
+      },
+      "values": [
+        "Resilience",
+        "Atonement",
+        "Fire-tempered faith"
+      ],
+      "identity": "Descendants of a city that survived a volcanic cataclysm, now living on rich ash slopes and believing hardship purifies the soul.",
+      "detail": "outline"
+    },
+    {
+      "slug": "runemark",
+      "name": "Runemark",
+      "subrace": "Runeborn Humans",
+      "capital": "Stavgard",
+      "dialect": "Carved Arathian",
+      "terrain": "highlands",
+      "heraldry": {
+        "division": "plain",
+        "field": [
+          "sable"
+        ],
+        "charge": "rune",
+        "chargeTincture": "celeste"
+      },
+      "values": [
+        "Oaths kept in stone",
+        "Craft",
+        "Ancestral counsel"
+      ],
+      "identity": "A kingdom of standing stones whose people are born with faint runic birthmarks and whose laws are cut into monoliths rather than written on parchment.",
+      "detail": "outline"
+    },
+    {
+      "slug": "titanreach",
+      "name": "Titanreach",
+      "subrace": "Titanblood Humans",
+      "capital": "Gorvannon",
+      "dialect": "Giant Arathian",
+      "terrain": "mountains",
+      "heraldry": {
+        "division": "per-fess",
+        "field": [
+          "argent",
+          "tenne"
+        ],
+        "charge": "hammer",
+        "chargeTincture": "sable"
+      },
+      "values": [
+        "Strength used gently",
+        "Hospitality",
+        "Ancestral pride"
+      ],
+      "identity": "Tall mountain folk who claim descent from the titans of the first age and build halls on the bones of giants long dead.",
+      "detail": "outline"
+    },
+    {
+      "slug": "magisteria",
+      "name": "Magisteria",
+      "subrace": "Arcane Humans",
+      "capital": "Lumen Arcana",
+      "dialect": "Scholastic Arathian",
+      "terrain": "coast",
+      "heraldry": {
+        "division": "per-bend",
+        "field": [
+          "azure",
+          "purpure"
+        ],
+        "charge": "eye",
+        "chargeTincture": "or"
+      },
+      "values": [
+        "Knowledge",
+        "Merit",
+        "Disciplined curiosity"
+      ],
+      "identity": "A magocracy governed by the Arcane Collegium, where rank is earned by examination and every citizen may sit the trials once in their life.",
+      "detail": "outline"
+    }
+  ]
+}

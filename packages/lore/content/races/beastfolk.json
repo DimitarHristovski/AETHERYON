@@ -1,0 +1,36 @@
+{
+  "slug": "beastfolk",
+  "name": "Beastfolk",
+  "plural": "Beastfolk",
+  "continent": {
+    "slug": "therakos",
+    "name": "Therakos",
+    "description": "A wild continent of savannah, sacred groves, reef coasts and carved mountain temples, where twelve peoples of animal ancestry share territory through ancient spirit-treaties."
+  },
+  "language": "Theranian",
+  "writingSystem": "Spirit Glyphs",
+  "culture": "Animal ancestry, spiritual harmony, tribal societies and sacred hunting traditions bound by treaties sworn before the Great Beast Spirits.",
+  "architecture": "Ancient temples, sacred groves, carved mountains and settlements shaped around the land rather than against it.",
+  "religion": "The Twelve Great Beast Spirits",
+  "magic": ["Spirit", "Nature", "Shapeshifting"],
+  "military": ["Hunters", "Druids", "Beast riders", "Spirit warriors"],
+  "sacredCreature": "Primordial Chimera",
+  "racialMechanic": {
+    "name": "Instinct Awakening",
+    "description": "Beastfolk can awaken the instinct of their ancestral spirit for a few turns, gaining heightened senses and an ancestral trait while losing the restraint needed for complex spellwork."
+  },
+  "kingdoms": [
+    { "slug": "leonaris", "name": "Leonaris", "subrace": "Lionfolk", "capital": "Pride's Throne", "dialect": "Roaring Theranian", "terrain": "plains", "heraldry": { "division": "plain", "field": ["or"], "charge": "sun", "chargeTincture": "gules" }, "values": ["Leadership", "Pride", "Protection of the pride"], "identity": "Savannah monarchs whose queens hunt and kings judge, and whose royal pride must win the consent of every lesser pride each decade.", "detail": "outline" },
+    { "slug": "fenrakar", "name": "Fenrakar", "subrace": "Wolffolk", "capital": "Howlstone", "dialect": "Pack Theranian", "terrain": "forest", "heraldry": { "division": "per-fess", "field": ["sable", "argent"], "charge": "moon", "chargeTincture": "gules" }, "values": ["Loyalty", "The pack before the self", "Territory"], "identity": "Packs of the moonlit forests bound by blood-loyalty, ruled by an alpha pair whose authority depends on the whole pack's trust.", "detail": "outline" },
+    { "slug": "ursagard", "name": "Ursagard", "subrace": "Bearfolk", "capital": "Den of Hruma", "dialect": "Deep-den Theranian", "terrain": "highlands", "heraldry": { "division": "plain", "field": ["tenne"], "charge": "mountain", "chargeTincture": "argent" }, "values": ["Solitude", "Strength", "Seasonal wisdom"], "identity": "Solitary bearfolk who gather only in autumn councils, then sleep through winter in great mountain dens watched by chosen wardens.", "detail": "outline" },
+    { "slug": "tigrath", "name": "Tigrath", "subrace": "Tigerfolk", "capital": "Shar Taikhan", "dialect": "Stripe Theranian", "terrain": "jungle", "heraldry": { "division": "per-bend", "field": ["tenne", "sable"], "charge": "fang", "chargeTincture": "or" }, "values": ["Mastery", "Independence", "Duelling honour"], "identity": "A jungle realm of warrior-monks and duelling houses, where disputes are settled one-on-one in sacred clearings.", "detail": "outline" },
+    { "slug": "vulpyria", "name": "Vulpyria", "subrace": "Foxfolk", "capital": "Kitsunara", "dialect": "Whisper Theranian", "terrain": "forest", "heraldry": { "division": "per-pale", "field": ["tenne", "argent"], "charge": "key", "chargeTincture": "sable" }, "values": ["Wit", "Diplomacy", "Hidden paths"], "identity": "Trickster-diplomats whose court of riddles brokers most of Therakos's treaties and whose illusions hide their capital's true location.", "detail": "outline" },
+    { "slug": "ophidrax", "name": "Ophidrax", "subrace": "Serpentfolk", "capital": "Sszeth Varun", "dialect": "Sibilant Theranian", "terrain": "swamp", "heraldry": { "division": "plain", "field": ["vert"], "charge": "eye", "chargeTincture": "or" }, "values": ["Patience", "Venom-lore", "Rebirth"], "identity": "Serpentfolk of the marsh-temples who shed their skins in sacred cycles and keep the oldest alchemical lore on the continent.", "detail": "outline" },
+    { "slug": "corvaris", "name": "Corvaris", "subrace": "Ravenfolk", "capital": "Rookspire", "dialect": "Caw Theranian", "terrain": "mountains", "heraldry": { "division": "plain", "field": ["sable"], "charge": "eye", "chargeTincture": "argent" }, "values": ["Memory", "Omens", "Collection of secrets"], "identity": "Ravenfolk who serve as messengers, archivists and funeral-keepers for all of Therakos, and who never forget a debt.", "detail": "outline" },
+    { "slug": "thal-kar", "name": "Thal'kar", "subrace": "Sharkfolk", "capital": "Reefmaw", "dialect": "Brine Theranian", "terrain": "coast", "heraldry": { "division": "per-fess", "field": ["azure", "celeste"], "charge": "fang", "chargeTincture": "argent" }, "values": ["Ferocity", "Sea-right", "Tide-law"], "identity": "Reef-raiders and deep-sea hunters who claim every wreck in their waters and live by tide-laws as strict as any court's.", "detail": "outline" },
+    { "slug": "cervanor", "name": "Cervanor", "subrace": "Stagfolk", "capital": "Antlerhall", "dialect": "Grove Theranian", "terrain": "forest", "heraldry": { "division": "chevron", "field": ["vert", "or"], "charge": "tree", "chargeTincture": "argent" }, "values": ["Grace", "Guardianship of groves", "Peace"], "identity": "Grove-keepers and druids who guard the sacred heartwoods of Therakos and turn to war only when the groves themselves are threatened.", "detail": "outline" },
+    { "slug": "bristlegard", "name": "Bristlegard", "subrace": "Boarfolk", "capital": "Tuskmoot", "dialect": "Grunt Theranian", "terrain": "highlands", "heraldry": { "division": "per-pale", "field": ["sable", "tenne"], "charge": "fang", "chargeTincture": "argent" }, "values": ["Tenacity", "Feasting", "Kin-loyalty"], "identity": "Stout boarfolk clans famous for their feasts and their refusal to retreat, whose chieftains are chosen at the great Tuskmoot.", "detail": "outline" },
+    { "slug": "aquilorn", "name": "Aquilorn", "subrace": "Eaglefolk", "capital": "Skyreach Aerie", "dialect": "High-wind Theranian", "terrain": "skyreach", "heraldry": { "division": "per-fess", "field": ["celeste", "argent"], "charge": "sun", "chargeTincture": "or" }, "values": ["Vision", "Freedom", "Judgement"], "identity": "Eaglefolk of the cliff-aeries who act as judges and watchers over the spirit-treaties, seeing every border from above.", "detail": "outline" },
+    { "slug": "arachnor", "name": "Arachnor", "subrace": "Spiderfolk", "capital": "Silkdeep", "dialect": "Thread Theranian", "terrain": "underground", "heraldry": { "division": "plain", "field": ["purpure"], "charge": "gem", "chargeTincture": "argent" }, "values": ["Patience", "Weaving", "Interdependence"], "identity": "Weaver-matriarchies of the caverns whose silk is the finest cloth on Aetheryon and whose webs are as much records as traps.", "detail": "outline" }
+  ]
+}

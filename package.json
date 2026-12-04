@@ -1,0 +1,25 @@
+{
+  "name": "aetheryon",
+  "private": true,
+  "packageManager": "pnpm@10.24.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "content:validate": "pnpm --filter @aetheryon/lore validate",
+    "db:generate": "pnpm --filter @aetheryon/database generate",
+    "db:migrate": "pnpm --filter @aetheryon/database migrate:dev",
+    "db:seed": "pnpm --filter @aetheryon/database seed",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css,scss,yml}\""
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "turbo": "^2.6.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "slug": "dwarves",
+  "name": "Dwarf",
+  "plural": "Dwarves",
+  "continent": {
+    "slug": "khardum",
+    "name": "Khardûm",
+    "description": "A continent of ranges stacked upon ranges, its surface thinly settled while its true population lives in halls carved miles deep into the rock."
+  },
+  "language": "Khardunic",
+  "writingSystem": "Stone Runes",
+  "culture": "Ancestral clans, master craftsmanship, mining, honour and sacred oaths recorded in stone and recited at every clan moot.",
+  "architecture": "Underground cities, mountain fortresses, carved stone halls and enchanted forges fed by magma channels.",
+  "religion": "The Seven Ancestral Forgemasters",
+  "magic": ["Rune", "Earth manipulation", "Metal enchantment"],
+  "military": ["Shieldbearers", "Hammer warriors", "Rune priests", "Heavy infantry"],
+  "sacredCreature": "Mountain ram",
+  "racialMechanic": {
+    "name": "Rune Empowerment",
+    "description": "Dwarves inscribe runes onto arms, armour and ground before battle; each rune holds a single empowered effect that triggers when its condition is met, rewarding preparation over improvisation."
+  },
+  "kingdoms": [
+    { "slug": "khazrund", "name": "Khazrund", "subrace": "Mountain Dwarves", "capital": "Karak Dumhal", "dialect": "Peak Khardunic", "terrain": "mountains", "heraldry": { "division": "per-pale", "field": ["gules", "sable"], "charge": "hammer", "chargeTincture": "or" }, "values": ["Honour", "Craft", "Ancestor-reverence"], "identity": "The High King's hold, carved inside the tallest mountain of Khardûm, where the Book of Grudges is kept and read aloud each year.", "detail": "outline" },
+    { "slug": "barakdur", "name": "Barakdur", "subrace": "Hill Dwarves", "capital": "Barak Tholl", "dialect": "Hearth Khardunic", "terrain": "highlands", "heraldry": { "division": "plain", "field": ["vert"], "charge": "mountain", "chargeTincture": "or" }, "values": ["Hospitality", "Brewing", "Common sense"], "identity": "Surface-dwelling dwarves of rolling hills and barrow-halls who farm, brew and trade with every neighbour, to the mild scandal of their deeper kin.", "detail": "outline" },
+    { "slug": "ironhall", "name": "Ironhall", "subrace": "Iron Dwarves", "capital": "Durn Ferrum", "dialect": "Anvil Khardunic", "terrain": "mountains", "heraldry": { "division": "quarterly", "field": ["sable", "argent"], "charge": "axe", "chargeTincture": "gules" }, "values": ["Discipline", "Duty", "Martial craft"], "identity": "A militarised kingdom of armourers and shield-legions that hires out its regiments to foreign crowns under strict oath.", "detail": "outline" },
+    { "slug": "blackforge", "name": "Blackforge", "subrace": "Dark Dwarves", "capital": "Zhar Mordun", "dialect": "Cinder Khardunic", "terrain": "underground", "heraldry": { "division": "plain", "field": ["sable"], "charge": "flame", "chargeTincture": "gules" }, "values": ["Secrecy", "Ambition", "Forbidden craft"], "identity": "Exiled clans who practise rune-binding outlawed by the High King and trade their unsettling wares through intermediaries.", "detail": "outline" },
+    { "slug": "frostbeard", "name": "Frostbeard", "subrace": "Frost Dwarves", "capital": "Hrimgard Deep", "dialect": "Glacier Khardunic", "terrain": "tundra", "heraldry": { "division": "per-fess", "field": ["argent", "azure"], "charge": "axe", "chargeTincture": "or" }, "values": ["Endurance", "Thrift", "Song"], "identity": "Dwarves of the polar ranges who mine beneath glaciers and sing long drinking-sagas through the half-year night.", "detail": "outline" },
+    { "slug": "emberdeep", "name": "Emberdeep", "subrace": "Magma Dwarves", "capital": "Kor Vulkhar", "dialect": "Molten Khardunic", "terrain": "volcanic", "heraldry": { "division": "per-bend", "field": ["gules", "tenne"], "charge": "hammer", "chargeTincture": "sable" }, "values": ["Daring", "Mastery of fire", "Kinship"], "identity": "Smiths who live beside rivers of magma and temper their greatest blades in the living heart of the mountain.", "detail": "outline" },
+    { "slug": "goldhammer", "name": "Goldhammer", "subrace": "Golden Dwarves", "capital": "Aurdun", "dialect": "Merchant Khardunic", "terrain": "mountains", "heraldry": { "division": "plain", "field": ["purpure"], "charge": "key", "chargeTincture": "or" }, "values": ["Wealth as legacy", "Contract", "Display"], "identity": "Banker-clans whose vaults finance wars on three continents and whose loan contracts are honoured even by their enemies.", "detail": "outline" },
+    { "slug": "runekar", "name": "Runekar", "subrace": "Rune Dwarves", "capital": "Runheim Karak", "dialect": "Inscribed Khardunic", "terrain": "mountains", "heraldry": { "division": "per-pale", "field": ["azure", "sable"], "charge": "rune", "chargeTincture": "or" }, "values": ["Lore", "Precision", "Guardianship of secrets"], "identity": "The rune-lords' kingdom, where apprenticeships last a century and the master runesmiths sit above the king in matters of craft.", "detail": "outline" },
+    { "slug": "undermantle", "name": "Undermantle", "subrace": "Deep Dwarves", "capital": "Nar Dhuum", "dialect": "Abyssal Khardunic", "terrain": "underground", "heraldry": { "division": "chevron", "field": ["sable", "purpure"], "charge": "eye", "chargeTincture": "argent" }, "values": ["Vigilance", "Silence", "Sacrifice"], "identity": "Pale dwarves of the lowest delvings who guard sealed gates against things below and rarely explain what those things are.", "detail": "outline" },
+    { "slug": "gemhold", "name": "Gemhold", "subrace": "Crystal Dwarves", "capital": "Kril Varun", "dialect": "Facet Khardunic", "terrain": "underground", "heraldry": { "division": "per-fess", "field": ["celeste", "purpure"], "charge": "gem", "chargeTincture": "or" }, "values": ["Beauty", "Patience", "Clan rivalry"], "identity": "Gem-cutters whose geode cathedrals glitter with light piped from the surface through crystal veins.", "detail": "outline" },
+    { "slug": "stonecrown", "name": "Stonecrown", "subrace": "Stone Dwarves", "capital": "Grimhold", "dialect": "Bedrock Khardunic", "terrain": "highlands", "heraldry": { "division": "plain", "field": ["tenne"], "charge": "crown", "chargeTincture": "sable" }, "values": ["Steadfastness", "Ancestral law", "Stubbornness"], "identity": "The most conservative dwarven realm, whose kings are crowned with a ring of unworked granite and who have not changed a law in a thousand years.", "detail": "outline" },
+    { "slug": "thunderpeak", "name": "Thunderpeak", "subrace": "Sky Dwarves", "capital": "Brondaal Spire", "dialect": "Summit Khardunic", "terrain": "skyreach", "heraldry": { "division": "per-bend", "field": ["celeste", "argent"], "charge": "hammer", "chargeTincture": "azure" }, "values": ["Daring", "Weather-lore", "Open air"], "identity": "Dwarves of storm-wrapped summits who ride great rams across cloud-bridges and read thunder as their ancestors' speech.", "detail": "outline" }
+  ]
+}

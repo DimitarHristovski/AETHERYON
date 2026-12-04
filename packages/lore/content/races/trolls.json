@@ -1,0 +1,36 @@
+{
+  "slug": "trolls",
+  "name": "Troll",
+  "plural": "Trolls",
+  "continent": {
+    "slug": "zul-gor",
+    "name": "Zul'Gor",
+    "description": "A continent of steaming jungle, stone pyramids, frozen highlands and coastal reefs, crossed by ancient causeways built by troll empires that rose and fell before the elves kept records."
+  },
+  "language": "Zulari",
+  "writingSystem": "Totemic Glyphs",
+  "culture": "Ancient tribes, ancestral rituals, spiritual traditions and oral history carried by griot-priests across generations.",
+  "architecture": "Stone pyramids, jungle temples, sacred totems and tribal villages raised on stepped terraces.",
+  "religion": "The Great Spirit Gods",
+  "magic": ["Regeneration", "Ancestral spirits", "Ritual", "Curses"],
+  "military": ["Spear warriors", "Shamans", "Hunters", "Spirit guardians"],
+  "sacredCreature": "Ancient serpent",
+  "racialMechanic": {
+    "name": "Regeneration",
+    "description": "Trolls steadily regenerate wounds during battle; fire, acid and certain curses halt the regeneration until cleansed, giving every enemy a clear counter."
+  },
+  "kingdoms": [
+    { "slug": "zul-verak", "name": "Zul'Verak", "subrace": "Forest Trolls", "capital": "Verak'zul", "dialect": "Canopy Zulari", "terrain": "forest", "heraldry": { "division": "per-pale", "field": ["vert", "tenne"], "charge": "axe", "chargeTincture": "argent" }, "values": ["Hunting", "Ancestor-law", "Territory"], "identity": "Forest tribes of the temperate north whose hunting grounds are marked by totem lines older than any border on the map.", "detail": "outline" },
+    { "slug": "zul-khar", "name": "Zul'Khar", "subrace": "Mountain Trolls", "capital": "Khar'zulun", "dialect": "Crag Zulari", "terrain": "mountains", "heraldry": { "division": "plain", "field": ["tenne"], "charge": "mountain", "chargeTincture": "sable" }, "values": ["Strength", "Kin-honour", "Stone memory"], "identity": "Huge mountain trolls who carve their histories into cliffs and settle disputes by rolling boulders to see whose stops nearest the totem.", "detail": "outline" },
+    { "slug": "zul-mor", "name": "Zul'Mor", "subrace": "Cave Trolls", "capital": "Mor'gulash", "dialect": "Hollow Zulari", "terrain": "underground", "heraldry": { "division": "per-fess", "field": ["sable", "tenne"], "charge": "eye", "chargeTincture": "argent" }, "values": ["Shelter", "Endurance", "Wariness of light"], "identity": "Cave trolls who shun the sun, live in vast cavern-villages, and guard underground rivers they consider sacred.", "detail": "outline" },
+    { "slug": "zul-iskar", "name": "Zul'Iskar", "subrace": "Frost Trolls", "capital": "Iskar'zhal", "dialect": "Ice-chant Zulari", "terrain": "tundra", "heraldry": { "division": "plain", "field": ["celeste"], "charge": "fang", "chargeTincture": "sable" }, "values": ["Endurance", "Ice-rites", "Tribal loyalty"], "identity": "Frost trolls of the polar highlands who build temple-domes of packed ice and offer their first kill each winter to the serpent spirit.", "detail": "outline" },
+    { "slug": "zul-mirek", "name": "Zul'Mirek", "subrace": "Swamp Trolls", "capital": "Mirek'tal", "dialect": "Bog Zulari", "terrain": "swamp", "heraldry": { "division": "per-bend", "field": ["vert", "sable"], "charge": "skull", "chargeTincture": "or" }, "values": ["Curse-craft", "Patience", "Secrecy"], "identity": "Bog-trolls and curse-witches of the great swamps whose hexes are feared by every river trader on Zul'Gor.", "detail": "outline" },
+    { "slug": "zul-rakkar", "name": "Zul'Rakkar", "subrace": "Desert Trolls", "capital": "Rakkar'mesh", "dialect": "Sunbaked Zulari", "terrain": "desert", "heraldry": { "division": "per-pale", "field": ["or", "gules"], "charge": "fang", "chargeTincture": "sable" }, "values": ["Endurance", "Sun-reverence", "Raiding"], "identity": "Desert trolls who keep sun-pyramids at the edge of the sands and wage ritual raids on caravans to honour their ancestors.", "detail": "outline" },
+    { "slug": "zul-jarak", "name": "Zul'Jarak", "subrace": "Jungle Trolls", "capital": "Jarak'zanti", "dialect": "Vine Zulari", "terrain": "jungle", "heraldry": { "division": "chevron", "field": ["vert", "or"], "charge": "leaf", "chargeTincture": "gules" }, "values": ["Vitality", "Celebration", "Spirit-dance"], "identity": "The most numerous trolls, living in pyramid-cities beneath the jungle canopy and keeping the great festival calendar of Zul'Gor.", "detail": "outline" },
+    { "slug": "zul-drakor", "name": "Zul'Drakor", "subrace": "Stone Trolls", "capital": "Drakor'zul", "dialect": "Granite Zulari", "terrain": "highlands", "heraldry": { "division": "quarterly", "field": ["sable", "argent"], "charge": "tower", "chargeTincture": "gules" }, "values": ["Permanence", "Builders' pride", "Slow judgement"], "identity": "Stone-skinned trolls who built the ancient causeways and still maintain them, claiming every road on Zul'Gor as their inheritance.", "detail": "outline" },
+    { "slug": "zul-ghash", "name": "Zul'Ghash", "subrace": "Blood Trolls", "capital": "Ghash'nakar", "dialect": "Red-rite Zulari", "terrain": "jungle", "heraldry": { "division": "plain", "field": ["sanguine"], "charge": "skull", "chargeTincture": "or" }, "values": ["Sacrifice", "Power", "Ancestral debt"], "identity": "Blood-trolls whose priests practise forbidden sacrificial rites, shunned by other tribes yet called upon when ancient spirits must be appeased.", "detail": "outline" },
+    { "slug": "zul-neth", "name": "Zul'Neth", "subrace": "Shadow Trolls", "capital": "Neth'zulai", "dialect": "Shade Zulari", "terrain": "forest", "heraldry": { "division": "per-fess", "field": ["sable", "purpure"], "charge": "moon", "chargeTincture": "argent" }, "values": ["Stealth", "Spirit-walking", "Guardianship of the dead"], "identity": "Shadow trolls who walk the spirit world at night and serve as the guardians of every troll burial ground.", "detail": "outline" },
+    { "slug": "zul-thal", "name": "Zul'Thal", "subrace": "Sea Trolls", "capital": "Thal'zuma", "dialect": "Reef Zulari", "terrain": "coast", "heraldry": { "division": "per-bend", "field": ["azure", "vert"], "charge": "wave", "chargeTincture": "or" }, "values": ["Seafaring", "Freedom", "Tide-worship"], "identity": "Reef-dwelling sea trolls who sail outrigger war-canoes across the southern seas and trade pearls with the sea elves.", "detail": "outline" },
+    { "slug": "zul-ankar", "name": "Zul'Ankar", "subrace": "Ancient Trolls", "capital": "Ankar'zul", "dialect": "Elder Zulari", "terrain": "jungle", "heraldry": { "division": "plain", "field": ["or"], "charge": "eye", "chargeTincture": "vert" }, "values": ["Memory", "Spirit-counsel", "Continuity of empire"], "identity": "The last line of the old troll empire, whose ancient griot-kings remember the names of every ruler since the first pyramid.", "detail": "outline" }
+  ]
+}

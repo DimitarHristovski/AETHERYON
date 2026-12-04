@@ -1,0 +1,36 @@
+{
+  "slug": "celestials",
+  "name": "Celestial",
+  "plural": "Celestials",
+  "continent": {
+    "slug": "aetherion",
+    "name": "Aetherion",
+    "description": "A luminous continent of white cliffs, cloud-forests and temples suspended above the ground, where celestial peoples keep their vows of duty. They are powerful, but they are not gods."
+  },
+  "language": "Aurelian",
+  "writingSystem": "Radiant Script",
+  "culture": "Sacred duty, philosophy, divine law and spiritual enlightenment, debated endlessly between orders that disagree on what duty demands.",
+  "architecture": "White marble sanctuaries, golden palaces and temples held aloft by enchantment.",
+  "religion": "The Eternal Radiance",
+  "magic": ["Light", "Healing", "Blessings", "Divine judgement"],
+  "military": ["Paladins", "Winged guardians", "Divine sorcerers"],
+  "sacredCreature": "Phoenix",
+  "racialMechanic": {
+    "name": "Divine Empowerment",
+    "description": "Celestials channel radiance to empower themselves or allies for a time; each empowerment draws on a shared reserve of grace that recovers slowly and is weakened by acts against their vows."
+  },
+  "kingdoms": [
+    { "slug": "aurelia", "name": "Aurelia", "subrace": "Angels", "capital": "Seraph's Rest", "dialect": "Hymnal Aurelian", "terrain": "skyreach", "heraldry": { "division": "plain", "field": ["argent"], "charge": "sun", "chargeTincture": "or" }, "values": ["Duty", "Compassion", "Humility"], "identity": "The heart of celestial society, whose choirs maintain the floating temples and whose envoys serve in mortal courts as healers and advisers.", "detail": "outline" },
+    { "slug": "archalion", "name": "Archalion", "subrace": "Archangels", "capital": "Aegis Primus", "dialect": "Command Aurelian", "terrain": "skyreach", "heraldry": { "division": "per-pale", "field": ["or", "azure"], "charge": "sword", "chargeTincture": "argent" }, "values": ["Command", "Protection", "Sacrifice"], "identity": "The commanders of the celestial hosts, sworn to defend Aetherion and bitterly divided over whether that oath extends to mortals.", "detail": "outline" },
+    { "slug": "seraphor", "name": "Seraphor", "subrace": "Seraphim", "capital": "Ignis Sanctus", "dialect": "Flame-hymn Aurelian", "terrain": "volcanic", "heraldry": { "division": "plain", "field": ["or"], "charge": "flame", "chargeTincture": "gules" }, "values": ["Purity", "Zeal", "Contemplation"], "identity": "Six-winged seraphim of the burning sanctuaries whose song purifies and whose zeal unsettles even other celestials.", "detail": "outline" },
+    { "slug": "cheruvia", "name": "Cheruvia", "subrace": "Cherubim", "capital": "Custos", "dialect": "Warden Aurelian", "terrain": "highlands", "heraldry": { "division": "per-fess", "field": ["argent", "vert"], "charge": "key", "chargeTincture": "or" }, "values": ["Guardianship", "Watchfulness", "Knowledge"], "identity": "Many-eyed guardians of sacred gardens and sealed vaults, the keepers of everything Aetherion decides is not yet to be known.", "detail": "outline" },
+    { "slug": "nephalor", "name": "Nephalor", "subrace": "Nephilim", "capital": "Bridgeholm", "dialect": "Mortal-born Aurelian", "terrain": "plains", "heraldry": { "division": "per-bend", "field": ["argent", "gules"], "charge": "tower", "chargeTincture": "or" }, "values": ["Belonging", "Bridging worlds", "Self-determination"], "identity": "Half-mortal descendants of celestials who built their own realm after being welcomed by neither parent people.", "detail": "outline" },
+    { "slug": "dawnspire", "name": "Dawnspire", "subrace": "Dawnbringers", "capital": "Aurora Hall", "dialect": "Morning Aurelian", "terrain": "coast", "heraldry": { "division": "chevron", "field": ["or", "celeste"], "charge": "sun", "chargeTincture": "gules" }, "values": ["Hope", "Renewal", "Beginnings"], "identity": "Celestials who greet each dawn with ritual and believe every day remakes the world a little; their heralds announce new reigns across continents.", "detail": "outline" },
+    { "slug": "stellaris", "name": "Stellaris", "subrace": "Starborn", "capital": "Firmament", "dialect": "Starlit Aurelian", "terrain": "skyreach", "heraldry": { "division": "plain", "field": ["azure"], "charge": "star", "chargeTincture": "or" }, "values": ["Wisdom", "Distance", "Prophecy"], "identity": "Star-born celestials who chart fate in the constellations and keep their prophecies in sealed observatories.", "detail": "outline" },
+    { "slug": "solarium", "name": "Solarium", "subrace": "Sunborn", "capital": "Helion", "dialect": "Noon Aurelian", "terrain": "desert", "heraldry": { "division": "per-pale", "field": ["or", "gules"], "charge": "sun", "chargeTincture": "argent" }, "values": ["Glory", "Vitality", "Righteous wrath"], "identity": "Sunborn crusaders of the bright deserts, quickest of all celestials to take up arms against what they judge to be evil.", "detail": "outline" },
+    { "slug": "lunarium", "name": "Lunarium", "subrace": "Moonborn", "capital": "Selenor", "dialect": "Tide Aurelian", "terrain": "islands", "heraldry": { "division": "per-fess", "field": ["azure", "argent"], "charge": "moon", "chargeTincture": "or" }, "values": ["Mercy", "Reflection", "Quiet guidance"], "identity": "Moonborn healers of the night-islands who believe judgement belongs to the sun and mercy to the moon.", "detail": "outline" },
+    { "slug": "ascendria", "name": "Ascendria", "subrace": "Ascendants", "capital": "The Stair", "dialect": "Ascendant Aurelian", "terrain": "mountains", "heraldry": { "division": "per-bend", "field": ["celeste", "or"], "charge": "mountain", "chargeTincture": "argent" }, "values": ["Striving", "Merit", "Transformation"], "identity": "Former mortals of many races who rose to celestial nature through trials, and whose realm is a city climbing a single endless stair.", "detail": "outline" },
+    { "slug": "sanctum", "name": "Sanctum", "subrace": "Divine Guardians", "capital": "Bastion Aeterna", "dialect": "Sentinel Aurelian", "terrain": "highlands", "heraldry": { "division": "quarterly", "field": ["argent", "azure"], "charge": "tower", "chargeTincture": "or" }, "values": ["Vigilance", "Obedience", "Shield of the weak"], "identity": "An order-state of guardian paladins whose citadel has never fallen and whose oath forbids them to strike first.", "detail": "outline" },
+    { "slug": "exilium", "name": "Exilium", "subrace": "Fallen Angels", "capital": "Ashen Halo", "dialect": "Exile Aurelian", "terrain": "riftland", "heraldry": { "division": "per-pale", "field": ["sable", "argent"], "charge": "star", "chargeTincture": "gules" }, "values": ["Freedom of conscience", "Defiance", "Truth over law"], "identity": "Celestials cast out for questioning the Radiance, who founded a realm of dissenters and insist they fell upward.", "detail": "outline" }
+  ]
+}

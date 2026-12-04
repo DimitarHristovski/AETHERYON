@@ -1,0 +1,36 @@
+{
+  "slug": "undead",
+  "name": "Undead",
+  "plural": "Undead",
+  "continent": {
+    "slug": "nethravia",
+    "name": "Nethravia",
+    "description": "A twilight continent of grey moors, mist-drowned forests and necropolis cities, where the boundary between the living and the dead is thinner than anywhere else on Aetheryon."
+  },
+  "language": "Morthelic",
+  "writingSystem": "Soul Runes",
+  "culture": "Immortality, remembrance and preservation, with rival philosophies about whether death is an ending, a passage or a choice.",
+  "architecture": "Gothic castles, crypt-cities, haunted towns and vast necropolises whose catacombs are inhabited as fully as their streets.",
+  "religion": "The Eternal Cycle",
+  "magic": ["Necromancy", "Soul", "Blood"],
+  "military": ["Death knights", "Liches", "Spectral warriors", "Skeletal legions"],
+  "sacredCreature": "Bone dragon",
+  "racialMechanic": {
+    "name": "Death Resistance and Resurrection",
+    "description": "The undead shrug off effects that kill or terrify the living and may rise once from a fatal blow per battle, but sacred and radiant power harms them far more than other peoples."
+  },
+  "kingdoms": [
+    { "slug": "ossuaria", "name": "Ossuaria", "subrace": "Skeletons", "capital": "Calvarium", "dialect": "Hollow Morthelic", "terrain": "plains", "heraldry": { "division": "plain", "field": ["sable"], "charge": "skull", "chargeTincture": "argent" }, "values": ["Discipline", "Endurance", "Service"], "identity": "A realm of tireless bone-legions and ossuary-temples whose citizens believe that memory, not flesh, is what makes a person.", "detail": "outline" },
+    { "slug": "rotgrave", "name": "Rotgrave", "subrace": "Zombies", "capital": "Mirefall", "dialect": "Marsh Morthelic", "terrain": "swamp", "heraldry": { "division": "per-fess", "field": ["vert", "sable"], "charge": "skull", "chargeTincture": "tenne" }, "values": ["Community", "Hunger's restraint", "Persistence"], "identity": "Marsh-towns of the slowly decaying, bound by a fragile communal oath that keeps their hunger leashed and their neighbours safe.", "detail": "outline" },
+    { "slug": "valthravia", "name": "Valthravia", "subrace": "Vampires", "capital": "Castel Nocturne", "dialect": "Velvet Morthelic", "terrain": "highlands", "heraldry": { "division": "per-pale", "field": ["sanguine", "sable"], "charge": "crown", "chargeTincture": "argent" }, "values": ["Elegance", "Lineage", "Restraint"], "identity": "Blood-aristocracies ruling from castles over mortal villages under an ancient compact of protection in exchange for tithe.", "detail": "outline" },
+    { "slug": "necrothar", "name": "Necrothar", "subrace": "Liches", "capital": "Phylax", "dialect": "Arcane Morthelic", "terrain": "riftland", "heraldry": { "division": "plain", "field": ["purpure"], "charge": "skull", "chargeTincture": "celeste" }, "values": ["Knowledge", "Ambition", "Permanence"], "identity": "Undying sorcerer-scholars whose academy-citadel holds a library of spells too dangerous to be practised by the living.", "detail": "outline" },
+    { "slug": "wraithmoor", "name": "Wraithmoor", "subrace": "Wraiths", "capital": "Greyhallow", "dialect": "Mist Morthelic", "terrain": "highlands", "heraldry": { "division": "per-bend", "field": ["argent", "sable"], "charge": "moon", "chargeTincture": "celeste" }, "values": ["Vigil", "Sorrow", "Remembrance"], "identity": "Moorland spirits bound to the places of their deaths, who keep vigil over battlefields and judge those who trespass on them.", "detail": "outline" },
+    { "slug": "dreadhaven", "name": "Dreadhaven", "subrace": "Revenants", "capital": "Oathgrave", "dialect": "Vengeant Morthelic", "terrain": "coast", "heraldry": { "division": "per-pale", "field": ["sable", "gules"], "charge": "sword", "chargeTincture": "argent" }, "values": ["Justice", "Unfinished oaths", "Resolve"], "identity": "Those who returned to finish a sworn purpose, organised into orders that hunt oathbreakers across every continent.", "detail": "outline" },
+    { "slug": "gravefang", "name": "Gravefang", "subrace": "Ghouls", "capital": "Gnawhollow", "dialect": "Gutter Morthelic", "terrain": "underground", "heraldry": { "division": "chevron", "field": ["sable", "tenne"], "charge": "fang", "chargeTincture": "argent" }, "values": ["Pack survival", "Cunning", "Use of all things"], "identity": "Tunnel-clans beneath the old battlefields who eat what others bury and run the largest black markets in Nethravia.", "detail": "outline" },
+    { "slug": "nekharis", "name": "Nekharis", "subrace": "Mummies", "capital": "Sekhemet", "dialect": "Sandsealed Morthelic", "terrain": "desert", "heraldry": { "division": "per-fess", "field": ["or", "azure"], "charge": "eye", "chargeTincture": "sable" }, "values": ["Eternity of the dynasty", "Ritual", "Order"], "identity": "Embalmed god-kings of the southern desert who rule through a priesthood of the living and wake only for matters of dynasty.", "detail": "outline" },
+    { "slug": "spectralis", "name": "Spectralis", "subrace": "Phantoms", "capital": "Vellum Mere", "dialect": "Echo Morthelic", "terrain": "forest", "heraldry": { "division": "plain", "field": ["celeste"], "charge": "key", "chargeTincture": "sable" }, "values": ["Curiosity", "Memory", "Freedom from flesh"], "identity": "Phantoms of the drowned forests who pass through walls and keep a city that exists half in this world and half in the next.", "detail": "outline" },
+    { "slug": "mourningveil", "name": "Mourningveil", "subrace": "Banshees", "capital": "Keening Hall", "dialect": "Lament Morthelic", "terrain": "coast", "heraldry": { "division": "per-bend", "field": ["azure", "argent"], "charge": "star", "chargeTincture": "sable" }, "values": ["Grief", "Foresight", "Mercy"], "identity": "A sisterhood of mourners whose cries foretell death, and who travel to the dying of every race to sing them across.", "detail": "outline" },
+    { "slug": "morthrak", "name": "Morthrak", "subrace": "Deathborn", "capital": "Thanagor", "dialect": "Cradle Morthelic", "terrain": "plains", "heraldry": { "division": "quarterly", "field": ["sable", "purpure"], "charge": "tree", "chargeTincture": "argent" }, "values": ["Belonging", "Identity", "Defiance of prejudice"], "identity": "Undead born rather than raised, children of the Cycle who have never been alive and demand recognition as a people in their own right.", "detail": "outline" },
+    { "slug": "bonecitadel", "name": "Bonecitadel", "subrace": "Boneforged", "capital": "Ossforge", "dialect": "Anvil Morthelic", "terrain": "mountains", "heraldry": { "division": "per-pale", "field": ["argent", "tenne"], "charge": "hammer", "chargeTincture": "sable" }, "values": ["Craft", "Self-making", "Improvement"], "identity": "Bone-smiths who rebuild their own bodies with carved and enchanted bone, each citizen a lifelong work of art.", "detail": "outline" }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "slug": "orcs",
+  "name": "Orc",
+  "plural": "Orcs",
+  "continent": {
+    "slug": "gor-khar",
+    "name": "Gor'Khar",
+    "description": "A hard continent of red canyons, iron hills, frozen steppe and old-growth forest, scarred by the great clan wars and dotted with ancestral totems."
+  },
+  "language": "Ghorak",
+  "writingSystem": "Bloodmark Runes",
+  "culture": "Warrior clans, blood oaths, ancestral spirits and tribal monarchies in which a chieftain rules only while the clan's elders and spirits consent.",
+  "architecture": "Massive dry-stone strongholds, timber palisades, sacred totems and long warrior halls hung with trophies and ancestral masks.",
+  "religion": "The Great Ancestral Spirits",
+  "magic": ["Shamanism", "Blood", "Ancestral"],
+  "military": ["Berserkers", "Axe warriors", "Shamans", "Wolf riders"],
+  "sacredCreature": "Direwolf",
+  "racialMechanic": {
+    "name": "Rage",
+    "description": "Orcs build Rage as they take and deal punishment; spending it unlocks surges of strength and defiance, while letting it peak unspent risks losing control of their actions."
+  },
+  "kingdoms": [
+    { "slug": "grom-kar", "name": "Grom'kar", "subrace": "Green Orcs", "capital": "Grom'tash", "dialect": "Clanhall Ghorak", "terrain": "plains", "heraldry": { "division": "plain", "field": ["vert"], "charge": "axe", "chargeTincture": "sable" }, "values": ["Clan unity", "Courage", "Oath-keeping"], "identity": "The largest orc confederation, whose Warchief is chosen at a gathering of every clan and must defend the title in open challenge.", "detail": "outline" },
+    { "slug": "mor-grath", "name": "Mor'grath", "subrace": "Black Orcs", "capital": "Ghor Morak", "dialect": "Iron-voice Ghorak", "terrain": "volcanic", "heraldry": { "division": "per-pale", "field": ["sable", "gules"], "charge": "fang", "chargeTincture": "argent" }, "values": ["Discipline", "Superiority in arms", "Obedience"], "identity": "Towering black-skinned orcs bred into a warrior caste, the most feared heavy infantry of Gor'Khar and the least tolerant of dissent.", "detail": "outline" },
+    { "slug": "rak-thar", "name": "Rak'thar", "subrace": "Red Orcs", "capital": "Rak'zhul", "dialect": "Canyon Ghorak", "terrain": "desert", "heraldry": { "division": "per-fess", "field": ["gules", "tenne"], "charge": "sun", "chargeTincture": "sable" }, "values": ["Ferocity", "Kin-vengeance", "Sun-worship"], "identity": "Canyon raiders who paint themselves with red clay before battle and bury their dead facing the rising sun.", "detail": "outline" },
+    { "slug": "korg-zul", "name": "Korg'zul", "subrace": "Frost Orcs", "capital": "Korg Vhar", "dialect": "Whiteroar Ghorak", "terrain": "tundra", "heraldry": { "division": "plain", "field": ["argent"], "charge": "fang", "chargeTincture": "azure" }, "values": ["Survival", "Shared hunt", "Ancestor-song"], "identity": "Mammoth-hunters of the northern ice who travel in kin-bands and treat waste of any kill as a crime against the spirits.", "detail": "outline" },
+    { "slug": "duro-gar", "name": "Duro'gar", "subrace": "Mountain Orcs", "capital": "Durotar Hold", "dialect": "Crag Ghorak", "terrain": "mountains", "heraldry": { "division": "chevron", "field": ["tenne", "sable"], "charge": "mountain", "chargeTincture": "argent" }, "values": ["Stubbornness", "Hospitality", "Pride of place"], "identity": "Fortress-builders of the high passes who charge toll on every caravan and defend their crag-holds against all comers.", "detail": "outline" },
+    { "slug": "gar-kesh", "name": "Gar'kesh", "subrace": "Desert Orcs", "capital": "Kesh'adar", "dialect": "Dune Ghorak", "terrain": "desert", "heraldry": { "division": "per-bend", "field": ["or", "tenne"], "charge": "star", "chargeTincture": "sable" }, "values": ["Endurance", "Trade", "Water-law"], "identity": "Caravan orcs who control the salt roads and whose water-law is so strict that wasting a cupful in drought can mean exile.", "detail": "outline" },
+    { "slug": "mok-thar", "name": "Mok'thar", "subrace": "Forest Orcs", "capital": "Mok'shan", "dialect": "Deepwood Ghorak", "terrain": "forest", "heraldry": { "division": "per-pale", "field": ["vert", "sable"], "charge": "leaf", "chargeTincture": "or" }, "values": ["Stealth", "Spirit-kinship", "Patience"], "identity": "Quiet hunters and shaman-led villages of the deep forests who wage war by ambush and treat the trees as ancestors.", "detail": "outline" },
+    { "slug": "fel-gor", "name": "Fel'gor", "subrace": "Fel Orcs", "capital": "Fel'drath", "dialect": "Brand Ghorak", "terrain": "riftland", "heraldry": { "division": "plain", "field": ["vert"], "charge": "flame", "chargeTincture": "purpure" }, "values": ["Power at any price", "Defiance", "Redemption"], "identity": "Orcs scarred by a pact with infernal powers generations ago, now divided between those who embrace the brand and those seeking to burn it out.", "detail": "outline" },
+    { "slug": "khar-drak", "name": "Khar'drak", "subrace": "Iron Orcs", "capital": "Khar'gorum", "dialect": "Forge Ghorak", "terrain": "highlands", "heraldry": { "division": "quarterly", "field": ["sable", "gules"], "charge": "hammer", "chargeTincture": "argent" }, "values": ["Craft", "Strength", "Clan honour"], "identity": "Smith-clans of the iron hills whose blackened axes are traded across the world and whose forge-shamans speak with the spirits of metal.", "detail": "outline" },
+    { "slug": "ur-gash", "name": "Ur'gash", "subrace": "Savage Orcs", "capital": "Ur'kah", "dialect": "Old Howl Ghorak", "terrain": "jungle", "heraldry": { "division": "per-fess", "field": ["vert", "gules"], "charge": "skull", "chargeTincture": "or" }, "values": ["Wildness", "Spirit-trance", "Contempt for walls"], "identity": "Orcs who rejected stone halls entirely, fighting in spirit-trances and holding that any orc who builds walls has forgotten the ancestors.", "detail": "outline" },
+    { "slug": "ash-korr", "name": "Ash'korr", "subrace": "Ash Orcs", "capital": "Ash'gol", "dialect": "Cinder Ghorak", "terrain": "volcanic", "heraldry": { "division": "per-bend", "field": ["sable", "argent"], "charge": "flame", "chargeTincture": "gules" }, "values": ["Rebirth", "Fire-rites", "Memory of loss"], "identity": "Survivors of a burned homeland who paint their faces with ash of the dead and believe each orc must earn a second life.", "detail": "outline" },
+    { "slug": "og-ram", "name": "Og'ram", "subrace": "Ancient Orcs", "capital": "Og'hammar", "dialect": "First-Blood Ghorak", "terrain": "steppe", "heraldry": { "division": "plain", "field": ["tenne"], "charge": "rune", "chargeTincture": "argent" }, "values": ["Lineage", "Wisdom of elders", "Sacred memory"], "identity": "The eldest orc bloodline, keepers of the first Bloodmark runes, whose elders mediate between warring clans when no one else can.", "detail": "outline" }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "slug": "demons",
+  "name": "Demon",
+  "plural": "Demons",
+  "continent": {
+    "slug": "mal-gorath",
+    "name": "Mal'Gorath",
+    "description": "A continent of obsidian plains, burning rifts and frozen abyssal chasms, divided among infernal houses whose contracts are older than most kingdoms."
+  },
+  "language": "Malgorathic",
+  "writingSystem": "Infernal Sigils",
+  "culture": "Ambition, magical contracts, personal sovereignty and ancient infernal houses in which a signed word is more binding than blood.",
+  "architecture": "Obsidian fortresses, volcanic temples and infernal palaces whose halls are inscribed with the clauses of the contracts that built them.",
+  "religion": "The Twelve Infernal Sovereigns",
+  "magic": ["Infernal fire", "Chaos", "Curses", "Soul binding"],
+  "military": ["Infernal knights", "Warlocks", "Hellbeasts"],
+  "sacredCreature": "Hellhound",
+  "racialMechanic": {
+    "name": "Corruption",
+    "description": "Demons can mark foes and places with Corruption, which strengthens infernal effects against them; drawing too deeply on Corruption binds the demon to obligations that can be called due."
+  },
+  "kingdoms": [
+    { "slug": "infernak", "name": "Infernak", "subrace": "Infernals", "capital": "Pyrrhagon", "dialect": "Throne Malgorathic", "terrain": "volcanic", "heraldry": { "division": "plain", "field": ["gules"], "charge": "crown", "chargeTincture": "sable" }, "values": ["Sovereignty", "Contract", "Hierarchy"], "identity": "The great infernal court, whose Archduke rules by holding the most contracts and whose courtiers bargain in the currency of obligations.", "detail": "outline" },
+    { "slug": "impyrion", "name": "Impyrion", "subrace": "Imps", "capital": "Sparkwarren", "dialect": "Chatter Malgorathic", "terrain": "underground", "heraldry": { "division": "per-bend", "field": ["gules", "or"], "charge": "key", "chargeTincture": "sable" }, "values": ["Mischief", "Opportunity", "Collective cunning"], "identity": "Swarming imp-warrens who serve as clerks, messengers and spies to every infernal house, and quietly read all the mail.", "detail": "outline" },
+    { "slug": "hellspire", "name": "Hellspire", "subrace": "Hellborn", "capital": "Brimhold", "dialect": "Spire Malgorathic", "terrain": "mountains", "heraldry": { "division": "per-pale", "field": ["sable", "tenne"], "charge": "tower", "chargeTincture": "gules" }, "values": ["Martial merit", "Ascension", "Discipline"], "identity": "Militant hellborn who rise through the ranks of a single vast fortress-spire, each level a promotion won in combat.", "detail": "outline" },
+    { "slug": "sanguorath", "name": "Sanguorath", "subrace": "Blood Demons", "capital": "Vhorr Sanguis", "dialect": "Crimson Malgorathic", "terrain": "swamp", "heraldry": { "division": "plain", "field": ["sanguine"], "charge": "gem", "chargeTincture": "or" }, "values": ["Vitality", "Excess", "Blood-pact"], "identity": "Demons of the blood-marshes whose rituals bind through shared blood, and whose pacts are said to be impossible to break.", "detail": "outline" },
+    { "slug": "umbra-gor", "name": "Umbra'gor", "subrace": "Shadow Demons", "capital": "Noctgaul", "dialect": "Hush Malgorathic", "terrain": "riftland", "heraldry": { "division": "plain", "field": ["sable"], "charge": "eye", "chargeTincture": "purpure" }, "values": ["Secrecy", "Patience", "Absolute privacy"], "identity": "Shadow-demons who live in a city that exists only at dusk and treat any uninvited observation as an act of war.", "detail": "outline" },
+    { "slug": "khaorath", "name": "Khaorath", "subrace": "Chaos Demons", "capital": "Vortex Ka'harr", "dialect": "Fractured Malgorathic", "terrain": "riftland", "heraldry": { "division": "quarterly", "field": ["purpure", "or"], "charge": "star", "chargeTincture": "sable" }, "values": ["Change", "Freedom from contract", "Creativity"], "identity": "The only infernal realm that despises contracts, whose ever-shifting capital reorganises itself every season by lot.", "detail": "outline" },
+    { "slug": "dreadrealm", "name": "Dreadrealm", "subrace": "Nightmare Demons", "capital": "Somnigrave", "dialect": "Dream Malgorathic", "terrain": "riftland", "heraldry": { "division": "per-fess", "field": ["purpure", "sable"], "charge": "moon", "chargeTincture": "argent" }, "values": ["Fear as truth", "Introspection", "Dominion over dreams"], "identity": "Nightmare-demons who walk into sleep and claim that every fear they reveal is a lesson the dreamer needed.", "detail": "outline" },
+    { "slug": "frozen-abyss", "name": "Frozen Abyss", "subrace": "Frost Demons", "capital": "Glaciveth", "dialect": "Rimebound Malgorathic", "terrain": "tundra", "heraldry": { "division": "per-pale", "field": ["azure", "celeste"], "charge": "fang", "chargeTincture": "sable" }, "values": ["Stillness", "Cold calculation", "Preservation of grudges"], "identity": "Frost-demons of the abyssal glaciers who freeze their enemies alive and keep them as a gallery of unfinished arguments.", "detail": "outline" },
+    { "slug": "pestiloria", "name": "Pestiloria", "subrace": "Plague Demons", "capital": "Miasmor", "dialect": "Fester Malgorathic", "terrain": "swamp", "heraldry": { "division": "chevron", "field": ["vert", "tenne"], "charge": "skull", "chargeTincture": "sable" }, "values": ["Inevitability", "Cycles of decay", "Patience"], "identity": "Plague-demons who see disease as the world's great leveller and run hospices where they study every sickness they spread.", "detail": "outline" },
+    { "slug": "soulmaw", "name": "Soulmaw", "subrace": "Soul Eaters", "capital": "Gulathrax", "dialect": "Devouring Malgorathic", "terrain": "riftland", "heraldry": { "division": "per-bend", "field": ["sable", "purpure"], "charge": "flame", "chargeTincture": "celeste" }, "values": ["Hunger", "Accumulation", "Bargained consent"], "identity": "Soul-eaters bound by an ancient law that they may consume only what is freely sold, making them the shrewdest buyers on Mal'Gorath.", "detail": "outline" },
+    { "slug": "velmoria", "name": "Velmoria", "subrace": "Temptors", "capital": "Velvet Gate", "dialect": "Silken Malgorathic", "terrain": "coast", "heraldry": { "division": "per-fess", "field": ["purpure", "gules"], "charge": "key", "chargeTincture": "or" }, "values": ["Desire", "Persuasion", "Freedom of choice"], "identity": "A realm of pleasure-courts and silver-tongued envoys who never take what is not offered and are expert at making it offered.", "detail": "outline" },
+    { "slug": "nathrazar", "name": "Nathrazar", "subrace": "Dreadlords", "capital": "Kharzul Nath", "dialect": "Command Malgorathic", "terrain": "volcanic", "heraldry": { "division": "per-pale", "field": ["sable", "purpure"], "charge": "crown", "chargeTincture": "gules" }, "values": ["Strategy", "Dominion", "Long schemes"], "identity": "Dreadlord strategists who plan in centuries, playing every other infernal house against one another from their basalt war-rooms.", "detail": "outline" }
+  ]
+}

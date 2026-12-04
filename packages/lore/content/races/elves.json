@@ -1,0 +1,36 @@
+{
+  "slug": "elves",
+  "name": "Elf",
+  "plural": "Elves",
+  "continent": {
+    "slug": "quelvaris",
+    "name": "Quelvaris",
+    "description": "An ancient continent of old-growth forests, moonlit lakes and marble ruins older than human memory, where the elven realms drifted apart over ten thousand years."
+  },
+  "language": "Aelvarin",
+  "writingSystem": "Silverleaf Script",
+  "culture": "Ancient wisdom, epic poetry, magical scholarship, spiritual traditions and royal bloodlines that count their history in millennia.",
+  "architecture": "Living trees shaped over centuries, enchanted groves, slender towers, marble palaces and gardens that bloom out of season.",
+  "religion": "The Eternal Tree and the celestial spirits",
+  "magic": ["Nature", "Arcane", "Celestial"],
+  "military": ["Spellblades", "Archers", "Druids", "Sorcerers"],
+  "sacredCreature": "Silver stag",
+  "racialMechanic": {
+    "name": "Magical Amplification",
+    "description": "Elven casters can deepen a spell by drawing on the ambient weave, increasing its effect at the price of a lingering vulnerability while the weave settles."
+  },
+  "kingdoms": [
+    { "slug": "aelthalas", "name": "Aelthalas", "subrace": "High Elves", "capital": "Sil'Aelthir", "dialect": "Courtly Aelvarin", "terrain": "coast", "heraldry": { "division": "plain", "field": ["azure"], "charge": "tower", "chargeTincture": "argent" }, "values": ["Refinement", "Tradition", "Arcane mastery"], "identity": "Keepers of the oldest elven throne, whose white towers on the western cliffs house archives that predate every other civilization's written history.", "detail": "outline" },
+    { "slug": "sylvarion", "name": "Sylvarion", "subrace": "Wood Elves", "capital": "Thal'Viressa", "dialect": "Grove Aelvarin", "terrain": "forest", "heraldry": { "division": "per-pale", "field": ["vert", "tenne"], "charge": "tree", "chargeTincture": "or" }, "values": ["Balance", "Stealth", "Seasonal rhythm"], "identity": "Canopy-dwellers who move their villages with the seasons and treat felling a living tree without ritual as murder.", "detail": "outline" },
+    { "slug": "nethrathil", "name": "Nethrathil", "subrace": "Dark Elves", "capital": "Vel'Zharyn", "dialect": "Undershade Aelvarin", "terrain": "underground", "heraldry": { "division": "plain", "field": ["sable"], "charge": "fang", "chargeTincture": "purpure" }, "values": ["Cunning", "Matriarchal rule", "Survival"], "identity": "Elves who withdrew below the earth after a schism with Aelthalas and built cavern cities lit by bioluminescent fungi and intrigue.", "detail": "outline" },
+    { "slug": "sanguinar", "name": "Sanguinar", "subrace": "Blood Elves", "capital": "Quel'Sanreth", "dialect": "Crimson Aelvarin", "terrain": "forest", "heraldry": { "division": "per-bend", "field": ["sanguine", "or"], "charge": "gem", "chargeTincture": "sable" }, "values": ["Pride", "Vigilance", "Mastery of hunger"], "identity": "Survivors of a magical famine who learned to draw power from their own blood and now guard a fragile, brilliant court against that hunger.", "detail": "outline" },
+    { "slug": "lunareth", "name": "Lunareth", "subrace": "Moon Elves", "capital": "Ithil'Nara", "dialect": "Nocturne Aelvarin", "terrain": "forest", "heraldry": { "division": "plain", "field": ["azure"], "charge": "moon", "chargeTincture": "argent" }, "values": ["Mystery", "Devotion", "Night-vigil"], "identity": "Priestesses of the moon rule a twilight realm whose temples open only at night and whose oracles speak in tidal cycles.", "detail": "outline" },
+    { "slug": "solandriel", "name": "Solandriel", "subrace": "Sun Elves", "capital": "Aur'Solenne", "dialect": "Radiant Aelvarin", "terrain": "plains", "heraldry": { "division": "per-fess", "field": ["or", "gules"], "charge": "sun", "chargeTincture": "argent" }, "values": ["Splendour", "Ambition", "Public virtue"], "identity": "A gilded realm of open amphitheatres and sun-temples, the most outward-looking of the elves and the most willing to deal with mortals.", "detail": "outline" },
+    { "slug": "isilvar", "name": "Isilvar", "subrace": "Frost Elves", "capital": "Hel'Isildra", "dialect": "Rime Aelvarin", "terrain": "tundra", "heraldry": { "division": "per-pale", "field": ["argent", "celeste"], "charge": "star", "chargeTincture": "azure" }, "values": ["Stillness", "Patience", "Clarity"], "identity": "Austere elves of the glacier coast who carve palaces from living ice and believe emotion must be frozen to be understood.", "detail": "outline" },
+    { "slug": "thalassir", "name": "Thalassir", "subrace": "Sea Elves", "capital": "Mer'Thalassa", "dialect": "Tide Aelvarin", "terrain": "islands", "heraldry": { "division": "per-fess", "field": ["celeste", "azure"], "charge": "wave", "chargeTincture": "argent" }, "values": ["Wanderlust", "Song", "Hospitality to sailors"], "identity": "Island elves who navigate by sea-song and keep the only reliable charts of the outer oceans, which they share sparingly.", "detail": "outline" },
+    { "slug": "faelwood", "name": "Faelwood", "subrace": "Wild Elves", "capital": "Briar Hollow", "dialect": "Feral Aelvarin", "terrain": "jungle", "heraldry": { "division": "chevron", "field": ["vert", "sable"], "charge": "leaf", "chargeTincture": "gules" }, "values": ["Freedom", "Instinct", "Rejection of crowns"], "identity": "Elves who renounced the courts, live without written law, and answer only to whichever elder the forest favours that season.", "detail": "outline" },
+    { "slug": "astraleth", "name": "Astraleth", "subrace": "Star Elves", "capital": "Elun'Astra", "dialect": "Astral Aelvarin", "terrain": "skyreach", "heraldry": { "division": "plain", "field": ["purpure"], "charge": "star", "chargeTincture": "argent" }, "values": ["Contemplation", "Prophecy", "Distance"], "identity": "Star-readers on the highest peaks of Quelvaris who claim their ancestors fell from the sky, and who watch the heavens for a sign they will not name.", "detail": "outline" },
+    { "slug": "crysthalas", "name": "Crysthalas", "subrace": "Crystal Elves", "capital": "Vyr'Crystha", "dialect": "Prismatic Aelvarin", "terrain": "mountains", "heraldry": { "division": "quarterly", "field": ["celeste", "purpure"], "charge": "gem", "chargeTincture": "argent" }, "values": ["Precision", "Harmony", "Memory"], "identity": "Elves who grow singing crystals that store memories, making their capital a vast library of remembered voices.", "detail": "outline" },
+    { "slug": "eldrassil", "name": "Eldrassil", "subrace": "Ancient Elves", "capital": "Ynys Eldra", "dialect": "First-Leaf Aelvarin", "terrain": "forest", "heraldry": { "division": "per-bend", "field": ["vert", "or"], "charge": "tree", "chargeTincture": "argent" }, "values": ["Remembrance", "Guardianship", "Restraint"], "identity": "The few elves who remember the planting of the Eternal Tree; they rarely speak, never hurry, and are consulted by every other elven realm in crisis.", "detail": "outline" }
+  ]
+}
