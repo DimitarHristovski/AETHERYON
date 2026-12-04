@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { CameraState } from "@aetheryon/camera-engine";
+import type { GameSession } from "@aetheryon/simulation";
 
 export type TileInfo = {
   x: number;
@@ -18,38 +19,54 @@ export type TileInfo = {
   owner: number;
 };
 
-export type SelectionInfo = {
-  entity: number;
-  category: "building" | "unit";
-  name: string;
-  description: string;
-  player: number;
-  kingdom: string;
-  health: { current: number; max: number } | null;
-  vision: number;
-  tile: { x: number; y: number };
+export type SelectionInfo = NonNullable<ReturnType<GameSession["describe"]>>;
+
+export type PlacementState = {
+  building: string;
+  rotated: boolean;
+  ok: boolean | null;
+  reasons: string[];
+};
+
+export type Notice = { id: number; text: string; tone: "info" | "good" | "bad"; at: number };
+
+export type EconomySnapshot = {
+  resources: Record<string, number>;
+  population: { used: number; capacity: number };
+  storage: number;
 };
 
 /**
- * HUD state only. The renderer updates it when something changes (hover tile, selection,
- * throttled camera), never once per unit per frame.
+ * HUD state only. The renderer and a 5 Hz poll update it when something changes (hover tile,
+ * selection, placement, economy), never once per unit per frame.
  */
 type GameUiState = {
   hover: TileInfo | null;
   inspected: TileInfo | null;
-  selection: SelectionInfo | null;
+  selection: SelectionInfo[];
+  placement: PlacementState | null;
+  notices: Notice[];
+  economy: EconomySnapshot | null;
   camera: CameraState | null;
   cameraSpeed: number;
   edgeScroll: boolean;
-  set: (partial: Partial<Omit<GameUiState, "set">>) => void;
+  set: (partial: Partial<Omit<GameUiState, "set" | "notify">>) => void;
+  notify: (text: string, tone?: Notice["tone"]) => void;
 };
+
+let noticeId = 0;
 
 export const useGameUi = create<GameUiState>((set) => ({
   hover: null,
   inspected: null,
-  selection: null,
+  selection: [],
+  placement: null,
+  notices: [],
+  economy: null,
   camera: null,
   cameraSpeed: 900,
   edgeScroll: true,
   set: (partial) => set(partial),
+  notify: (text, tone = "info") =>
+    set((s) => ({ notices: [...s.notices.slice(-4), { id: ++noticeId, text, tone, at: Date.now() }] })),
 }));

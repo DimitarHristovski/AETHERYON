@@ -228,6 +228,21 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
+  packages/pathfinding-engine:
+    devDependencies:
+      '@aetheryon/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/node':
+        specifier: ^22
+        version: 22.20.7
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
   packages/rendering-engine:
     dependencies:
       '@aetheryon/camera-engine':
@@ -264,6 +279,9 @@ importers:
       '@aetheryon/map-engine':
         specifier: workspace:*
         version: link:../map-engine
+      '@aetheryon/pathfinding-engine':
+        specifier: workspace:*
+        version: link:../pathfinding-engine
       '@aetheryon/terrain-engine':
         specifier: workspace:*
         version: link:../terrain-engine

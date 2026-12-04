@@ -1,12 +1,26 @@
 {
   "kingdom": "valdoria",
   "racialResource": "royal-influence",
-  "startingResources": { "gold": 200, "wood": 150, "stone": 60, "food": 250, "iron": 0, "mana": 0, "royal-influence": 10 },
+  "startingResources": {
+    "gold": 200,
+    "wood": 150,
+    "stone": 60,
+    "food": 250,
+    "iron": 0,
+    "mana": 0,
+    "royal-influence": 10
+  },
   "start": {
     "building": "town-hall",
     "units": [
-      { "unit": "worker", "count": 5 },
-      { "unit": "scout", "count": 2 }
+      {
+        "unit": "worker",
+        "count": 5
+      },
+      {
+        "unit": "scout",
+        "count": 2
+      }
     ]
   },
   "buildings": [
@@ -14,15 +28,491 @@
       "id": "town-hall",
       "name": "Town Hall",
       "category": "government",
-      "footprint": { "w": 4, "h": 4 },
-      "maxHealth": 2400,
-      "visionTiles": 10,
-      "populationCapacity": 10,
-      "cost": { "wood": 400, "stone": 200, "gold": 100 },
-      "buildSeconds": 120,
+      "footprint": {
+        "w": 4,
+        "h": 4
+      },
       "age": 1,
+      "territoryRadius": 9,
+      "maxBuilders": 6,
+      "unique": true,
+      "buildable": false,
       "assetKey": "humans/imperial-humans/buildings/town-hall",
-      "description": "Seat of the settlement's reeve under the Valdorian crown; stores goods and trains workers."
+      "description": "Seat of the settlement's reeve under the Valdorian crown; stores goods, houses the first families and anchors your territory.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 400,
+            "stone": 200,
+            "gold": 100
+          },
+          "buildSeconds": 120,
+          "maxHealth": 2400,
+          "visionTiles": 10,
+          "populationCapacity": 10,
+          "storage": 500,
+          "visual": "Limestone hall with a violet slate roof and a single bell turret"
+        },
+        {
+          "cost": {
+            "wood": 250,
+            "stone": 250,
+            "gold": 150
+          },
+          "buildSeconds": 90,
+          "maxHealth": 3200,
+          "visionTiles": 11,
+          "populationCapacity": 15,
+          "storage": 800,
+          "visual": "Adds a walled forecourt, a second wing and a clock-less bell tower"
+        },
+        {
+          "cost": {
+            "wood": 300,
+            "stone": 450,
+            "gold": 300,
+            "royal-influence": 20
+          },
+          "buildSeconds": 120,
+          "maxHealth": 4200,
+          "visionTiles": 12,
+          "populationCapacity": 20,
+          "storage": 1200,
+          "visual": "Becomes a moated keep with corner towers and gilded griffin finials"
+        }
+      ]
+    },
+    {
+      "id": "house",
+      "name": "Freeholder's House",
+      "category": "residential",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "age": 1,
+      "maxBuilders": 2,
+      "assetKey": "humans/imperial-humans/buildings/house",
+      "description": "Timber-framed family home on a limestone footing; raises your population limit.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 50
+          },
+          "buildSeconds": 20,
+          "maxHealth": 400,
+          "visionTiles": 3,
+          "populationCapacity": 5,
+          "storage": 0,
+          "visual": "Thatched timber-framed cottage with a vegetable patch"
+        },
+        {
+          "cost": {
+            "wood": 40,
+            "stone": 30
+          },
+          "buildSeconds": 18,
+          "maxHealth": 550,
+          "visionTiles": 3,
+          "populationCapacity": 8,
+          "storage": 0,
+          "visual": "Slate roof replaces thatch; a stone chimney and walled yard are added"
+        },
+        {
+          "cost": {
+            "wood": 60,
+            "stone": 60,
+            "gold": 20
+          },
+          "buildSeconds": 22,
+          "maxHealth": 700,
+          "visionTiles": 3,
+          "populationCapacity": 11,
+          "storage": 0,
+          "visual": "Two-storey limestone townhouse with violet-shuttered windows"
+        }
+      ]
+    },
+    {
+      "id": "farm",
+      "name": "Crown Farmstead",
+      "category": "agricultural",
+      "footprint": {
+        "w": 4,
+        "h": 3
+      },
+      "rotatable": true,
+      "age": 1,
+      "maxBuilders": 3,
+      "placement": {
+        "ownTerritory": true,
+        "minFertility": 45
+      },
+      "assetKey": "humans/imperial-humans/buildings/farm",
+      "description": "Wheat fields around a barn; requires fertile ground. Crops and harvests arrive with the economy phase.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 60
+          },
+          "buildSeconds": 25,
+          "maxHealth": 500,
+          "visionTiles": 3,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Fenced wheat strips and a small timber barn"
+        },
+        {
+          "cost": {
+            "wood": 60,
+            "stone": 20
+          },
+          "buildSeconds": 25,
+          "maxHealth": 650,
+          "visionTiles": 3,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Hedgerows, a stone granary and an irrigation ditch from the nearest water"
+        }
+      ]
+    },
+    {
+      "id": "lumber-camp",
+      "name": "Woodcutters' Lodge",
+      "category": "resource",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "age": 1,
+      "maxBuilders": 2,
+      "placement": {
+        "ownTerritory": true,
+        "nearDeposit": {
+          "deposits": [
+            "wood"
+          ],
+          "radius": 5
+        }
+      },
+      "assetKey": "humans/imperial-humans/buildings/lumber-camp",
+      "description": "Drop-off lodge for felled timber; must stand within 5 tiles of forest.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 50
+          },
+          "buildSeconds": 18,
+          "maxHealth": 450,
+          "visionTiles": 4,
+          "populationCapacity": 0,
+          "storage": 150,
+          "visual": "Open-sided log shelter with a sawpit and stacked trunks"
+        },
+        {
+          "cost": {
+            "wood": 40,
+            "stone": 20
+          },
+          "buildSeconds": 18,
+          "maxHealth": 600,
+          "visionTiles": 4,
+          "populationCapacity": 0,
+          "storage": 300,
+          "visual": "Enclosed lodge with a covered timber yard and a hand-cart track"
+        }
+      ]
+    },
+    {
+      "id": "quarry",
+      "name": "Stone Quarry",
+      "category": "resource",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "age": 1,
+      "maxBuilders": 2,
+      "placement": {
+        "ownTerritory": true,
+        "nearDeposit": {
+          "deposits": [
+            "stone"
+          ],
+          "radius": 4
+        }
+      },
+      "assetKey": "humans/imperial-humans/buildings/quarry",
+      "description": "Stoneworks and drop-off yard; must stand within 4 tiles of a stone deposit.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 60
+          },
+          "buildSeconds": 20,
+          "maxHealth": 500,
+          "visionTiles": 4,
+          "populationCapacity": 0,
+          "storage": 150,
+          "visual": "Timber hoist frame over a cutting yard with rough blocks"
+        },
+        {
+          "cost": {
+            "wood": 40,
+            "stone": 30
+          },
+          "buildSeconds": 20,
+          "maxHealth": 700,
+          "visionTiles": 4,
+          "populationCapacity": 0,
+          "storage": 300,
+          "visual": "Dressed-stone mason's lodge with a covered block store"
+        }
+      ]
+    },
+    {
+      "id": "mine",
+      "name": "Iron Mine",
+      "category": "resource",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "age": 1,
+      "maxBuilders": 2,
+      "placement": {
+        "ownTerritory": true,
+        "nearDeposit": {
+          "deposits": [
+            "iron",
+            "gold"
+          ],
+          "radius": 3
+        }
+      },
+      "assetKey": "humans/imperial-humans/buildings/mine",
+      "description": "Shaft head over an ore seam; must stand within 3 tiles of iron or gold.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 80,
+            "stone": 20
+          },
+          "buildSeconds": 25,
+          "maxHealth": 500,
+          "visionTiles": 4,
+          "populationCapacity": 0,
+          "storage": 100,
+          "visual": "Timbered shaft head with a windlass and ore heaps"
+        },
+        {
+          "cost": {
+            "wood": 60,
+            "stone": 60
+          },
+          "buildSeconds": 25,
+          "maxHealth": 750,
+          "visionTiles": 4,
+          "populationCapacity": 0,
+          "storage": 200,
+          "visual": "Stone-lined shaft house with an ore-washing trough"
+        }
+      ]
+    },
+    {
+      "id": "warehouse",
+      "name": "Storehouse",
+      "category": "resource",
+      "footprint": {
+        "w": 3,
+        "h": 3
+      },
+      "age": 1,
+      "maxBuilders": 3,
+      "assetKey": "humans/imperial-humans/buildings/warehouse",
+      "description": "Raises storage for every stored resource and serves as a drop-off point.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 100,
+            "stone": 20
+          },
+          "buildSeconds": 30,
+          "maxHealth": 800,
+          "visionTiles": 4,
+          "populationCapacity": 0,
+          "storage": 400,
+          "visual": "Long timber barn with a hipped thatch roof and loading doors"
+        },
+        {
+          "cost": {
+            "wood": 80,
+            "stone": 80
+          },
+          "buildSeconds": 30,
+          "maxHealth": 1100,
+          "visionTiles": 4,
+          "populationCapacity": 0,
+          "storage": 800,
+          "visual": "Slate-roofed stone storehouse with a crane beam and walled yard"
+        },
+        {
+          "cost": {
+            "wood": 100,
+            "stone": 150,
+            "gold": 50
+          },
+          "buildSeconds": 35,
+          "maxHealth": 1400,
+          "visionTiles": 4,
+          "populationCapacity": 0,
+          "storage": 1400,
+          "visual": "Vaulted crown storehouse with guarded gates and violet pennants"
+        }
+      ]
+    },
+    {
+      "id": "well",
+      "name": "Village Well",
+      "category": "infrastructure",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "age": 1,
+      "maxBuilders": 1,
+      "placement": {
+        "ownTerritory": true,
+        "minWater": 20
+      },
+      "assetKey": "humans/imperial-humans/buildings/well",
+      "description": "Stone-lined well; needs groundwater. Supplies water once the economy phase arrives.",
+      "tiers": [
+        {
+          "cost": {
+            "stone": 30,
+            "wood": 10
+          },
+          "buildSeconds": 12,
+          "maxHealth": 250,
+          "visionTiles": 2,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Round dry-stone well with a timber winch"
+        }
+      ]
+    },
+    {
+      "id": "barracks",
+      "name": "Barracks",
+      "category": "military",
+      "footprint": {
+        "w": 4,
+        "h": 3
+      },
+      "rotatable": true,
+      "age": 1,
+      "maxBuilders": 4,
+      "assetKey": "humans/imperial-humans/buildings/barracks",
+      "description": "Quarters and drill yard for the levy; recruitment arrives with the military phase.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 150,
+            "stone": 50,
+            "gold": 50
+          },
+          "buildSeconds": 45,
+          "maxHealth": 1200,
+          "visionTiles": 5,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Timber longhouse with a fenced drill yard and weapon racks"
+        },
+        {
+          "cost": {
+            "wood": 100,
+            "stone": 150,
+            "gold": 100
+          },
+          "buildSeconds": 45,
+          "maxHealth": 1600,
+          "visionTiles": 5,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Stone barracks with an armoury annex and a gatehouse"
+        },
+        {
+          "cost": {
+            "wood": 120,
+            "stone": 250,
+            "gold": 200,
+            "royal-influence": 10
+          },
+          "buildSeconds": 55,
+          "maxHealth": 2100,
+          "visionTiles": 6,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Royal barracks with a crenellated yard and Sevenfold Crown banners"
+        }
+      ]
+    },
+    {
+      "id": "watchtower",
+      "name": "Watchtower",
+      "category": "defensive",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "age": 1,
+      "territoryRadius": 4,
+      "maxBuilders": 2,
+      "placement": {
+        "ownTerritory": false
+      },
+      "assetKey": "humans/imperial-humans/buildings/watchtower",
+      "description": "Wooden lookout that extends vision and claims a little territory; may stand on unclaimed land.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 60,
+            "stone": 40
+          },
+          "buildSeconds": 30,
+          "maxHealth": 700,
+          "visionTiles": 12,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Square timber tower with a thatched lookout platform"
+        },
+        {
+          "cost": {
+            "wood": 40,
+            "stone": 120
+          },
+          "buildSeconds": 35,
+          "maxHealth": 1100,
+          "visionTiles": 14,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Stone tower with a crenellated top and signal brazier"
+        },
+        {
+          "cost": {
+            "wood": 60,
+            "stone": 180,
+            "gold": 60
+          },
+          "buildSeconds": 40,
+          "maxHealth": 1500,
+          "visionTiles": 16,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Tall limestone tower with a slate cap and arrow slits"
+        }
+      ]
     }
   ],
   "units": [
@@ -35,7 +525,9 @@
       "visionTiles": 5,
       "carryCapacity": 10,
       "populationCost": 1,
-      "cost": { "food": 50 },
+      "cost": {
+        "food": 50
+      },
       "trainSeconds": 15,
       "assetKey": "humans/imperial-humans/units/worker",
       "description": "Freeholders farm, fell timber, quarry stone and raise the buildings of the realm."
@@ -49,7 +541,10 @@
       "visionTiles": 9,
       "carryCapacity": 0,
       "populationCost": 1,
-      "cost": { "food": 60, "gold": 30 },
+      "cost": {
+        "food": 60,
+        "gold": 30
+      },
       "trainSeconds": 20,
       "assetKey": "humans/imperial-humans/units/scout",
       "description": "Light riders who chart the land around the settlement and watch for raiders."

@@ -2,7 +2,7 @@
 
 > Supersedes the turn-based combat plan in ARCHITECTURE.md §8. World lore, content model, lore secrecy, database and asset pipeline carry over unchanged.
 >
-> Status: Phase 1 (core rendering) implemented. Everything listed under later phases is design, not code.
+> Status: Phases 1 (core rendering) and 2 (construction) implemented. Everything listed under later phases is design, not code.
 
 ## 1. Core loop
 
@@ -28,6 +28,8 @@ The player rules a settlement that grows through five civilization ages (Settlem
      terrain-engine   terrain definitions, tile data, autotiling
      map-engine       seeded generation, start placement, validation
      camera-engine    pure top-down camera math (pan, zoom, bounds, focus)
+     pathfinding-engine  grid A* (8-dir, terrain costs, no corner cutting, budgeted)
+     simulation       session: commands, placement, worker/movement/construction/repair systems
      game-config      validated civilization definitions (buildings, units, resources)
      (later) construction, worker, farming, economy, population, combat,
      pathfinding, creature, magic, research, territory, diplomacy, ai, fog, networking
@@ -54,6 +56,16 @@ Phase 1 components: `Position` (tile-space, fixed-point), `Footprint`, `Ownershi
 Planned components (later phases): Movement, Collision, Inventory, Resource, Gathering, Construction, Production, Combat, Ability, AI, Population, Farming, Territory, StatusEffect, Animation.
 
 System order per tick: commands → AI → movement/pathfinding → gathering/construction/production → combat → status effects → death/cleanup → vision/fog → events.
+
+## 4a. Construction rules (Phase 2)
+
+- **Placement:** inside your territory (watchtowers may use unclaimed land), on buildable terrain, with no deposit, building or unit on the footprint. Some buildings need a nearby deposit, groundwater or fertile ground. Each tile of the preview is marked valid or invalid.
+- **Cost:** paid in full when placed. Cancelling refunds the unspent share. Demolishing refunds 20% of everything invested, and the capital cannot be demolished.
+- **Work:** each builder adds one work point per tick, up to the building's `maxBuilders`. Total work is `buildSeconds × tick rate`. Health rises from 10% to 100% as work progresses.
+- **Workers:** each has a task queue (build, repair, move). State machine: idle → walking (A*) → building/repairing → next task. Placing a building with no workers selected sends the nearest idle worker. Shift queues projects.
+- **Upgrades:** each tier is a separate construction with its own cost and time. The building keeps working while it upgrades, and health, vision, population and storage change when the tier completes.
+- **Repair:** a full repair costs half of the building's tier I cost, charged gradually. Repair pauses, with a notification, when resources run out.
+- **Path budget:** at most 12 path searches per tick. Further requests wait a tick, so a burst of orders cannot stall a frame.
 
 ## 5. World data
 
@@ -108,7 +120,7 @@ Server-authoritative: clients send commands with sequence numbers, and the serve
 | Phase | Scope | Status |
 | ----- | ----- | ------ |
 | 1 Core rendering | Pixi canvas, top-down camera, terrain grid, zoom/pan/edge/keys/touch, seeded map gen, tile + building selection, minimap, Valdoria start | ✅ |
-| 2 Construction | placement preview/validation, footprints, costs, timers, builders, upgrades, demolish, repair | ⬜ |
+| 2 Construction | placement preview/validation, footprints, rotation, costs, timers, builders, queued sites, A* walking, upgrades, cancel, demolish, repair | ✅ (relocate and capture deferred to Phase 5) |
 | 3 Economy & farming | deposits, gathering state machine, warehouses, farms, crop growth, population, transport | ⬜ |
 | 4 Military | barracks, recruitment, RTS selection/commands, A* + flow fields, real-time combat, formations | ⬜ |
 | 5 Invasion & defence | walls (drag-build, autoconnect), gates, towers, siege, AI settlement, raids, capture | ⬜ |

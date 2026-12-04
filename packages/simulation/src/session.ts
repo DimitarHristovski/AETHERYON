@@ -1,21 +1,29 @@
-import { getCivilization, type Civilization } from "@aetheryon/game-config";
+import { getCivilization, TIER_NAMES, type BuildingDef, type Civilization } from "@aetheryon/game-config";
 import {
+  BuildingState,
+  Construction,
   FixedClock,
   Footprint,
   Health,
   Kind,
+  Movement,
   Ownership,
   Position,
   Renderable,
+  RepairLedger,
   Rng,
   Selectable,
   toFixed,
   Vision,
+  Worker,
   World,
   type Entity,
+  type WorkerTask,
 } from "@aetheryon/game-engine";
 import { generateMap, type GeneratedMap, type MapConfig } from "@aetheryon/map-engine";
-import { terrainDef } from "@aetheryon/terrain-engine";
+import { adjacentToRect, atTile, Pathfinder, type Goal } from "@aetheryon/pathfinding-engine";
+import { DepositId, terrainDef } from "@aetheryon/terrain-engine";
+import type { Command, CommandResult, GameEvent, LoggedCommand } from "./commands";
 
 export type PlayerSetup = { kingdom: string; controller: "human" | "ai" };
 
@@ -23,6 +31,8 @@ export type GameSetup = {
   map: Partial<MapConfig>;
   players: PlayerSetup[];
   ticksPerSecond?: number;
+  /** Sandbox: large starting stockpiles for testing construction before gathering exists. */
+  sandbox?: boolean;
 };
 
 export type PlayerState = {
@@ -32,11 +42,29 @@ export type PlayerState = {
   civ: Civilization;
   resources: Record<string, number>;
   capital: Entity;
+  /** Civilization age (1 = Settlement). Advancement arrives in Phase 6. */
+  age: number;
 };
 
+export type PlacementCheck = {
+  ok: boolean;
+  reasons: string[];
+  /** Per-tile validity of the footprint, row-major, for the placement preview. */
+  tiles: boolean[];
+  w: number;
+  h: number;
+};
+
+/** Seconds → ticks. */
+const PATHS_PER_TICK = 12;
+const REPAIR_COST_SHARE = 0.5; // full repair of a building costs half of its tier I cost
+const DEMOLISH_REFUND = 0.2;
+const SANDBOX_STOCK = 5000;
+
 /**
- * One running game: map, entities, players and the fixed-step clock.
- * Phase 1 sets up the world; later phases add systems run by `step`.
+ * One running game: map, entities, players and the fixed-step clock. All state changes go through
+ * `execute` (commands) or `step` (systems), in a fixed order, so a seed plus a command log
+ * reproduces the game exactly.
  */
 export class GameSession {
   readonly world = new World();
@@ -44,33 +72,49 @@ export class GameSession {
   readonly rng: Rng;
   readonly generated: GeneratedMap;
   readonly players: PlayerState[] = [];
+  readonly commandLog: LoggedCommand[] = [];
+  /** Occupancy: 0 = free, otherwise the building entity covering the tile. */
+  readonly occupancy: Int32Array;
+  private events: GameEvent[] = [];
+  /** Increments whenever territory ownership changes (renderers redraw borders on change). */
+  territoryVersion = 0;
+  private pathfinder: Pathfinder;
+  private pathBudget = 0;
 
-  constructor(setup: GameSetup) {
+  constructor(readonly setup: GameSetup) {
     if (setup.players.length < 1) throw new Error("at least one player is required");
     const civs = setup.players.map((p) => {
       const civ = getCivilization(p.kingdom);
       if (!civ) throw new Error(`${p.kingdom} is not playable yet`);
       return civ;
     });
-    const footprint = Math.max(...civs.map((c) => c.buildings.find((b) => b.id === c.start.building)!.footprint.w));
+    const footprint = Math.max(...civs.map((c) => buildingDef(c, c.start.building).footprint.w));
     this.generated = generateMap({ ...setup.map, players: setup.players.length, startFootprint: footprint });
     this.rng = new Rng(`${this.generated.effectiveSeed}/session`);
-    this.clock = new FixedClock(setup.ticksPerSecond ?? 20);
+    const tps = setup.ticksPerSecond ?? 20;
+    // Catch up at most one second of game time per frame on slow devices.
+    this.clock = new FixedClock(tps, tps);
+    this.occupancy = new Int32Array(this.map.size);
+    this.pathfinder = new Pathfinder({
+      width: this.map.width,
+      height: this.map.height,
+      cost: (x, y) => this.moveCost(x, y),
+    });
 
     setup.players.forEach((p, index) => {
       const civ = civs[index]!;
       const start = this.generated.starts[index]!;
-      const capital = this.spawnBuilding(index, civ, civ.start.building, start.x, start.y);
-      this.claimTerritory(index, start.x + footprint / 2, start.y + footprint / 2, 9);
+      const resources = setup.sandbox
+        ? Object.fromEntries(
+            Object.keys({ gold: 0, wood: 0, stone: 0, food: 0, iron: 0, mana: 0, [civ.racialResource]: 0 }).map((k) => [k, SANDBOX_STOCK]),
+          )
+        : { ...civ.startingResources };
+      this.players.push({ index, kingdom: p.kingdom, controller: p.controller, civ, resources, capital: 0, age: 1 });
+      const capital = this.spawnCompleteBuilding(index, civ.start.building, start.x, start.y);
+      this.players[index]!.capital = capital;
+      const def = buildingDef(civ, civ.start.building);
+      this.claimTerritory(index, start.x + footprint / 2, start.y + footprint / 2, def.territoryRadius);
       this.spawnStartingUnits(index, civ, start.x, start.y, footprint);
-      this.players.push({
-        index,
-        kingdom: p.kingdom,
-        controller: p.controller,
-        civ,
-        resources: { ...civ.startingResources },
-        capital,
-      });
     });
   }
 
@@ -78,75 +122,396 @@ export class GameSession {
     return this.generated.map;
   }
 
-  /** Advance one simulation tick. Systems are added here phase by phase. */
-  step(): void {
-    // Phase 1: no simulation systems yet (construction, gathering and combat arrive in Phases 2–4).
+  get tick() {
+    return this.clock.tick;
   }
 
-  spawnBuilding(player: number, civ: Civilization, defId: string, x: number, y: number): Entity {
-    const def = civ.buildings.find((b) => b.id === defId);
-    if (!def) throw new Error(`unknown building ${defId}`);
-    if (!this.map.isAreaBuildable(x, y, def.footprint.w, def.footprint.h, player)) {
-      throw new Error(`cannot place ${defId} at ${x},${y}`);
+  get ticksPerSecond() {
+    return this.clock.ticksPerSecond;
+  }
+
+  /** Events since the last call (UI notifications, audio, persistence). */
+  drainEvents(): GameEvent[] {
+    const e = this.events;
+    this.events = [];
+    return e;
+  }
+
+  // ───────────────────────── Commands ─────────────────────────
+
+  execute(command: Command): CommandResult {
+    const player = this.players[command.player];
+    if (!player) return fail("unknown player");
+    const result = this.apply(command);
+    if (result.ok) this.commandLog.push({ tick: this.tick, command });
+    return result;
+  }
+
+  private apply(c: Command): CommandResult {
+    switch (c.type) {
+      case "place":
+        return this.place(c);
+      case "assign": {
+        const target = c.target;
+        if (!this.ownedBy(target, c.player) || !this.world.has(target, Footprint)) return fail("not your building");
+        const workers = this.ownWorkers(c.player, c.units);
+        if (workers.length === 0) return fail("select workers to assign");
+        let task: WorkerTask;
+        if (this.world.has(target, Construction)) task = { type: "build", target };
+        else if (this.needsRepair(target)) task = { type: "repair", target };
+        else return fail("this building needs no work");
+        for (const w of workers) this.giveTask(w, task, c.queue);
+        return { ok: true };
+      }
+      case "move": {
+        const workers = this.ownUnits(c.player, c.units);
+        if (workers.length === 0) return fail("select units to move");
+        if (!this.map.inBounds(c.x, c.y) || this.moveCost(c.x, c.y) === 0) return fail("cannot move there");
+        for (const u of workers) {
+          if (this.world.has(u, Worker)) this.giveTask(u, { type: "move", x: c.x, y: c.y }, c.queue);
+          else this.startPath(u, atTile(c.x, c.y));
+        }
+        return { ok: true };
+      }
+      case "stop": {
+        for (const u of this.ownUnits(c.player, c.units)) {
+          const w = this.world.get(u, Worker);
+          if (w) ((w.tasks = []), (w.state = "idle"));
+          this.world.remove(u, Movement);
+        }
+        return { ok: true };
+      }
+      case "cancel":
+        return this.cancel(c.player, c.building);
+      case "upgrade":
+        return this.upgrade(c.player, c.building, c.builders);
+      case "demolish":
+        return this.demolish(c.player, c.building);
     }
-    const e = this.world.create();
-    this.world
-      .add(e, Kind, { category: "building", defId })
-      .add(e, Footprint, { x, y, w: def.footprint.w, h: def.footprint.h })
-      .add(e, Position, { x: toFixed(x + def.footprint.w / 2), y: toFixed(y + def.footprint.h / 2) })
-      .add(e, Ownership, { player })
-      .add(e, Health, { current: def.maxHealth, max: def.maxHealth })
-      .add(e, Vision, { radiusTiles: def.visionTiles })
-      .add(e, Renderable, { assetKey: def.assetKey, radiusTiles: Math.max(def.footprint.w, def.footprint.h) / 2 })
-      .add(e, Selectable, true);
-    for (let yy = y; yy < y + def.footprint.h; yy++)
-      for (let xx = x; xx < x + def.footprint.w; xx++) this.map.owner[this.map.idx(xx, yy)] = player;
-    return e;
   }
 
-  spawnUnit(player: number, civ: Civilization, defId: string, x: number, y: number): Entity {
-    const def = civ.units.find((u) => u.id === defId);
-    if (!def) throw new Error(`unknown unit ${defId}`);
-    const e = this.world.create();
-    this.world
-      .add(e, Kind, { category: "unit", defId })
-      .add(e, Position, { x: toFixed(x), y: toFixed(y) })
-      .add(e, Ownership, { player })
-      .add(e, Health, { current: def.maxHealth, max: def.maxHealth })
-      .add(e, Vision, { radiusTiles: def.visionTiles })
-      .add(e, Renderable, { assetKey: def.assetKey, radiusTiles: 0.35 })
-      .add(e, Selectable, true);
-    return e;
+  /** Validates placing a building without changing anything (drives the placement preview). */
+  checkPlacement(player: number, defId: string, x: number, y: number, rotated = false): PlacementCheck {
+    const p = this.players[player];
+    const def = p?.civ.buildings.find((b) => b.id === defId);
+    if (!p || !def) return { ok: false, reasons: ["unknown building"], tiles: [], w: 0, h: 0 };
+    const rot = rotated && def.rotatable;
+    const w = rot ? def.footprint.h : def.footprint.w;
+    const h = rot ? def.footprint.w : def.footprint.h;
+    const reasons = new Set<string>();
+    if (!def.buildable) reasons.add(`${def.name} cannot be built`);
+    if (def.age > p.age) reasons.add(`requires age ${def.age}`);
+    if (def.unique && this.countBuildings(player, def.id) > 0) reasons.add(`only one ${def.name} allowed`);
+    const missing = this.missingResources(player, def.tiers[0]!.cost);
+    if (missing) reasons.add(`not enough ${missing}`);
+
+    const unitTiles = new Set<number>();
+    for (const u of this.world.query(Position)) {
+      if (this.world.has(u, Footprint)) continue;
+      const pos = this.world.get(u, Position)!;
+      unitTiles.add(this.map.idx(Math.floor(pos.x / 1000), Math.floor(pos.y / 1000)));
+    }
+
+    const tiles: boolean[] = [];
+    let water = 100;
+    let fertility = 0;
+    for (let yy = y; yy < y + h; yy++)
+      for (let xx = x; xx < x + w; xx++) {
+        let ok = true;
+        if (!this.map.inBounds(xx, yy)) {
+          reasons.add("outside the map");
+          tiles.push(false);
+          continue;
+        }
+        const i = this.map.idx(xx, yy);
+        const t = terrainDef(this.map.terrain[i]!);
+        const owner = this.map.owner[i]!;
+        if (!t.buildable) ((ok = false), reasons.add(`cannot build on ${t.name.toLowerCase()}`));
+        else if (this.map.deposit[i] !== 0) ((ok = false), reasons.add("a resource deposit is in the way"));
+        if (this.occupancy[i] !== 0) ((ok = false), reasons.add("another building is in the way"));
+        if (unitTiles.has(i)) ((ok = false), reasons.add("units are standing there"));
+        if (def.placement.ownTerritory ? owner !== player : owner !== -1 && owner !== player) {
+          ok = false;
+          reasons.add(def.placement.ownTerritory ? "must be inside your territory" : "cannot build in foreign territory");
+        }
+        water = Math.min(water, this.map.water[i]!);
+        fertility += this.map.fertility[i]!;
+        tiles.push(ok);
+      }
+    const rules = def.placement;
+    if (rules.minWater !== undefined && water < rules.minWater) reasons.add("needs groundwater (build nearer to water)");
+    if (rules.minFertility !== undefined && fertility / (w * h) < rules.minFertility) reasons.add("needs fertile ground");
+    if (rules.nearDeposit && !this.depositNear(x, y, w, h, rules.nearDeposit.deposits, rules.nearDeposit.radius)) {
+      reasons.add(`must be within ${rules.nearDeposit.radius} tiles of ${rules.nearDeposit.deposits.join(" or ")}`);
+    }
+    return { ok: reasons.size === 0, reasons: [...reasons], tiles, w, h };
   }
 
-  /** Units gather on walkable tiles in a ring just outside the capital's footprint. */
-  private spawnStartingUnits(player: number, civ: Civilization, sx: number, sy: number, f: number) {
-    const spots: [number, number][] = [];
-    for (let y = sy - 1; y <= sy + f; y++)
-      for (let x = sx - 1; x <= sx + f; x++) {
-        const onRing = x === sx - 1 || y === sy - 1 || x === sx + f || y === sy + f;
-        if (onRing && this.map.inBounds(x, y) && terrainDef(this.map.terrain[this.map.idx(x, y)]!).moveCost > 0) {
-          spots.push([x, y]);
+  private place(c: Extract<Command, { type: "place" }>): CommandResult {
+    const check = this.checkPlacement(c.player, c.building, c.x, c.y, c.rotated);
+    if (!check.ok) return fail(check.reasons[0]!);
+    const player = this.players[c.player]!;
+    const def = buildingDef(player.civ, c.building);
+    const tier = def.tiers[0]!;
+    this.pay(c.player, tier.cost);
+    const e = this.createBuildingEntity(c.player, def, c.x, c.y, check.w, check.h);
+    this.world
+      .add(e, Health, { current: Math.max(1, Math.floor(tier.maxHealth / 10)), max: tier.maxHealth })
+      .add(e, Vision, { radiusTiles: 2 })
+      .add(e, BuildingState, { tier: 0, invested: {} })
+      .add(e, Construction, { kind: "build", targetTier: 1, work: 0, total: tier.buildSeconds * this.ticksPerSecond, paid: { ...tier.cost } });
+    this.events.push({ type: "construction-started", tick: this.tick, player: c.player, entity: e, name: def.name });
+    this.sendBuilders(c.player, e, c.builders, c.queue);
+    return { ok: true, entity: e };
+  }
+
+  private cancel(player: number, b: Entity): CommandResult {
+    if (!this.ownedBy(b, player)) return fail("not your building");
+    const con = this.world.get(b, Construction);
+    if (!con) return fail("nothing to cancel");
+    const refund = scale(con.paid, (con.total - con.work) / con.total);
+    this.earn(player, refund);
+    const name = this.nameOf(b);
+    if (con.kind === "build") this.removeBuilding(b);
+    else {
+      this.world.remove(b, Construction);
+      this.releaseWorkers(b);
+    }
+    this.events.push({ type: "cancelled", tick: this.tick, player, name, refund });
+    return { ok: true };
+  }
+
+  /** Upgrade availability and cost, for the HUD and validation. */
+  upgradeInfo(b: Entity): { available: boolean; reason?: string; tier?: number; name?: string; cost?: Record<string, number>; visual?: string } {
+    const kind = this.world.get(b, Kind);
+    const state = this.world.get(b, BuildingState);
+    const owner = this.world.get(b, Ownership);
+    if (!kind || kind.category !== "building" || !state || !owner) return { available: false, reason: "not a building" };
+    const def = buildingDef(this.players[owner.player]!.civ, kind.defId);
+    if (state.tier === 0) return { available: false, reason: "finish construction first" };
+    if (this.world.has(b, Construction)) return { available: false, reason: "already upgrading" };
+    const next = def.tiers[state.tier];
+    if (!next) return { available: false, reason: "highest tier reached" };
+    const missing = this.missingResources(owner.player, next.cost);
+    return {
+      available: !missing,
+      reason: missing ? `not enough ${missing}` : undefined,
+      tier: state.tier + 1,
+      name: TIER_NAMES[state.tier],
+      cost: next.cost,
+      visual: next.visual,
+    };
+  }
+
+  private upgrade(player: number, b: Entity, builders?: Entity[]): CommandResult {
+    if (!this.ownedBy(b, player)) return fail("not your building");
+    const info = this.upgradeInfo(b);
+    if (!info.available) return fail(info.reason ?? "cannot upgrade");
+    const def = this.defOf(b)!;
+    const next = def.tiers[info.tier! - 1]!;
+    this.pay(player, next.cost);
+    this.world.add(b, Construction, {
+      kind: "upgrade",
+      targetTier: info.tier!,
+      work: 0,
+      total: next.buildSeconds * this.ticksPerSecond,
+      paid: { ...next.cost },
+    });
+    this.events.push({ type: "construction-started", tick: this.tick, player, entity: b, name: `${def.name} (${info.name})` });
+    this.sendBuilders(player, b, builders, false);
+    return { ok: true };
+  }
+
+  demolishInfo(b: Entity): { available: boolean; reason?: string; refund: Record<string, number> } {
+    const owner = this.world.get(b, Ownership);
+    if (!owner || !this.world.has(b, Footprint)) return { available: false, reason: "not a building", refund: {} };
+    if (this.players[owner.player]!.capital === b) return { available: false, reason: "the capital cannot be demolished", refund: {} };
+    if (this.world.has(b, Construction) && this.world.get(b, BuildingState)!.tier === 0) {
+      return { available: false, reason: "cancel construction instead", refund: {} };
+    }
+    return { available: true, refund: scale(this.world.get(b, BuildingState)!.invested, DEMOLISH_REFUND) };
+  }
+
+  private demolish(player: number, b: Entity): CommandResult {
+    if (!this.ownedBy(b, player)) return fail("not your building");
+    const info = this.demolishInfo(b);
+    if (!info.available) return fail(info.reason!);
+    const con = this.world.get(b, Construction);
+    const refund = add(info.refund, con ? scale(con.paid, (con.total - con.work) / con.total) : {});
+    const name = this.nameOf(b);
+    this.earn(player, refund);
+    this.removeBuilding(b);
+    this.events.push({ type: "demolished", tick: this.tick, player, name, refund });
+    return { ok: true };
+  }
+
+  // ───────────────────────── Simulation step ─────────────────────────
+
+  /** Run whole ticks without rendering (tests, servers, offline simulation). */
+  runTicks(n: number): void {
+    for (let i = 0; i < n; i++) {
+      this.step();
+      this.clock.tick++;
+    }
+  }
+
+  /** Advance one tick. System order is fixed for determinism. */
+  step(): void {
+    this.pathBudget = PATHS_PER_TICK;
+    this.workerSystem();
+    this.movementSystem();
+    this.constructionSystem();
+    this.repairSystem();
+  }
+
+  private workerSystem() {
+    for (const e of this.world.query(Worker, Position)) {
+      const w = this.world.get(e, Worker)!;
+      const task = w.tasks[0];
+      if (!task) {
+        w.state = "idle";
+        continue;
+      }
+      if (task.type === "move") {
+        const p = this.tileOf(e);
+        if (p.x === task.x && p.y === task.y && !this.world.has(e, Movement)) {
+          w.tasks.shift();
+          continue;
+        }
+        if (!this.world.has(e, Movement) && this.startPath(e, atTile(task.x, task.y)) === "unreachable") this.dropTask(e, w);
+        w.state = "moving";
+        continue;
+      }
+      // build / repair
+      if (!this.world.isAlive(task.target) || !this.taskStillValid(task)) {
+        w.tasks.shift();
+        continue;
+      }
+      const f = this.world.get(task.target, Footprint)!;
+      if (this.isAdjacent(e, f)) {
+        this.world.remove(e, Movement);
+        w.state = task.type === "build" ? "building" : "repairing";
+      } else {
+        if (!this.world.has(e, Movement) && this.startPath(e, adjacentToRect(f.x, f.y, f.w, f.h)) === "unreachable") {
+          this.dropTask(e, w);
+        }
+        w.state = "moving";
+      }
+    }
+  }
+
+  private movementSystem() {
+    for (const e of this.world.query(Movement, Position)) {
+      const m = this.world.get(e, Movement)!;
+      const p = this.world.get(e, Position)!;
+      let budget = m.speed;
+      while (budget > 0 && m.next < m.path.length) {
+        const [tx, ty] = m.path[m.next]!;
+        if (m.next > 0 && this.moveCost(tx, ty) === 0) {
+          // A building appeared on the path: re-plan from here next tick.
+          this.world.remove(e, Movement);
+          break;
+        }
+        const cx = Math.floor(p.x / 1000);
+        const cy = Math.floor(p.y / 1000);
+        const terrain = Math.max(10, this.moveCost(cx, cy) || 10);
+        const goalX = tx * 1000 + 500;
+        const goalY = ty * 1000 + 500;
+        const dx = goalX - p.x;
+        const dy = goalY - p.y;
+        const dist = Math.hypot(dx, dy);
+        const reach = Math.floor((budget * 10) / terrain);
+        if (dist <= reach) {
+          p.x = goalX;
+          p.y = goalY;
+          budget -= Math.ceil((dist * terrain) / 10);
+          m.next++;
+        } else {
+          p.x += Math.round((dx * reach) / dist);
+          p.y += Math.round((dy * reach) / dist);
+          budget = 0;
         }
       }
-    let k = 0;
-    for (const { unit, count } of civ.start.units)
-      for (let n = 0; n < count; n++) {
-        const [x, y] = spots[(k++ * 3) % spots.length]!;
-        this.spawnUnit(player, civ, unit, x + 0.5, y + 0.5);
-      }
+      if (this.world.has(e, Movement) && m.next >= m.path.length) this.world.remove(e, Movement);
+    }
   }
 
-  private claimTerritory(player: number, cx: number, cy: number, radius: number) {
-    for (let y = Math.floor(cy - radius); y <= cy + radius; y++)
-      for (let x = Math.floor(cx - radius); x <= cx + radius; x++) {
-        if (!this.map.inBounds(x, y) || Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > radius) continue;
-        const i = this.map.idx(x, y);
-        if (this.map.owner[i] === -1) this.map.owner[i] = player;
+  private constructionSystem() {
+    for (const b of this.world.query(Construction)) {
+      const con = this.world.get(b, Construction)!;
+      const def = this.defOf(b)!;
+      const builders = Math.min(def.maxBuilders, this.workersAt(b, "building"));
+      if (builders === 0) continue;
+      con.work = Math.min(con.total, con.work + builders);
+      if (con.kind === "build") {
+        const hp = this.world.get(b, Health)!;
+        hp.current = Math.max(hp.current, Math.floor(hp.max / 10 + ((hp.max * 9) / 10) * (con.work / con.total)));
       }
+      if (con.work >= con.total) this.completeConstruction(b, con, def);
+    }
   }
 
-  /** Entity at a tile position (buildings by footprint, units by radius), topmost unit first. */
+  private completeConstruction(b: Entity, con: Construction, def: BuildingDef) {
+    const owner = this.world.get(b, Ownership)!.player;
+    const state = this.world.get(b, BuildingState)!;
+    const tier = def.tiers[con.targetTier - 1]!;
+    state.tier = con.targetTier;
+    state.invested = add(state.invested, con.paid);
+    const hp = this.world.get(b, Health)!;
+    if (con.kind === "build") hp.current = tier.maxHealth;
+    else hp.current = Math.min(tier.maxHealth, hp.current + (tier.maxHealth - hp.max));
+    hp.max = tier.maxHealth;
+    this.world.get(b, Vision)!.radiusTiles = tier.visionTiles;
+    this.world.remove(b, Construction);
+    if (con.kind === "build" && def.territoryRadius > 0) {
+      const f = this.world.get(b, Footprint)!;
+      this.claimTerritory(owner, f.x + f.w / 2, f.y + f.h / 2, def.territoryRadius);
+    }
+    this.events.push(
+      con.kind === "build"
+        ? { type: "construction-complete", tick: this.tick, player: owner, entity: b, name: def.name }
+        : { type: "upgrade-complete", tick: this.tick, player: owner, entity: b, name: def.name, tier: state.tier },
+    );
+  }
+
+  private repairSystem() {
+    for (const b of this.world.query(Footprint, Health, BuildingState)) {
+      if (this.world.has(b, Construction)) continue;
+      const repairers = this.workersAt(b, "repairing");
+      if (repairers === 0) continue;
+      const hp = this.world.get(b, Health)!;
+      if (hp.current >= hp.max) continue;
+      const def = this.defOf(b)!;
+      const owner = this.world.get(b, Ownership)!.player;
+      const base = def.tiers[0]!;
+      const heal = Math.min(hp.max - hp.current, Math.min(def.maxBuilders, repairers) * Math.max(1, Math.ceil(hp.max / (base.buildSeconds * this.ticksPerSecond))));
+      let ledger = this.world.get(b, RepairLedger);
+      if (!ledger) this.world.add(b, RepairLedger, (ledger = { owed: {}, stalled: false }));
+      // Accumulate fractional cost (thousandths); charge whole units once owed.
+      const due: Record<string, number> = {};
+      for (const [res, amount] of Object.entries(base.cost)) {
+        const owed = (ledger.owed[res] ?? 0) + Math.round((amount * REPAIR_COST_SHARE * 1000 * heal) / hp.max);
+        if (owed >= 1000) due[res] = Math.floor(owed / 1000);
+        ledger.owed[res] = owed;
+      }
+      const missing = this.missingResources(owner, due);
+      if (missing) {
+        for (const [res, amount] of Object.entries(base.cost)) ledger.owed[res]! -= Math.round((amount * REPAIR_COST_SHARE * 1000 * heal) / hp.max);
+        if (!ledger.stalled) this.events.push({ type: "repair-stalled", tick: this.tick, player: owner, entity: b, name: def.name, missing });
+        ledger.stalled = true;
+        continue;
+      }
+      ledger.stalled = false;
+      this.pay(owner, due);
+      for (const [res, n] of Object.entries(due)) ledger.owed[res]! -= n * 1000;
+      hp.current += heal;
+      if (hp.current >= hp.max) this.events.push({ type: "repair-complete", tick: this.tick, player: owner, entity: b, name: def.name });
+    }
+  }
+
+  // ───────────────────────── Queries for UI ─────────────────────────
+
+  /** Entity at a tile position (units first, then buildings by footprint). */
   pick(tx: number, ty: number): Entity | undefined {
     let best: Entity | undefined;
     let bestD = Infinity;
@@ -158,39 +523,49 @@ export class GameSession {
       if (d <= Math.max(r.radiusTiles, 0.45) && d < bestD) ((bestD = d), (best = e));
     }
     if (best !== undefined) return best;
-    for (const e of this.world.query(Footprint, Selectable)) {
-      const f = this.world.get(e, Footprint)!;
-      if (tx >= f.x && ty >= f.y && tx < f.x + f.w && ty < f.y + f.h) return e;
-    }
-    return undefined;
+    const i = this.map.inBounds(Math.floor(tx), Math.floor(ty)) ? this.occupancy[this.map.idx(Math.floor(tx), Math.floor(ty))]! : 0;
+    return i > 0 ? i : undefined;
   }
 
-  /** Display description of an entity for the HUD. */
   describe(e: Entity) {
     const kind = this.world.get(e, Kind);
     const owner = this.world.get(e, Ownership);
     if (!kind || !owner) return null;
     const player = this.players[owner.player]!;
-    const def =
-      kind.category === "building"
-        ? player.civ.buildings.find((b) => b.id === kind.defId)
-        : player.civ.units.find((u) => u.id === kind.defId);
+    const bdef = kind.category === "building" ? player.civ.buildings.find((b) => b.id === kind.defId) : undefined;
+    const udef = kind.category === "unit" ? player.civ.units.find((u) => u.id === kind.defId) : undefined;
     const hp = this.world.get(e, Health);
     const pos = this.world.get(e, Position)!;
+    const state = this.world.get(e, BuildingState);
+    const con = this.world.get(e, Construction);
+    const worker = this.world.get(e, Worker);
     return {
       entity: e,
       category: kind.category,
-      name: def?.name ?? kind.defId,
-      description: def?.description ?? "",
+      defId: kind.defId,
+      name: bdef?.name ?? udef?.name ?? kind.defId,
+      description: bdef?.description ?? udef?.description ?? "",
       player: owner.player,
       kingdom: player.kingdom,
       health: hp ? { current: hp.current, max: hp.max } : null,
       vision: this.world.get(e, Vision)?.radiusTiles ?? 0,
       tile: { x: Math.floor(pos.x / 1000), y: Math.floor(pos.y / 1000) },
+      tier: state && state.tier > 0 ? { level: state.tier, name: TIER_NAMES[state.tier - 1]!, visual: bdef!.tiers[state.tier - 1]!.visual } : null,
+      construction: con
+        ? {
+            kind: con.kind,
+            progress: con.work / con.total,
+            builders: this.workersAt(e, "building"),
+            maxBuilders: bdef?.maxBuilders ?? 1,
+            secondsLeft: Math.ceil((con.total - con.work) / Math.max(1, Math.min(bdef?.maxBuilders ?? 1, this.workersAt(e, "building"))) / this.ticksPerSecond),
+          }
+        : null,
+      worker: worker ? { state: worker.state, queued: worker.tasks.length } : null,
+      isWorker: !!worker,
     };
   }
 
-  /** Population in use (units) and capacity (from buildings) for a player. */
+  /** Population in use (units) and capacity (from completed buildings). */
   population(player = 0): { used: number; capacity: number } {
     const civ = this.players[player]!.civ;
     let used = 0;
@@ -199,13 +574,313 @@ export class GameSession {
       if (this.world.get(e, Ownership)!.player !== player) continue;
       const k = this.world.get(e, Kind)!;
       if (k.category === "unit") used += civ.units.find((u) => u.id === k.defId)?.populationCost ?? 0;
-      else capacity += civ.buildings.find((b) => b.id === k.defId)?.populationCapacity ?? 0;
+      else {
+        const tier = this.world.get(e, BuildingState)?.tier ?? 0;
+        if (tier > 0) capacity += civ.buildings.find((b) => b.id === k.defId)?.tiers[tier - 1]?.populationCapacity ?? 0;
+      }
     }
     return { used, capacity };
+  }
+
+  /** Storage limit per stored resource (applies once gathering arrives in Phase 3). */
+  storageCapacity(player = 0): number {
+    const civ = this.players[player]!.civ;
+    let cap = 0;
+    for (const e of this.world.query(Kind, Ownership, BuildingState)) {
+      if (this.world.get(e, Ownership)!.player !== player) continue;
+      const tier = this.world.get(e, BuildingState)!.tier;
+      if (tier > 0) cap += civ.buildings.find((b) => b.id === this.world.get(e, Kind)!.defId)?.tiers[tier - 1]?.storage ?? 0;
+    }
+    return cap;
   }
 
   capitalCentre(player = 0) {
     const p = this.world.get(this.players[player]!.capital, Position)!;
     return { x: p.x / 1000, y: p.y / 1000 };
   }
+
+  countBuildings(player: number, defId: string): number {
+    return this.world
+      .query(Kind, Ownership, Footprint)
+      .filter((e) => this.world.get(e, Ownership)!.player === player && this.world.get(e, Kind)!.defId === defId).length;
+  }
+
+  /** Order-stable digest of simulation state, for determinism tests and save validation. */
+  checksum(): string {
+    let h = 2166136261;
+    const mix = (n: number) => {
+      h ^= n & 0xffffffff;
+      h = Math.imul(h, 16777619);
+    };
+    mix(this.tick);
+    for (const e of this.world.query()) {
+      mix(e);
+      const p = this.world.get(e, Position);
+      if (p) (mix(p.x), mix(p.y));
+      const hp = this.world.get(e, Health);
+      if (hp) (mix(hp.current), mix(hp.max));
+      const c = this.world.get(e, Construction);
+      if (c) (mix(c.work), mix(c.total));
+      const s = this.world.get(e, BuildingState);
+      if (s) mix(s.tier);
+    }
+    for (const p of this.players) for (const k of Object.keys(p.resources).sort()) mix(p.resources[k]!);
+    return (h >>> 0).toString(16).padStart(8, "0") + this.map.checksum();
+  }
+
+  // ───────────────────────── Internals ─────────────────────────
+
+  /** Pathfinding cost: 0 where blocked by terrain or a building footprint. */
+  moveCost(x: number, y: number): number {
+    if (!this.map.inBounds(x, y)) return 0;
+    const i = this.map.idx(x, y);
+    if (this.occupancy[i] !== 0) return 0;
+    return terrainDef(this.map.terrain[i]!).moveCost;
+  }
+
+  /**
+   * Plans a path for a unit. Path searches are budgeted per tick ("deferred" = retry next tick) so a
+   * burst of orders never stalls a frame.
+   */
+  private startPath(e: Entity, goal: Goal): "moving" | "arrived" | "deferred" | "unreachable" {
+    const { x, y } = this.tileOf(e);
+    if (goal.reached(x, y)) return "arrived";
+    if (this.pathBudget <= 0) return "deferred";
+    this.pathBudget--;
+    const r = this.pathfinder.find(x, y, goal);
+    if (!r) {
+      this.events.push({ type: "unreachable", tick: this.tick, player: this.world.get(e, Ownership)!.player, unit: e });
+      return "unreachable";
+    }
+    const def = this.unitDef(e);
+    this.world.add(e, Movement, { path: r.path, next: 1, speed: Math.round((def?.speed ?? 2000) / this.ticksPerSecond) });
+    return "moving";
+  }
+
+  private giveTask(w: Entity, task: WorkerTask, queue = false) {
+    const worker = this.world.get(w, Worker)!;
+    if (queue && worker.tasks.length > 0) worker.tasks.push(task);
+    else {
+      worker.tasks = [task];
+      this.world.remove(w, Movement);
+    }
+  }
+
+  private dropTask(e: Entity, w: { tasks: WorkerTask[]; state: string }) {
+    w.tasks.shift();
+    this.world.remove(e, Movement);
+  }
+
+  private taskStillValid(task: Extract<WorkerTask, { target: number }>): boolean {
+    if (task.type === "build") return this.world.has(task.target, Construction);
+    return this.needsRepair(task.target);
+  }
+
+  private needsRepair(b: Entity): boolean {
+    const hp = this.world.get(b, Health);
+    return !!hp && hp.current < hp.max && !this.world.has(b, Construction) && (this.world.get(b, BuildingState)?.tier ?? 0) > 0;
+  }
+
+  /** Sends the given builders, or the nearest idle worker when none are given. */
+  private sendBuilders(player: number, b: Entity, builders: Entity[] | undefined, queue = false) {
+    const task: WorkerTask = { type: "build", target: b };
+    const chosen = builders && builders.length > 0 ? this.ownWorkers(player, builders) : this.nearestIdleWorker(player, b);
+    for (const w of chosen) this.giveTask(w, task, queue);
+  }
+
+  private nearestIdleWorker(player: number, b: Entity): Entity[] {
+    const target = this.world.get(b, Position)!;
+    let best: Entity | undefined;
+    let bestD = Infinity;
+    for (const e of this.world.query(Worker, Ownership, Position)) {
+      if (this.world.get(e, Ownership)!.player !== player || this.world.get(e, Worker)!.tasks.length > 0) continue;
+      const p = this.world.get(e, Position)!;
+      const d = Math.hypot(p.x - target.x, p.y - target.y);
+      if (d < bestD) ((bestD = d), (best = e));
+    }
+    return best === undefined ? [] : [best];
+  }
+
+  private workersAt(b: Entity, state: "building" | "repairing"): number {
+    let n = 0;
+    for (const e of this.world.query(Worker)) {
+      const w = this.world.get(e, Worker)!;
+      const t = w.tasks[0];
+      if (w.state === state && t && t.type !== "move" && t.target === b) n++;
+    }
+    return n;
+  }
+
+  private releaseWorkers(b: Entity) {
+    for (const e of this.world.query(Worker)) {
+      const w = this.world.get(e, Worker)!;
+      w.tasks = w.tasks.filter((t) => t.type === "move" || t.target !== b);
+    }
+  }
+
+  private isAdjacent(e: Entity, f: { x: number; y: number; w: number; h: number }): boolean {
+    const { x, y } = this.tileOf(e);
+    return adjacentToRect(f.x, f.y, f.w, f.h).reached(x, y) && !this.world.has(e, Movement);
+  }
+
+  private tileOf(e: Entity) {
+    const p = this.world.get(e, Position)!;
+    return { x: Math.floor(p.x / 1000), y: Math.floor(p.y / 1000) };
+  }
+
+  private depositNear(x: number, y: number, w: number, h: number, kinds: string[], radius: number): boolean {
+    const ids = new Set(kinds.map((k) => DepositId[k]));
+    for (let yy = y - radius; yy < y + h + radius; yy++)
+      for (let xx = x - radius; xx < x + w + radius; xx++) {
+        if (!this.map.inBounds(xx, yy)) continue;
+        if (ids.has(this.map.deposit[this.map.idx(xx, yy)]!)) return true;
+      }
+    return false;
+  }
+
+  private createBuildingEntity(player: number, def: BuildingDef, x: number, y: number, w: number, h: number): Entity {
+    const e = this.world.create();
+    this.world
+      .add(e, Kind, { category: "building", defId: def.id })
+      .add(e, Footprint, { x, y, w, h })
+      .add(e, Position, { x: toFixed(x + w / 2), y: toFixed(y + h / 2) })
+      .add(e, Ownership, { player })
+      .add(e, Renderable, { assetKey: def.assetKey, radiusTiles: Math.max(w, h) / 2 })
+      .add(e, Selectable, true);
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) this.occupancy[this.map.idx(xx, yy)] = e;
+    return e;
+  }
+
+  private spawnCompleteBuilding(player: number, defId: string, x: number, y: number): Entity {
+    const def = buildingDef(this.players[player]!.civ, defId);
+    if (!this.map.isAreaBuildable(x, y, def.footprint.w, def.footprint.h, player)) throw new Error(`cannot place ${defId} at ${x},${y}`);
+    const t = def.tiers[0]!;
+    const e = this.createBuildingEntity(player, def, x, y, def.footprint.w, def.footprint.h);
+    this.world
+      .add(e, Health, { current: t.maxHealth, max: t.maxHealth })
+      .add(e, Vision, { radiusTiles: t.visionTiles })
+      .add(e, BuildingState, { tier: 1, invested: { ...t.cost } });
+    return e;
+  }
+
+  private removeBuilding(b: Entity) {
+    const f = this.world.get(b, Footprint)!;
+    for (let yy = f.y; yy < f.y + f.h; yy++)
+      for (let xx = f.x; xx < f.x + f.w; xx++) {
+        const i = this.map.idx(xx, yy);
+        if (this.occupancy[i] === b) this.occupancy[i] = 0;
+      }
+    this.releaseWorkers(b);
+    this.world.destroy(b);
+  }
+
+  spawnUnit(player: number, defId: string, x: number, y: number): Entity {
+    const civ = this.players[player]!.civ;
+    const def = civ.units.find((u) => u.id === defId);
+    if (!def) throw new Error(`unknown unit ${defId}`);
+    const e = this.world.create();
+    this.world
+      .add(e, Kind, { category: "unit", defId })
+      .add(e, Position, { x: toFixed(x), y: toFixed(y) })
+      .add(e, Ownership, { player })
+      .add(e, Health, { current: def.maxHealth, max: def.maxHealth })
+      .add(e, Vision, { radiusTiles: def.visionTiles })
+      .add(e, Renderable, { assetKey: def.assetKey, radiusTiles: 0.35 })
+      .add(e, Selectable, true);
+    if (def.role === "worker") this.world.add(e, Worker, { tasks: [], state: "idle" });
+    return e;
+  }
+
+  private spawnStartingUnits(player: number, civ: Civilization, sx: number, sy: number, f: number) {
+    const spots: [number, number][] = [];
+    for (let y = sy - 1; y <= sy + f; y++)
+      for (let x = sx - 1; x <= sx + f; x++) {
+        const onRing = x === sx - 1 || y === sy - 1 || x === sx + f || y === sy + f;
+        if (onRing && this.moveCost(x, y) > 0) spots.push([x, y]);
+      }
+    let k = 0;
+    for (const { unit, count } of civ.start.units)
+      for (let n = 0; n < count; n++) {
+        const [x, y] = spots[(k++ * 3) % spots.length]!;
+        this.spawnUnit(player, unit, x + 0.5, y + 0.5);
+      }
+  }
+
+  private claimTerritory(player: number, cx: number, cy: number, radius: number) {
+    this.territoryVersion++;
+    for (let y = Math.floor(cy - radius); y <= cy + radius; y++)
+      for (let x = Math.floor(cx - radius); x <= cx + radius; x++) {
+        if (!this.map.inBounds(x, y) || Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > radius) continue;
+        const i = this.map.idx(x, y);
+        if (this.map.owner[i] === -1) this.map.owner[i] = player;
+      }
+  }
+
+  private ownedBy(e: Entity, player: number) {
+    return this.world.isAlive(e) && this.world.get(e, Ownership)?.player === player;
+  }
+
+  private ownUnits(player: number, units: Entity[]) {
+    return [...new Set(units)].filter((u) => this.ownedBy(u, player) && !this.world.has(u, Footprint)).sort((a, b) => a - b);
+  }
+
+  private ownWorkers(player: number, units: Entity[]) {
+    return this.ownUnits(player, units).filter((u) => this.world.has(u, Worker));
+  }
+
+  private unitDef(e: Entity) {
+    const k = this.world.get(e, Kind);
+    const o = this.world.get(e, Ownership);
+    return k && o ? this.players[o.player]!.civ.units.find((u) => u.id === k.defId) : undefined;
+  }
+
+  defOf(b: Entity): BuildingDef | undefined {
+    const k = this.world.get(b, Kind);
+    const o = this.world.get(b, Ownership);
+    return k && o && k.category === "building" ? this.players[o.player]!.civ.buildings.find((d) => d.id === k.defId) : undefined;
+  }
+
+  private nameOf(b: Entity) {
+    return this.defOf(b)?.name ?? "building";
+  }
+
+  /** First resource the player lacks for `cost`, or null if affordable. */
+  missingResources(player: number, cost: Record<string, number>): string | null {
+    const res = this.players[player]!.resources;
+    for (const [k, v] of Object.entries(cost)) if ((res[k] ?? 0) < v) return k;
+    return null;
+  }
+
+  private pay(player: number, cost: Record<string, number>) {
+    const res = this.players[player]!.resources;
+    for (const [k, v] of Object.entries(cost)) res[k] = (res[k] ?? 0) - v;
+  }
+
+  private earn(player: number, amount: Record<string, number>) {
+    const res = this.players[player]!.resources;
+    for (const [k, v] of Object.entries(amount)) res[k] = (res[k] ?? 0) + v;
+  }
+}
+
+function buildingDef(civ: Civilization, id: string): BuildingDef {
+  const d = civ.buildings.find((b) => b.id === id);
+  if (!d) throw new Error(`unknown building ${id}`);
+  return d;
+}
+
+const fail = (reason: string): CommandResult => ({ ok: false, reason });
+
+function scale(cost: Record<string, number>, f: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(cost)) {
+    const n = Math.floor(v * f);
+    if (n > 0) out[k] = n;
+  }
+  return out;
+}
+
+function add(a: Record<string, number>, b: Record<string, number>): Record<string, number> {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = (out[k] ?? 0) + v;
+  return out;
 }

@@ -11,13 +11,24 @@ import {
   zoomAt,
   type CameraState,
 } from "@aetheryon/camera-engine";
-import { Footprint, Kind, Ownership, Position, Renderable, type Entity } from "@aetheryon/game-engine";
-import type { GameSession } from "@aetheryon/simulation";
-import { DepositId, terrainDef, type TileMap } from "@aetheryon/terrain-engine";
-import { PLAYER_COLORS, shade, tileJitter } from "./palette";
+import {
+  BuildingState,
+  Construction,
+  Footprint,
+  Health,
+  Kind,
+  Movement,
+  Ownership,
+  Position,
+  Renderable,
+  Worker,
+  type Entity,
+} from "@aetheryon/game-engine";
+import type { GameSession, PlacementCheck } from "@aetheryon/simulation";
+import { PLAYER_COLORS } from "./palette";
+import { drawTile, TILE_PX } from "./terrain-draw";
 
-/** Pixels per tile in baked chunk textures (world space). Camera zoom scales this. */
-export const TILE_PX = 16;
+export { TILE_PX };
 export const CHUNK = 32;
 /** Baked chunk textures kept on the GPU at once; older ones are released (chunk streaming). */
 const MAX_BAKED_CHUNKS = 96;
@@ -28,21 +39,39 @@ export type RendererSettings = {
   edgeScroll: boolean;
 };
 
+export type PlacementMode = { building: string; rotated: boolean };
+
 export type RendererCallbacks = {
   onHover?: (tile: { x: number; y: number } | null) => void;
-  onSelect?: (entity: Entity | null, tile: { x: number; y: number } | null) => void;
+  onSelect?: (entities: Entity[], tile: { x: number; y: number } | null) => void;
   onCamera?: (camera: CameraState) => void;
+  /** Placement preview result whenever it changes (null when not placing). */
+  onPlacement?: (mode: PlacementMode | null, check: PlacementCheck | null) => void;
+  /** Result of a command the renderer issued (placement, right-click orders). */
+  onCommand?: (ok: boolean, message: string) => void;
 };
 
 /** Optional approved art. Keys come from definitions' `assetKey`; missing keys draw placeholders. */
 export type AssetManifest = Map<string, Texture>;
 
 type ChunkEntry = { sprite: Sprite; lastUsed: number };
+type EntityGfx = { root: Container; body: Container; bar: Graphics; signature: string };
+
+/** Placeholder roof colours by building category until approved top-down art exists. */
+const ROOF: Record<string, number> = {
+  government: 0x8a8f9a,
+  residential: 0x9a6a4a,
+  agricultural: 0xc9a85a,
+  resource: 0x7a6a52,
+  military: 0x6a5a66,
+  defensive: 0x8a8278,
+  infrastructure: 0x8a9aa6,
+};
 
 /**
  * PixiJS renderer for the settlement / battlefield map. Owns the frame loop: advances the camera
- * and the simulation clock, culls chunks, and redraws dynamic layers. React only receives
- * callbacks when hover, selection or camera actually change.
+ * and the simulation clock, culls chunks, interpolates movement, and redraws dynamic layers. React
+ * only receives callbacks when hover, selection, placement or camera actually change.
  */
 export class GameRenderer {
   private app = new Application();
@@ -52,7 +81,9 @@ export class GameRenderer {
   private entityLayer = new Container();
   private overlay = new Graphics();
   private chunks = new Map<number, ChunkEntry>();
-  private entityGfx = new Map<Entity, Container>();
+  private entityGfx = new Map<Entity, EntityGfx>();
+  private prevPos = new Map<Entity, { x: number; y: number }>();
+  private alpha = 0;
   private frame = 0;
   private camera!: CameraState;
   private keys = new Set<string>();
@@ -61,8 +92,12 @@ export class GameRenderer {
   private touches = new Map<number, { x: number; y: number }>();
   private pinchDist = 0;
   private spaceHeld = false;
+  private shiftHeld = false;
   private hoverTile: { x: number; y: number } | null = null;
-  private selected: Entity | null = null;
+  private selected = new Set<Entity>();
+  private placement: PlacementMode | null = null;
+  private placementCheck: { key: string; at: { x: number; y: number }; check: PlacementCheck } | null = null;
+  private territoryVersion = -1;
   private lastCameraEmit = 0;
   private destroyed = false;
   private cleanup: (() => void)[] = [];
@@ -72,6 +107,8 @@ export class GameRenderer {
     private settings: RendererSettings,
     private readonly callbacks: RendererCallbacks = {},
     private readonly assets: AssetManifest = new Map(),
+    /** Player controlled by this client. */
+    private readonly player = 0,
   ) {}
 
   async mount(host: HTMLElement): Promise<void> {
@@ -96,11 +133,12 @@ export class GameRenderer {
     this.app.stage.addChild(this.world);
 
     const map = this.session.map;
-    const capital = this.session.capitalCentre(0);
+    const capital = this.session.capitalCentre(this.player);
     this.camera = centerOn(createCamera(map.width, map.height, host.clientWidth, host.clientHeight, 24), capital.x, capital.y);
-    this.drawTerritory();
     this.bindInput(this.app.canvas);
-    this.app.ticker.add((t) => this.tick(t.deltaMS));
+    // elapsedMS is real wall time; Pixi's deltaMS is capped at 100 ms (minFPS 10), which would slow
+    // the game below real time on throttled or low-end devices.
+    this.app.ticker.add((t) => this.tick(t.elapsedMS));
     this.callbacks.onCamera?.(this.camera);
   }
 
@@ -117,7 +155,7 @@ export class GameRenderer {
     this.settings = { ...this.settings, ...s };
   }
 
-  // ───────────── Public camera commands (used by HUD and minimap) ─────────────
+  // ───────────── Public commands (HUD, minimap) ─────────────
 
   getCamera(): CameraState {
     return this.camera;
@@ -129,15 +167,15 @@ export class GameRenderer {
   }
 
   focusSelected(): boolean {
-    if (this.selected === null) return false;
-    const p = this.session.world.get(this.selected, Position);
+    const first = [...this.selected][0];
+    const p = first === undefined ? undefined : this.session.world.get(first, Position);
     if (!p) return false;
     this.centerOn(p.x / 1000, p.y / 1000);
     return true;
   }
 
   jumpToCapital() {
-    const c = this.session.capitalCentre(0);
+    const c = this.session.capitalCentre(this.player);
     this.centerOn(c.x, c.y);
   }
 
@@ -146,10 +184,26 @@ export class GameRenderer {
     this.emitCamera(true);
   }
 
-  select(entity: Entity | null) {
-    this.selected = entity;
-    const p = entity === null ? null : this.session.world.get(entity, Position);
-    this.callbacks.onSelect?.(entity, p ? { x: Math.floor(p.x / 1000), y: Math.floor(p.y / 1000) } : null);
+  getSelection(): Entity[] {
+    return [...this.selected].filter((e) => this.session.world.isAlive(e)).sort((a, b) => a - b);
+  }
+
+  setSelection(entities: Entity[]) {
+    this.selected = new Set(entities);
+    this.emitSelection(null);
+  }
+
+  /** Enter or leave building placement mode. */
+  setPlacement(mode: PlacementMode | null) {
+    this.placement = mode;
+    this.placementCheck = null;
+    this.app.canvas.style.cursor = mode ? "crosshair" : "";
+    this.refreshPlacement(true);
+  }
+
+  rotatePlacement() {
+    if (!this.placement) return;
+    this.setPlacement({ ...this.placement, rotated: !this.placement.rotated });
   }
 
   // ───────────── Frame loop ─────────────
@@ -162,7 +216,6 @@ export class GameRenderer {
       this.camera = resize(this.camera, host.clientWidth, host.clientHeight);
     }
 
-    // Keyboard and edge scrolling.
     let dx = 0;
     let dy = 0;
     if (this.keys.has("KeyA") || this.keys.has("ArrowLeft")) dx -= 1;
@@ -179,13 +232,39 @@ export class GameRenderer {
       this.emitCamera(false);
     }
 
-    // Fixed-step simulation, independent of render rate.
-    this.session.clock.advance(dtMs, () => this.session.step());
+    // Fixed-step simulation; remember positions before each step for render interpolation.
+    this.alpha = this.session.clock.advance(dtMs, () => {
+      this.snapshotPositions();
+      this.session.step();
+    });
+
+    if (this.session.territoryVersion !== this.territoryVersion) {
+      this.territoryVersion = this.session.territoryVersion;
+      this.drawTerritory();
+      this.placementCheck = null;
+    }
+    if (this.frame % 6 === 0) this.refreshPlacement(false); // resources and units change over time
 
     this.applyCamera();
     this.cullChunks();
     this.drawEntities();
     this.drawOverlay();
+  }
+
+  private snapshotPositions() {
+    this.prevPos.clear();
+    for (const e of this.session.world.query(Movement, Position)) {
+      const p = this.session.world.get(e, Position)!;
+      this.prevPos.set(e, { x: p.x, y: p.y });
+    }
+  }
+
+  /** Interpolated tile-space position for smooth movement between ticks. */
+  private renderPos(e: Entity) {
+    const p = this.session.world.get(e, Position)!;
+    const prev = this.prevPos.get(e);
+    if (!prev) return { x: p.x / 1000, y: p.y / 1000 };
+    return { x: (prev.x + (p.x - prev.x) * this.alpha) / 1000, y: (prev.y + (p.y - prev.y) * this.alpha) / 1000 };
   }
 
   private applyCamera() {
@@ -204,29 +283,26 @@ export class GameRenderer {
     this.callbacks.onCamera?.(this.camera);
   }
 
+  private emitSelection(tile: { x: number; y: number } | null) {
+    this.callbacks.onSelect?.(this.getSelection(), tile);
+  }
+
   // ───────────── Terrain chunks ─────────────
 
   private cullChunks() {
     const map = this.session.map;
     const v = visibleTiles(this.camera, 2);
-    const cx0 = Math.floor(v.x0 / CHUNK);
-    const cy0 = Math.floor(v.y0 / CHUNK);
-    const cx1 = Math.floor(v.x1 / CHUNK);
-    const cy1 = Math.floor(v.y1 / CHUNK);
     const cols = Math.ceil(map.width / CHUNK);
     for (const c of this.chunks.values()) c.sprite.visible = false;
-    for (let cy = cy0; cy <= cy1; cy++)
-      for (let cx = cx0; cx <= cx1; cx++) {
+    for (let cy = Math.floor(v.y0 / CHUNK); cy <= Math.floor(v.y1 / CHUNK); cy++)
+      for (let cx = Math.floor(v.x0 / CHUNK); cx <= Math.floor(v.x1 / CHUNK); cx++) {
         const key = cy * cols + cx;
-        let entry = this.chunks.get(key);
-        if (!entry) entry = this.bakeChunk(cx, cy, key);
+        const entry = this.chunks.get(key) ?? this.bakeChunk(cx, cy, key);
         entry.sprite.visible = true;
         entry.lastUsed = this.frame;
       }
     if (this.chunks.size > MAX_BAKED_CHUNKS) {
-      const stale = [...this.chunks.entries()]
-        .filter(([, c]) => !c.sprite.visible)
-        .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+      const stale = [...this.chunks.entries()].filter(([, c]) => !c.sprite.visible).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
       for (const [key, c] of stale.slice(0, this.chunks.size - MAX_BAKED_CHUNKS)) {
         c.sprite.destroy();
         c.sprite.texture.destroy(true);
@@ -242,9 +318,7 @@ export class GameRenderer {
     const y0 = cy * CHUNK;
     const x1 = Math.min(map.width, x0 + CHUNK);
     const y1 = Math.min(map.height, y0 + CHUNK);
-    for (let y = y0; y < y1; y++)
-      for (let x = x0; x < x1; x++) drawTile(g, map, x, y, (x - x0) * TILE_PX, (y - y0) * TILE_PX);
-
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) drawTile(g, map, x, y, (x - x0) * TILE_PX, (y - y0) * TILE_PX);
     const texture = this.app.renderer.generateTexture({
       target: g,
       frame: new Rectangle(0, 0, (x1 - x0) * TILE_PX, (y1 - y0) * TILE_PX),
@@ -268,7 +342,6 @@ export class GameRenderer {
       for (let x = 0; x < map.width; x++) {
         const o = map.owner[map.idx(x, y)]!;
         if (o < 0) continue;
-        const color = PLAYER_COLORS[o % PLAYER_COLORS.length]!;
         const px = x * TILE_PX;
         const py = y * TILE_PX;
         const other = (nx: number, ny: number) => !map.inBounds(nx, ny) || map.owner[map.idx(nx, ny)] !== o;
@@ -276,7 +349,7 @@ export class GameRenderer {
         if (other(x, y + 1)) g.rect(px, py + TILE_PX - 1.5, TILE_PX, 1.5);
         if (other(x - 1, y)) g.rect(px, py, 1.5, TILE_PX);
         if (other(x + 1, y)) g.rect(px + TILE_PX - 1.5, py, 1.5, TILE_PX);
-        g.fill({ color, alpha: 0.9 });
+        g.fill({ color: PLAYER_COLORS[o % PLAYER_COLORS.length]!, alpha: 0.9 });
       }
   }
 
@@ -288,54 +361,82 @@ export class GameRenderer {
     const v = visibleTiles(this.camera, 4);
     for (const e of w.query(Position, Renderable, Ownership)) {
       live.add(e);
-      const p = w.get(e, Position)!;
-      const tx = p.x / 1000;
-      const ty = p.y / 1000;
+      const p = this.renderPos(e);
       let gfx = this.entityGfx.get(e);
-      if (!gfx) {
-        gfx = this.createEntityGfx(e);
+      const signature = this.signatureOf(e);
+      if (!gfx || gfx.signature !== signature) {
+        gfx?.root.destroy({ children: true });
+        gfx = this.createEntityGfx(e, signature);
         this.entityGfx.set(e, gfx);
-        this.entityLayer.addChild(gfx);
+        this.entityLayer.addChild(gfx.root);
       }
-      gfx.visible = tx >= v.x0 && tx <= v.x1 + 1 && ty >= v.y0 && ty <= v.y1 + 1;
-      gfx.position.set(tx * TILE_PX, ty * TILE_PX);
+      gfx.root.visible = p.x >= v.x0 && p.x <= v.x1 + 1 && p.y >= v.y0 && p.y <= v.y1 + 1;
+      if (!gfx.root.visible) continue;
+      gfx.root.position.set(p.x * TILE_PX, p.y * TILE_PX);
+      this.drawBars(e, gfx);
     }
     for (const [e, gfx] of this.entityGfx)
       if (!live.has(e)) {
-        gfx.destroy({ children: true });
+        gfx.root.destroy({ children: true });
         this.entityGfx.delete(e);
       }
   }
 
-  private createEntityGfx(e: Entity): Container {
+  /** Visual state that requires rebuilding the entity's graphics when it changes. */
+  private signatureOf(e: Entity): string {
+    const w = this.session.world;
+    const s = w.get(e, BuildingState);
+    const c = w.get(e, Construction);
+    const f = w.get(e, Footprint);
+    return s ? `${s.tier}|${c ? c.kind : "-"}|${f!.w}x${f!.h}` : "unit";
+  }
+
+  private createEntityGfx(e: Entity, signature: string): EntityGfx {
     const w = this.session.world;
     const r = w.get(e, Renderable)!;
     const owner = w.get(e, Ownership)!.player;
     const color = PLAYER_COLORS[owner % PLAYER_COLORS.length]!;
-    const tex = this.assets.get(r.assetKey);
-    const c = new Container();
-    c.label = `placeholder:${r.assetKey}`;
+    const root = new Container();
+    const body = new Container();
+    const bar = new Graphics();
+    root.label = `entity:${e}`;
+    root.addChild(body, bar);
     const fp = w.get(e, Footprint);
+    const state = w.get(e, BuildingState);
+    const tier = state?.tier ?? 1;
+    const tex = tier > 0 ? this.assets.get(tier > 1 ? `${r.assetKey}/tier-0${tier}` : r.assetKey) ?? this.assets.get(r.assetKey) : undefined;
     if (tex) {
       const s = new Sprite(tex);
       s.anchor.set(0.5);
       s.width = (fp ? fp.w : r.radiusTiles * 2) * TILE_PX;
       s.height = (fp ? fp.h : r.radiusTiles * 2) * TILE_PX;
-      c.addChild(s);
-      return c;
+      body.addChild(s);
+      return { root, body, bar, signature };
     }
     const g = new Graphics();
+    body.label = `placeholder:${r.assetKey}`;
     if (fp) {
-      // Placeholder top-down building: hipped roof seen from above, with the owner's banner.
       const W = fp.w * TILE_PX;
       const H = fp.h * TILE_PX;
-      g.rect(-W / 2, -H / 2, W, H).fill(0x4a3f36).stroke({ width: 1.5, color: 0x1a1512 });
-      g.rect(-W / 2 + 3, -H / 2 + 3, W - 6, H - 6).fill(0x8a8f9a);
-      g.poly([-W / 2 + 3, -H / 2 + 3, 0, -4, W / 2 - 3, -H / 2 + 3]).fill(0x7a7f8a);
-      g.poly([-W / 2 + 3, H / 2 - 3, 0, 4, W / 2 - 3, H / 2 - 3]).fill(0x6a6f7a);
-      g.rect(-W / 2 + 3, -4, W - 6, 8).fill(0x5b5f69);
-      g.moveTo(-W / 2 + 3, 0).lineTo(W / 2 - 3, 0).stroke({ width: 1, color: 0x3a3d44 });
-      g.rect(-3, -H / 2 - 6, 6, 9).fill(color).stroke({ width: 1, color: 0x1a1512 });
+      if (tier === 0) {
+        // Construction site: staked outline, timber scaffold and stacked materials.
+        g.rect(-W / 2, -H / 2, W, H).fill({ color: 0x6b5a3a, alpha: 0.55 }).stroke({ width: 1.5, color: 0xd8c690 });
+        for (let i = -W / 2; i < W / 2; i += 6) g.moveTo(i, -H / 2).lineTo(Math.min(W / 2, i + H), Math.min(H / 2, -H / 2 + (W / 2 - i))).stroke({ width: 1, color: 0x8a6a3a });
+        g.rect(-W / 2 + 2, H / 2 - 6, Math.min(8, W - 4), 4).fill(0xb8b2a6);
+      } else {
+        const def = this.session.defOf(e);
+        const roof = ROOF[def?.category ?? "government"] ?? 0x8a8f9a;
+        g.rect(-W / 2, -H / 2, W, H).fill(0x4a3f36).stroke({ width: 1.5, color: 0x1a1512 });
+        g.rect(-W / 2 + 2, -H / 2 + 2, W - 4, H - 4).fill(roof);
+        // Hipped roof seen from above.
+        const ridge = W >= H ? [-W / 2 + H / 2, 0, W / 2 - H / 2, 0] : [0, -H / 2 + W / 2, 0, H / 2 - W / 2];
+        g.moveTo(-W / 2 + 2, -H / 2 + 2).lineTo(ridge[0]!, ridge[1]!).lineTo(ridge[2]!, ridge[3]!).lineTo(W / 2 - 2, H / 2 - 2).stroke({ width: 1, color: 0x2a2520, alpha: 0.6 });
+        g.moveTo(W / 2 - 2, -H / 2 + 2).lineTo(ridge[2]!, ridge[3]!).moveTo(-W / 2 + 2, H / 2 - 2).lineTo(ridge[0]!, ridge[1]!).stroke({ width: 1, color: 0x2a2520, alpha: 0.6 });
+        g.rect(-2.5, -H / 2 - 5, 5, 7).fill(color).stroke({ width: 1, color: 0x1a1512 });
+        // Tier pips along the bottom edge.
+        for (let i = 0; i < tier; i++) g.circle(-W / 2 + 4 + i * 4, H / 2 - 4, 1.4).fill(0xecc94b);
+        if (state && w.has(e, Construction)) g.rect(-W / 2, -H / 2, W, H).stroke({ width: 1, color: 0xecc94b, alpha: 0.8 });
+      }
     } else {
       const kind = w.get(e, Kind)!;
       const rad = r.radiusTiles * TILE_PX;
@@ -347,31 +448,137 @@ export class GameRenderer {
         g.circle(0, 0, rad * 0.35).fill(0xd8c690);
       }
     }
-    c.addChild(g);
-    return c;
+    body.addChild(g);
+    return { root, body, bar, signature };
+  }
+
+  /** Construction progress and health bars (health only when damaged or selected). */
+  private drawBars(e: Entity, gfx: EntityGfx) {
+    const w = this.session.world;
+    const bar = gfx.bar;
+    bar.clear();
+    const fp = w.get(e, Footprint);
+    const width = fp ? fp.w * TILE_PX - 4 : 12;
+    const top = fp ? -(fp.h * TILE_PX) / 2 - 9 : -12;
+    const con = w.get(e, Construction);
+    if (con) {
+      bar.rect(-width / 2, top, width, 3).fill(0x1a1512);
+      bar.rect(-width / 2, top, (width * con.work) / con.total, 3).fill(0xecc94b);
+    }
+    const hp = w.get(e, Health);
+    if (hp && (hp.current < hp.max || this.selected.has(e)) && !(con && con.kind === "build")) {
+      const y = con ? top + 4 : top;
+      const f = hp.current / hp.max;
+      bar.rect(-width / 2, y, width, 2.5).fill(0x1a1512);
+      bar.rect(-width / 2, y, width * f, 2.5).fill(f > 0.6 ? 0x5fbf4a : f > 0.3 ? 0xe0a63a : 0xc0392b);
+    }
+    // Worker activity hint: a small hammer mark while building or repairing.
+    const wk = w.get(e, Worker);
+    if (wk && (wk.state === "building" || wk.state === "repairing")) {
+      bar.rect(3, -7, 4, 2).fill(0xd8c690);
+      bar.rect(4.5, -7, 1, 5).fill(0x8a6a3a);
+    }
   }
 
   private drawOverlay() {
     const g = this.overlay;
     g.clear();
-    if (this.hoverTile) {
-      g.rect(this.hoverTile.x * TILE_PX, this.hoverTile.y * TILE_PX, TILE_PX, TILE_PX).stroke({
-        width: 1,
-        color: 0xecc94b,
-        alpha: 0.9,
+    const w = this.session.world;
+    if (this.placement && this.placementCheck) {
+      const { at, check } = this.placementCheck;
+      check.tiles.forEach((ok, i) => {
+        const tx = at.x + (i % check.w);
+        const ty = at.y + Math.floor(i / check.w);
+        g.rect(tx * TILE_PX, ty * TILE_PX, TILE_PX, TILE_PX).fill({ color: ok && check.ok ? 0x5fbf4a : ok ? 0xe0a63a : 0xc0392b, alpha: 0.45 });
       });
+      g.rect(at.x * TILE_PX, at.y * TILE_PX, check.w * TILE_PX, check.h * TILE_PX).stroke({ width: 1.5, color: check.ok ? 0x9fe07a : 0xe06a5a });
+    } else if (this.hoverTile) {
+      g.rect(this.hoverTile.x * TILE_PX, this.hoverTile.y * TILE_PX, TILE_PX, TILE_PX).stroke({ width: 1, color: 0xecc94b, alpha: 0.9 });
     }
-    if (this.selected !== null && this.session.world.isAlive(this.selected)) {
-      const w = this.session.world;
-      const fp = w.get(this.selected, Footprint);
+    for (const e of this.selected) {
+      if (!w.isAlive(e)) continue;
+      const fp = w.get(e, Footprint);
       if (fp) {
         g.rect(fp.x * TILE_PX - 2, fp.y * TILE_PX - 2, fp.w * TILE_PX + 4, fp.h * TILE_PX + 4).stroke({ width: 2, color: 0xecc94b });
       } else {
-        const p = w.get(this.selected, Position)!;
-        const r = w.get(this.selected, Renderable)!;
-        g.circle((p.x / 1000) * TILE_PX, (p.y / 1000) * TILE_PX, r.radiusTiles * TILE_PX + 3).stroke({ width: 1.5, color: 0xecc94b });
+        const p = this.renderPos(e);
+        const r = w.get(e, Renderable)!;
+        g.circle(p.x * TILE_PX, p.y * TILE_PX, r.radiusTiles * TILE_PX + 3).stroke({ width: 1.5, color: 0xecc94b });
+        // Show the remaining path of selected moving units.
+        const m = w.get(e, Movement);
+        if (m) {
+          g.moveTo(p.x * TILE_PX, p.y * TILE_PX);
+          for (let i = m.next; i < m.path.length; i++) g.lineTo((m.path[i]![0] + 0.5) * TILE_PX, (m.path[i]![1] + 0.5) * TILE_PX);
+          g.stroke({ width: 1, color: 0xecc94b, alpha: 0.5 });
+        }
       }
     }
+  }
+
+  // ───────────── Placement ─────────────
+
+  private placementOrigin(): { x: number; y: number } | null {
+    if (!this.placement || !this.hoverTile) return null;
+    const def = this.session.players[this.player]!.civ.buildings.find((b) => b.id === this.placement!.building);
+    if (!def) return null;
+    const rot = this.placement.rotated && def.rotatable;
+    const w = rot ? def.footprint.h : def.footprint.w;
+    const h = rot ? def.footprint.w : def.footprint.h;
+    // Centre the footprint on the cursor tile.
+    return { x: this.hoverTile.x - Math.floor((w - 1) / 2), y: this.hoverTile.y - Math.floor((h - 1) / 2) };
+  }
+
+  private refreshPlacement(force: boolean) {
+    if (!this.placement) {
+      if (force) this.callbacks.onPlacement?.(null, null);
+      return;
+    }
+    const at = this.placementOrigin();
+    if (!at) {
+      this.placementCheck = null;
+      if (force) this.callbacks.onPlacement?.(this.placement, null);
+      return;
+    }
+    const check = this.session.checkPlacement(this.player, this.placement.building, at.x, at.y, this.placement.rotated);
+    const key = `${at.x},${at.y},${this.placement.rotated}|${check.ok}|${check.reasons.join(";")}`;
+    if (!force && this.placementCheck?.key === key) return;
+    this.placementCheck = { key, at, check };
+    this.callbacks.onPlacement?.(this.placement, check);
+  }
+
+  private confirmPlacement() {
+    const at = this.placementOrigin();
+    if (!this.placement || !at) return;
+    const builders = this.getSelection().filter((e) => this.session.world.has(e, Worker));
+    const r = this.session.execute({
+      type: "place",
+      player: this.player,
+      building: this.placement.building,
+      x: at.x,
+      y: at.y,
+      rotated: this.placement.rotated,
+      builders,
+      queue: this.shiftHeld,
+    });
+    const name = this.session.players[this.player]!.civ.buildings.find((b) => b.id === this.placement!.building)?.name ?? "Building";
+    this.callbacks.onCommand?.(r.ok, r.ok ? `${name} placed` : r.reason);
+    if (r.ok && !this.shiftHeld) this.setPlacement(null);
+    else this.refreshPlacement(true);
+  }
+
+  /** Right-click: contextual order for the selected units. */
+  private contextOrder(wx: number, wy: number) {
+    const units = this.getSelection().filter((e) => !this.session.world.has(e, Footprint));
+    if (units.length === 0) return;
+    const target = this.session.pick(wx, wy);
+    const w = this.session.world;
+    if (target !== undefined && w.has(target, Footprint) && w.get(target, Ownership)?.player === this.player) {
+      const r = this.session.execute({ type: "assign", player: this.player, units, target, queue: this.shiftHeld });
+      this.callbacks.onCommand?.(r.ok, r.ok ? "Workers assigned" : r.reason);
+      return;
+    }
+    const r = this.session.execute({ type: "move", player: this.player, units, x: Math.floor(wx), y: Math.floor(wy), queue: this.shiftHeld });
+    this.callbacks.onCommand?.(r.ok, r.ok ? "Moving" : r.reason);
   }
 
   // ───────────── Input ─────────────
@@ -387,15 +594,20 @@ export class GameRenderer {
   }
 
   private setHover(x: number, y: number) {
-    const inside = this.session.map.inBounds(x, y);
-    const next = inside ? { x, y } : null;
+    const next = this.session.map.inBounds(x, y) ? { x, y } : null;
     if (next?.x === this.hoverTile?.x && next?.y === this.hoverTile?.y) return;
     this.hoverTile = next;
     this.callbacks.onHover?.(next);
+    this.refreshPlacement(false);
   }
 
   private bindInput(canvas: HTMLCanvasElement) {
-    const on = <K extends keyof HTMLElementEventMap>(t: HTMLElement | Window, type: K, fn: (e: HTMLElementEventMap[K]) => void, opts?: AddEventListenerOptions) => {
+    const on = <K extends keyof HTMLElementEventMap>(
+      t: HTMLElement | Window,
+      type: K,
+      fn: (e: HTMLElementEventMap[K]) => void,
+      opts?: AddEventListenerOptions,
+    ) => {
       t.addEventListener(type, fn as EventListener, opts);
       this.cleanup.push(() => t.removeEventListener(type, fn as EventListener, opts));
     };
@@ -412,6 +624,7 @@ export class GameRenderer {
     on(canvas, "pointerdown", (e) => {
       canvas.focus();
       const p = this.local(e);
+      this.shiftHeld = e.shiftKey;
       if (e.pointerType === "touch") {
         this.touches.set(e.pointerId, p);
         if (this.touches.size === 2) {
@@ -421,7 +634,15 @@ export class GameRenderer {
           return;
         }
       }
-      const pan = e.button === 1 || (e.button === 0 && this.spaceHeld) || e.pointerType === "touch";
+      if (e.button === 2) {
+        if (this.placement) this.setPlacement(null);
+        else {
+          const t = this.tileAt(p.x, p.y);
+          this.contextOrder(t.wx, t.wy);
+        }
+        return;
+      }
+      const pan = e.button === 1 || (e.button === 0 && this.spaceHeld) || (e.pointerType === "touch" && !this.placement);
       if (e.button !== 0 && e.button !== 1) return;
       this.dragging = { id: e.pointerId, x: p.x, y: p.y, moved: false, pan };
       canvas.setPointerCapture(e.pointerId);
@@ -430,6 +651,7 @@ export class GameRenderer {
     on(canvas, "pointermove", (e) => {
       const p = this.local(e);
       this.pointer = p;
+      this.shiftHeld = e.shiftKey;
       if (e.pointerType === "touch" && this.touches.has(e.pointerId)) {
         this.touches.set(e.pointerId, p);
         if (this.touches.size === 2) {
@@ -469,9 +691,19 @@ export class GameRenderer {
       if (!d.moved && !this.spaceHeld && (e.button === 0 || e.pointerType === "touch") && e.type === "pointerup") {
         const p = this.local(e);
         const t = this.tileAt(p.x, p.y);
-        const hit = this.session.pick(t.wx, t.wy);
-        this.selected = hit ?? null;
-        this.callbacks.onSelect?.(this.selected, this.session.map.inBounds(t.x, t.y) ? { x: t.x, y: t.y } : null);
+        this.shiftHeld = e.shiftKey;
+        if (this.placement) {
+          this.setHover(t.x, t.y);
+          this.confirmPlacement();
+        } else {
+          const hit = this.session.pick(t.wx, t.wy);
+          if (e.shiftKey && hit !== undefined && this.session.world.get(hit, Ownership)?.player === this.player) {
+            // Shift-click toggles units in a multi-selection.
+            if (this.selected.has(hit)) this.selected.delete(hit);
+            else this.selected.add(hit);
+          } else this.selected = new Set(hit === undefined ? [] : [hit]);
+          this.emitSelection(this.session.map.inBounds(t.x, t.y) ? { x: t.x, y: t.y } : null);
+        }
       }
       this.emitCamera(true);
     };
@@ -485,6 +717,7 @@ export class GameRenderer {
     on(window, "keydown", (e) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) return;
+      this.shiftHeld = e.shiftKey;
       if (e.code === "Space") {
         this.spaceHeld = true;
         if (target === canvas) e.preventDefault();
@@ -493,6 +726,11 @@ export class GameRenderer {
         this.keys.add(e.code);
         if (e.code.startsWith("Arrow")) e.preventDefault();
       }
+      if (e.code === "Escape") {
+        if (this.placement) this.setPlacement(null);
+        else this.setSelection([]);
+      }
+      if (e.code === "KeyR") this.rotatePlacement();
       if (e.code === "KeyF") this.focusSelected();
       if (e.code === "KeyH" || e.code === "Home") this.jumpToCapital();
       if (e.code === "Equal" || e.code === "NumpadAdd") this.zoomBy(1.25);
@@ -500,68 +738,13 @@ export class GameRenderer {
     });
     on(window, "keyup", (e) => {
       this.keys.delete(e.code);
+      this.shiftHeld = e.shiftKey;
       if (e.code === "Space") this.spaceHeld = false;
     });
     on(window, "blur", () => {
       this.keys.clear();
       this.spaceHeld = false;
+      this.shiftHeld = false;
     });
-  }
-}
-
-/** Draws one terrain tile with autotiled edges and its deposit marker into a chunk. */
-function drawTile(g: Graphics, map: TileMap, x: number, y: number, px: number, py: number) {
-  const i = map.idx(x, y);
-  const def = terrainDef(map.terrain[i]!);
-  const base = shade(def.color, tileJitter(x, y));
-  g.rect(px, py, TILE_PX, TILE_PX).fill(base);
-
-  // Autotile edges: where a neighbour differs, draw a transition strip (shoreline for land next to water).
-  const mask = map.autotileMask(x, y);
-  const strip = 2;
-  const edgeColor = def.water ? shade(def.color, 25) : shade(def.color, -28);
-  const shore = 0xcdb98a;
-  const sides: [number, number, number, number, number, number][] = [
-    [1, px, py, TILE_PX, strip, y - 1],
-    [2, px + TILE_PX - strip, py, strip, TILE_PX, x + 1],
-    [4, px, py + TILE_PX - strip, TILE_PX, strip, y + 1],
-    [8, px, py, strip, TILE_PX, x - 1],
-  ];
-  for (const [bit, rx, ry, rw, rh] of sides) {
-    if (mask & bit) continue;
-    const nx = bit === 2 ? x + 1 : bit === 8 ? x - 1 : x;
-    const ny = bit === 1 ? y - 1 : bit === 4 ? y + 1 : y;
-    const neighbourWater = map.inBounds(nx, ny) && terrainDef(map.terrain[map.idx(nx, ny)]!).water;
-    g.rect(rx, ry, rw, rh).fill(!def.water && neighbourWater ? shore : edgeColor);
-  }
-
-  // Terrain texture hints (placeholder): mountain ridges and hill contours.
-  if (def.key === "mountains") {
-    g.poly([px + 3, py + 13, px + 8, py + 3, px + 13, py + 13]).fill(shade(def.color, 30));
-  } else if (def.key === "hills") {
-    g.moveTo(px + 3, py + 10).quadraticCurveTo(px + 8, py + 4, px + 13, py + 10).stroke({ width: 1, color: shade(def.color, -25) });
-  }
-
-  // Deposits.
-  const dep = map.deposit[i]!;
-  const cx = px + TILE_PX / 2;
-  const cy = py + TILE_PX / 2;
-  if (dep === DepositId.wood) {
-    g.circle(cx - 3, cy - 2, 4).fill(0x1f4a24);
-    g.circle(cx + 3, cy + 2, 4.5).fill(0x255a2a);
-    g.circle(cx + 1, cy - 4, 3).fill(0x2f6a33);
-  } else if (dep === DepositId.stone) {
-    g.poly([cx - 5, cy + 3, cx - 2, cy - 4, cx + 4, cy - 3, cx + 5, cy + 4]).fill(0xb8b2a6).stroke({ width: 1, color: 0x6a655e });
-  } else if (dep === DepositId.iron) {
-    g.poly([cx - 5, cy + 3, cx - 1, cy - 4, cx + 5, cy + 2]).fill(0x7a4a3a).stroke({ width: 1, color: 0x3a2018 });
-  } else if (dep === DepositId.gold) {
-    g.poly([cx - 4, cy + 3, cx, cy - 4, cx + 4, cy + 3]).fill(0xe2b93b).stroke({ width: 1, color: 0x7a5a10 });
-  } else if (dep === DepositId.crystal) {
-    g.poly([cx, cy - 6, cx + 3, cy, cx, cy + 5, cx - 3, cy]).fill(0x9b7bd8).stroke({ width: 1, color: 0xe0d0ff });
-  } else if (dep === DepositId.herbs) {
-    g.circle(cx - 2, cy, 2).fill(0x9ccf5a);
-    g.circle(cx + 2, cy + 1, 2).fill(0xb8e07a);
-  } else if (dep === DepositId.fish) {
-    g.ellipse(cx, cy, 4, 2).fill({ color: 0xcfe6f0, alpha: 0.8 });
   }
 }

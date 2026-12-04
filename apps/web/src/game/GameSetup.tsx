@@ -26,6 +26,7 @@ export function GameSetup() {
   const [climate, setClimate] = useState<Climate>("temperate");
   const [abundance, setAbundance] = useState<Abundance>("normal");
   const [opponents, setOpponents] = useState(1);
+  const [sandbox, setSandbox] = useState(true);
   const [session, setSession] = useState<GameSession | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +38,7 @@ export function GameSetup() {
       setSession(
         new GameSession({
           map: { seed: seed.trim() || "aetheryon", size, climate, abundance },
+          sandbox,
           players: [
             { kingdom, controller: "human" },
             ...Array.from({ length: opponents }, () => ({ kingdom, controller: "ai" as const })),
@@ -121,6 +123,15 @@ export function GameSetup() {
           </span>
         </label>
       </div>
+      <label className="flex items-start gap-3">
+        <input type="checkbox" checked={sandbox} onChange={(e) => setSandbox(e.target.checked)} className="mt-1.5 accent-[#c9a227]" />
+        <span>
+          <span className="font-display text-xs tracking-widest text-bronze uppercase">Sandbox stockpile</span>
+          <span className="block text-sm text-parchment-dim">
+            Start with 5,000 of each resource. Gathering arrives in Phase 3, so without this you can only afford a few buildings.
+          </span>
+        </span>
+      </label>
       {error && (
         <p role="alert" className="text-ember">
           {error}

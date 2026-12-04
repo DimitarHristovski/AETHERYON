@@ -14,10 +14,15 @@ function loadCivilization(raw: unknown): Civilization {
     for (const k of Object.keys(cost)) if (!resIds.has(k)) throw new Error(`${civ.kingdom} ${where}: unknown resource ${k}`);
   };
   check("startingResources", civ.startingResources);
-  for (const b of civ.buildings) check(`building ${b.id}`, b.cost);
+  for (const b of civ.buildings) b.tiers.forEach((t, i) => check(`building ${b.id} tier ${i + 1}`, t.cost));
   for (const u of civ.units) check(`unit ${u.id}`, u.cost);
   if (!civ.buildings.some((b) => b.id === civ.start.building)) throw new Error(`${civ.kingdom}: unknown start building`);
   for (const s of civ.start.units) if (!civ.units.some((u) => u.id === s.unit)) throw new Error(`${civ.kingdom}: unknown start unit ${s.unit}`);
+  const depositKeys = new Set(["wood", "stone", "iron", "gold", "crystal", "herbs", "fish"]);
+  for (const b of civ.buildings)
+    for (const d of b.placement.nearDeposit?.deposits ?? [])
+      if (!depositKeys.has(d)) throw new Error(`${civ.kingdom} building ${b.id}: unknown deposit ${d}`);
+  if (new Set(civ.buildings.map((b) => b.id)).size !== civ.buildings.length) throw new Error(`${civ.kingdom}: duplicate building ids`);
   if (!resources.some((r) => r.id === civ.racialResource)) throw new Error(`${civ.kingdom}: unknown racial resource`);
   return civ;
 }

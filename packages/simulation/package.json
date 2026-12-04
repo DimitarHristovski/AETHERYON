@@ -9,6 +9,7 @@
     "@aetheryon/game-config": "workspace:*",
     "@aetheryon/game-engine": "workspace:*",
     "@aetheryon/map-engine": "workspace:*",
+    "@aetheryon/pathfinding-engine": "workspace:*",
     "@aetheryon/terrain-engine": "workspace:*"
   },
   "devDependencies": {

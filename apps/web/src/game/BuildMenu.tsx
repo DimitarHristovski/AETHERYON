@@ -1,0 +1,79 @@
+"use client";
+
+import type { BuildingDef } from "@aetheryon/game-config";
+import type { GameSession } from "@aetheryon/simulation";
+import { useGameUi } from "./store";
+import { Cost, Panel } from "./ui";
+
+const CATEGORY_LABEL: Record<string, string> = {
+  residential: "Housing",
+  agricultural: "Farming",
+  resource: "Resources",
+  infrastructure: "Infrastructure",
+  military: "Military",
+  defensive: "Defence",
+  government: "Government",
+};
+
+export function BuildMenu({ session, onPick }: { session: GameSession; onPick: (building: string | null) => void }) {
+  const placement = useGameUi((s) => s.placement);
+  const economy = useGameUi((s) => s.economy);
+  const player = session.players[0]!;
+  const defs = player.civ.buildings.filter((b) => b.buildable);
+  const groups = new Map<string, BuildingDef[]>();
+  for (const d of defs) groups.set(d.category, [...(groups.get(d.category) ?? []), d]);
+  const have = economy?.resources ?? player.resources;
+
+  return (
+    <Panel title="Construct" className="max-h-[calc(100vh-22rem)] overflow-y-auto">
+      {placement && (
+        <div className="mb-3 border-b border-bronze/40 pb-3 text-sm" role="status">
+          <p className={placement.ok ? "text-[#9fe07a]" : "text-ember"}>
+            {placement.ok === null ? "Move over the map to place" : placement.ok ? "Click to place" : placement.reasons[0]}
+          </p>
+          <p className="mt-1 text-xs text-parchment-dim">R rotate · Shift+click place several · Esc or right-click cancel</p>
+          <button type="button" onClick={() => onPick(null)} className="mt-2 text-xs text-gold-bright underline underline-offset-2">
+            Cancel placement
+          </button>
+        </div>
+      )}
+      {[...groups.entries()].map(([cat, items]) => (
+        <div key={cat} className="mb-2">
+          <h3 className="font-display text-[10px] tracking-widest text-parchment-dim uppercase">{CATEGORY_LABEL[cat] ?? cat}</h3>
+          <ul className="mt-1 space-y-1">
+            {items.map((d) => {
+              const cost = d.tiers[0]!.cost;
+              const missing = session.missingResources(0, cost);
+              const capped = d.unique && session.countBuildings(0, d.id) > 0;
+              const active = placement?.building === d.id;
+              const disabled = !!missing || capped || d.age > player.age;
+              return (
+                <li key={d.id}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-pressed={active}
+                    title={missing ? `Not enough ${missing}` : d.description}
+                    onClick={() => onPick(active ? null : d.id)}
+                    className={`frame frame-link block w-full px-2 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-45 ${active ? "border-gold" : ""}`}
+                  >
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="font-display text-sm text-gold-bright">{d.name}</span>
+                      <span className="text-[10px] text-parchment-dim">
+                        {d.footprint.w}×{d.footprint.h}
+                        {d.rotatable ? " ↻" : ""}
+                      </span>
+                    </span>
+                    <span className="block text-xs">
+                      <Cost cost={cost} have={have} /> · {d.tiers[0]!.buildSeconds}s
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </Panel>
+  );
+}

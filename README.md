@@ -22,7 +22,8 @@ packages/terrain-engine   Terrain definitions, typed-array tile maps, autotiling
 packages/map-engine       Seeded map generation and playability validation
 packages/camera-engine    Strict top-down camera math
 packages/game-config      Validated civilization definitions (Valdoria first)
-packages/simulation       Game session: world setup, picking, population
+packages/pathfinding-engine  Grid A* for ground units
+packages/simulation       Game session: commands, placement, construction, workers, repair
 packages/rendering-engine PixiJS renderer (chunked terrain, culling, input) and minimap
 packages/tsconfig   Shared strict TypeScript config
 ```
@@ -41,7 +42,7 @@ pnpm content:validate        # schema + cross-record checks on all world content
 pnpm --filter @aetheryon/web dev   # http://localhost:3000
 ```
 
-Open http://localhost:3000/play to found a settlement (Phase 1: map, camera, selection, minimap).
+Open http://localhost:3000/play to found a settlement and build it up (Phases 1–2: map, camera, selection, minimap, construction).
 
 The web app reads public world content directly from `@aetheryon/lore`; it does not need a database yet.
 
