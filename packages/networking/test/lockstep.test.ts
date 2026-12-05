@@ -102,3 +102,17 @@ describe("lockstep client", () => {
     expect(gaps).toEqual([1]);
   });
 });
+
+describe("game setup from lobby settings", () => {
+  it("every client builds the same mixed-race rivals from the seed", () => {
+    const settings = { ...DEFAULT_ROOM_SETTINGS, aiRivals: 2, rivals: "mixed" as const };
+    const a = buildSetup(settings, [{ kingdom: "khazrund" }]);
+    const b = buildSetup(settings, [{ kingdom: "khazrund" }]);
+    expect(a).toEqual(b);
+    expect(a.players.map((p) => p.controller)).toEqual(["human", "ai", "ai"]);
+    expect(a.players.slice(1).every((p) => p.kingdom !== "khazrund")).toBe(true);
+    const same = buildSetup({ ...settings, rivals: "same" }, [{ kingdom: "khazrund" }]);
+    const dwarves = ["barakdur", "ironhall", "blackforge", "frostbeard", "emberdeep", "goldhammer", "runekar", "undermantle", "gemhold", "stonecrown", "thunderpeak"];
+    expect(same.players.slice(1).every((p) => dwarves.includes(p.kingdom))).toBe(true);
+  });
+});

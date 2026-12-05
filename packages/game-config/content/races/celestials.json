@@ -1,0 +1,361 @@
+{
+  "race": "celestials",
+  "racialResource": "divine-light",
+  "adjective": "celestial",
+  "buildings": {
+    "town-hall": [
+      "Sanctuary of Radiance",
+      "White sanctuary at the heart of a holy city; trains acolytes and heralds and stores every good.",
+      "White marble sanctuary with a golden dome and floating rings"
+    ],
+    "house": [
+      "Cloister",
+      "A quiet cloister for the faithful; raises your population limit.",
+      "Marble cloister with a small garden court"
+    ],
+    "farm": [
+      "Cloud Orchard",
+      "Orchards tended in the cloud-forests.",
+      "Rows of silver-leafed trees in mist"
+    ],
+    "lumber-camp": [
+      "Grove of Offerings",
+      "Acolytes take timber offered by the cloud-forests.",
+      "Marble shrine beside neatly stacked logs"
+    ],
+    "quarry": [
+      "Marble Cliff",
+      "White marble is cut from the cliffs.",
+      "Gleaming white cliff with stepped cuts"
+    ],
+    "mine": [
+      "Gilded Delving",
+      "Iron and gold are drawn from the cliffs.",
+      "Golden-framed mine entrance"
+    ],
+    "warehouse": [
+      "Treasury of Vows",
+      "Raises storage limits.",
+      "Domed marble treasury"
+    ],
+    "well": [
+      "Font of Light",
+      "A shining font of pure water.",
+      "Golden font glowing softly"
+    ],
+    "barracks": [
+      "Hall of Vows",
+      "Trains wardens, paladins and the radiant guard.",
+      "Columned hall of white marble and gold"
+    ],
+    "watchtower": [
+      "Beacon of Dawn",
+      "A beacon tower that extends sight and territory.",
+      "Slender tower with a radiant crown"
+    ],
+    "archery-range": [
+      "Archers of Dawn Court",
+      "Trains sunbow archers.",
+      "Marble court with golden target discs"
+    ],
+    "stables": [
+      "Pegasus Aerie",
+      "Raises winged steeds for riders and trains winged guardians.",
+      "Floating aerie of white stone"
+    ],
+    "mage-tower": [
+      "Spire of Radiance",
+      "Divine sorcerers gather mana; trains sorcerers and healers.",
+      "Spire held aloft by enchantment, shedding light"
+    ],
+    "palisade": [
+      "Radiant Hedge",
+      "Golden thorn hedge; drag to build a line.",
+      "Hedge of gold-tinged thorns"
+    ],
+    "stone-wall": [
+      "White Wall",
+      "Gleaming marble wall; drag to build a line.",
+      "Smooth white wall with gold trim"
+    ],
+    "gate": [
+      "Golden Gate",
+      "A shining gate for the faithful; can be locked.",
+      "Arched gate of gilded bronze"
+    ],
+    "guard-tower": [
+      "Lightwatch Tower",
+      "Tower that strikes enemies with radiant bolts.",
+      "White tower with a glowing orb"
+    ],
+    "siege-workshop": [
+      "Hall of Engines",
+      "Builds rams and light-catapults.",
+      "Marble workshop of bright engines"
+    ],
+    "blacksmith": [
+      "Sunforge",
+      "Smiths forge radiant arms and armour.",
+      "Forge burning with white-gold flame"
+    ],
+    "basilica": [
+      "Temple of Eternal Radiance",
+      "Temple of the Eternal Radiance; gathers Divine Light and mana.",
+      "Temple suspended above the ground on beams of light"
+    ],
+    "royal-court": [
+      "Council of Orders",
+      "Where the orders debate what duty demands; yields Divine Light.",
+      "Circular hall of twelve marble seats"
+    ],
+    "marketplace": [
+      "Hall of Exchange",
+      "Pilgrims and traders meet; enables trade.",
+      "Arcaded hall with golden scales"
+    ]
+  },
+  "units": {
+    "worker": [
+      "Acolyte",
+      "Acolytes gather, tend and build."
+    ],
+    "scout": [
+      "Herald",
+      "A swift winged messenger who scouts ahead."
+    ],
+    "militia": [
+      "Warden of Vows",
+      "Light warrior sworn to a vow of duty."
+    ],
+    "man-at-arms": [
+      "Paladin",
+      "Armoured holy warrior with mace and shield."
+    ],
+    "pikeman": [
+      "Lance of Dawn",
+      "Long lances that turn charges."
+    ],
+    "shieldbearer": [
+      "Shield of Faith",
+      "Bearer of a radiant tower shield."
+    ],
+    "longbowman": [
+      "Sunbow Archer",
+      "Archer whose arrows shine like sunlight."
+    ],
+    "knight": [
+      "Pegasus Lancer",
+      "A lancer on a swift winged steed."
+    ],
+    "crownshadow": [
+      "Judgement Blade",
+      "Hunter of oath-breakers."
+    ],
+    "battle-mage": [
+      "Divine Sorcerer",
+      "Casts bolts of radiant judgement."
+    ],
+    "healer": [
+      "Radiant Healer",
+      "Mends wounds with holy light."
+    ],
+    "amethyst-guard": [
+      "Radiant Guard",
+      "Elite guardians of the sanctuary."
+    ],
+    "griffin-knight": [
+      "Winged Guardian",
+      "A celestial warrior on wings of light."
+    ],
+    "battering-ram": [
+      "Hammer of Dawn",
+      "A ram with a radiant head."
+    ],
+    "catapult": [
+      "Light Catapult",
+      "Hurls blazing stones over walls."
+    ]
+  },
+  "unitStats": {
+    "knight": {
+      "movement": "flying",
+      "tags": [
+        "cavalry",
+        "flying"
+      ],
+      "maxHealth": 190
+    },
+    "man-at-arms": {
+      "magicResist": 25,
+      "maxHealth": 170
+    }
+  },
+  "spells": {
+    "blessing": {
+      "name": "Radiant Healing",
+      "school": "healing",
+      "description": "Holy light mends your people's wounds.",
+      "limits": "Heals only your living units; cannot raise the fallen or mend buildings."
+    },
+    "arcane-volley": {
+      "name": "Divine Judgement",
+      "school": "divine judgement",
+      "description": "Pillars of light strike enemies in the area.",
+      "limits": "Needs a spire or divine sorcerer nearby; magic resistance blunts it."
+    },
+    "ward": {
+      "name": "Aegis of Light",
+      "school": "blessings",
+      "description": "A shield of light turns aside part of all damage.",
+      "limits": "Brief, and covers only units inside the circle when cast."
+    },
+    "golden-harvest": {
+      "name": "Dawn Blessing",
+      "school": "blessings",
+      "description": "The orchards bear faster for a time.",
+      "limits": "Only your orchards; dormant fields stay dormant."
+    }
+  },
+  "crops": {
+    "wheat": [
+      "Sunwheat",
+      "Golden wheat that ripens in light."
+    ],
+    "turnips": [
+      "Cloudroot",
+      "Pale roots that grow through winter."
+    ]
+  },
+  "research": {
+    "patron-rites": [
+      "Radiant Healing",
+      "Healers learn the radiant mending."
+    ],
+    "arcane-studies": [
+      "Divine Judgement",
+      "Sorcerers learn to call pillars of light."
+    ],
+    "royal-charters": [
+      "Vows of Duty",
+      "Sacred vows speed the training of wardens."
+    ],
+    "seven-rivers-ward": [
+      "Aegis of Light",
+      "Priests learn the aegis."
+    ],
+    "harvest-rite": [
+      "Dawn Blessing",
+      "Priests learn the dawn blessing."
+    ],
+    "chivalric-orders": [
+      "Order of the Wing",
+      "Riders train with their winged steeds."
+    ]
+  },
+  "ages": [
+    "Sanctuary",
+    "Holy City",
+    "Radiant Realm",
+    "Exalted Realm",
+    "Ascendant"
+  ],
+  "rulers": {
+    "titles": [
+      "Archon",
+      "Exarch",
+      "High Seraph",
+      "Lightbearer"
+    ],
+    "names": [
+      "Aurelion",
+      "Seraphine",
+      "Cassiel",
+      "Lumina",
+      "Ithuriel",
+      "Solenne",
+      "Zadkiel",
+      "Aurora",
+      "Raziel",
+      "Celestine"
+    ],
+    "houses": [
+      "Order of Dawn",
+      "Order of the Sun",
+      "Order of the Star",
+      "Order of the Moon",
+      "Order of Mercy",
+      "Order of Judgement",
+      "Order of the Shield",
+      "Order of Grace"
+    ]
+  },
+  "traits": [
+    {
+      "name": "Divine Empowerment",
+      "source": "race",
+      "description": "Celestials draw on a reserve of grace: their warriors resist magic and slowly heal between battles.",
+      "effects": [
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry",
+            "cavalry",
+            "ranged",
+            "caster",
+            "flying"
+          ],
+          "stat": "magicResist",
+          "amount": 15
+        },
+        {
+          "type": "regeneration",
+          "percent": 1
+        }
+      ]
+    }
+  ],
+  "sacredCreature": {
+    "id": "phoenix",
+    "name": "Phoenix",
+    "description": "A great bird of living flame that is reborn from its ashes.",
+    "habitat": "Sunlit peaks and cloud-forests",
+    "diet": "carnivore",
+    "size": "large",
+    "lifespanYears": 200,
+    "temperament": "guardian",
+    "rarity": "legendary",
+    "maxHealth": 500,
+    "speed": 5000,
+    "herd": {
+      "min": 1,
+      "max": 1
+    },
+    "herdsPer128": 1,
+    "terrain": [
+      "hills",
+      "mountains",
+      "grassland",
+      "desert",
+      "volcanic",
+      "snow",
+      "forest"
+    ],
+    "culturalSignificance": "The bird of the Eternal Radiance; harming it shames every celestial.",
+    "tags": [
+      "creature",
+      "flying"
+    ],
+    "movement": "flying",
+    "sacredTo": "celestials",
+    "leash": 10,
+    "combat": {
+      "attack": 28,
+      "damageType": "magic",
+      "range": 1.3,
+      "cooldownSeconds": 1.6,
+      "armor": 5,
+      "magicResist": 20
+    },
+    "aggroRange": 3
+  }
+}

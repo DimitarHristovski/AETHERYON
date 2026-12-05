@@ -1,0 +1,219 @@
+{
+  "climate": "arid",
+  "name": "Sun-scorched lands",
+  "description": "Dunes, savannah and red canyons: gazelles, camels, hyenas, giant scorpions and a sand wurm under the dunes.",
+  "creatures": [
+    {
+      "id": "sand-gazelle",
+      "name": "Sand Gazelle",
+      "description": "Slender gazelles that outrun anything on open ground.",
+      "habitat": "Savannah and dunes",
+      "diet": "herbivore",
+      "size": "medium",
+      "lifespanYears": 12,
+      "temperament": "skittish",
+      "rarity": "common",
+      "maxHealth": 60,
+      "speed": 4800,
+      "herd": {
+        "min": 3,
+        "max": 6
+      },
+      "herdsPer128": 4,
+      "terrain": [
+        "desert",
+        "grassland"
+      ],
+      "culturalSignificance": "Desert poets compare every beloved to the gazelle.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 12,
+      "yields": {
+        "deposit": "game",
+        "amount": 90
+      },
+      "huntable": true
+    },
+    {
+      "id": "dune-camel",
+      "name": "Wild Dune Camel",
+      "description": "Two-humped camels that cross the dunes for weeks without water.",
+      "habitat": "Dunes and oases",
+      "diet": "herbivore",
+      "size": "large",
+      "lifespanYears": 40,
+      "temperament": "skittish",
+      "rarity": "uncommon",
+      "maxHealth": 140,
+      "speed": 2800,
+      "herd": {
+        "min": 2,
+        "max": 3
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "desert",
+        "grassland"
+      ],
+      "culturalSignificance": "The caravans' first wealth was tamed camels.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 10,
+      "yields": {
+        "deposit": "hides",
+        "amount": 40
+      },
+      "huntable": true
+    },
+    {
+      "id": "striped-hyena",
+      "name": "Striped Hyena",
+      "description": "Laughing scavengers that turn hunter when the pack is large.",
+      "habitat": "Scrub and canyons",
+      "diet": "carnivore",
+      "size": "medium",
+      "lifespanYears": 12,
+      "temperament": "predator",
+      "rarity": "common",
+      "maxHealth": 85,
+      "speed": 4000,
+      "herd": {
+        "min": 3,
+        "max": 5
+      },
+      "herdsPer128": 2,
+      "terrain": [
+        "desert",
+        "grassland",
+        "hills"
+      ],
+      "culturalSignificance": "Their laughter at night is thought to mock the dead.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 12,
+      "combat": {
+        "attack": 9,
+        "damageType": "slash",
+        "range": 1.1,
+        "cooldownSeconds": 1.2,
+        "armor": 1,
+        "magicResist": 0,
+        "splash": 0
+      },
+      "aggroRange": 5,
+      "yields": {
+        "deposit": "hides",
+        "amount": 20
+      }
+    },
+    {
+      "id": "giant-scorpion",
+      "name": "Giant Scorpion",
+      "description": "A scorpion the size of a cart, with a venomous stinger.",
+      "habitat": "Rocky desert",
+      "diet": "carnivore",
+      "size": "large",
+      "lifespanYears": 8,
+      "temperament": "territorial",
+      "rarity": "uncommon",
+      "maxHealth": 160,
+      "speed": 2600,
+      "herd": {
+        "min": 1,
+        "max": 2
+      },
+      "herdsPer128": 2,
+      "terrain": [
+        "desert",
+        "hills"
+      ],
+      "culturalSignificance": "Its venom is prized by alchemists and assassins alike.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 6,
+      "combat": {
+        "attack": 14,
+        "damageType": "pierce",
+        "range": 1.1,
+        "cooldownSeconds": 1.5,
+        "armor": 5,
+        "magicResist": 0,
+        "splash": 0
+      },
+      "aggroRange": 2
+    },
+    {
+      "id": "desert-vulture",
+      "name": "Desert Vulture",
+      "description": "Huge vultures that circle every caravan.",
+      "habitat": "Canyons and dunes",
+      "diet": "carnivore",
+      "size": "medium",
+      "lifespanYears": 25,
+      "temperament": "passive",
+      "rarity": "common",
+      "maxHealth": 40,
+      "speed": 3000,
+      "herd": {
+        "min": 1,
+        "max": 2
+      },
+      "herdsPer128": 2,
+      "terrain": [
+        "desert",
+        "hills",
+        "grassland"
+      ],
+      "culturalSignificance": "Sky-burial peoples count them as messengers.",
+      "tags": [
+        "creature",
+        "flying"
+      ],
+      "leash": 8,
+      "movement": "flying"
+    },
+    {
+      "id": "sand-wurm",
+      "name": "Great Sand Wurm",
+      "description": "A wurm longer than a caravan that swims through the sand beneath a gold-strewn ruin.",
+      "habitat": "Deep dunes beside gold",
+      "diet": "carnivore",
+      "size": "huge",
+      "lifespanYears": 600,
+      "temperament": "guardian",
+      "rarity": "legendary",
+      "maxHealth": 1500,
+      "speed": 1400,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 1,
+      "terrain": [
+        "desert",
+        "grassland",
+        "hills"
+      ],
+      "culturalSignificance": "Caravan masters pay to know where it last surfaced.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 6,
+      "combat": {
+        "attack": 40,
+        "damageType": "crush",
+        "range": 1.6,
+        "cooldownSeconds": 2.0,
+        "armor": 7,
+        "magicResist": 20,
+        "splash": 1.0
+      },
+      "aggroRange": 5,
+      "lairDeposit": "gold"
+    }
+  ]
+}

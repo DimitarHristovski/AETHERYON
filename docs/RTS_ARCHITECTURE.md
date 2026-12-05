@@ -161,6 +161,17 @@ System order per tick: commands → AI → movement/pathfinding → gathering/co
   - **Trade agreements:** each partner earns 5 + distance/8 gold a minute while both have a marketplace and are not at war. Routes are drawn on the map.
 - **Victory:** won when every other kingdom has fallen or serves you as a vassal.
 
+## 4g. World expansion (Phase 9)
+
+All twelve races and 144 kingdoms are playable, built from data rather than code:
+
+- **Template + race overlay + homeland.** Valdoria's hand-authored civilization is the template. Each race has an overlay (`packages/game-config/content/races/*.json`) that renames, describes and restyles every one of the 22 buildings and 15 units, may change unit statistics (dwarves are slow and tough, elven longbows outrange everyone), and supplies its own racial resource, four spells, crops, ruler names, age names and sacred creature. Every kingdom then gains the **homeland trait** of its lore terrain (`content/homelands.json`: mountain holds mine faster, forest realms fell timber faster, steppe riders are swifter…). Building and unit *ids and roles* are shared, so the rules, the AI, saves and multiplayer apply to every race unchanged.
+- **Built on demand.** `getCivilization(kingdom)` composes, validates and caches a kingdom the first time it is used; all 144 build in well under a second. Overlays must cover every template building, unit, spell and crop, and racial resources must belong to their race.
+- **Racial mechanics are trait effects** applied like permanent research (`Mods`): humans train and build faster (Adaptability), elves cast cheaper and shoot further (Magical Amplification), dwarves have sturdier buildings, stronger towers and tougher armour (Rune Empowerment), orcs strike harder when wounded (Rage), beastfolk move faster and hunt better (Instinct Awakening), dragonkin are stronger but train slowly (Draconic Transformation), the undead need no food but suffer from magic (Death Resistance), demons hit harder at a higher upkeep (Corruption), celestials resist magic and slowly heal (Divine Empowerment), goblins train, build and earn gold quickly but are frail (Magical Ingenuity), trolls regenerate unless struck by magic (Regeneration) and abyssals cast cheaply and move quickly but are fragile (Reality Distortion). New effect kinds: `regeneration`, `upkeep`, `spell-cost`, `wounded-attack`, `build-speed` and the `speed` unit stat.
+- **Native ecosystems by climate.** Five ecosystems (`content/ecosystems/*.json`: temperate, cold, arid, tropical, volcanic), six species each, with game, predators, territorial beasts and a lair guardian. A map spawns its climate's fauna plus the sacred creature of every race in the game; killing a race's sacred creature shames that race. The setup screen suggests the homeland's climate.
+- **Mixed matches.** Rival AI kingdoms are drawn from every race or from the player's own, chosen deterministically from the map seed (`pickRivals`), so the server and every client build the same game.
+- **Deferred:** distinct art and building footprints per race (the placeholders are shared), race-specific unit rosters beyond renamed roles, livestock and domestication, and per-kingdom culture beyond the homeland trait.
+
 ## 5. World data
 
 Tiles are stored as parallel typed arrays (`Uint8Array` terrain, `Int16Array` elevation, `Uint8Array` fertility, deposits, owner…) indexed `y * width + x`, so a 512×512 map is a few MB and cache-friendly. Each terrain definition supplies movement cost, buildability, visibility modifier, defence bonus, hazard and water flags. Per-tile values (elevation, fertility, magic, deposits, owner) live in the arrays.
@@ -244,7 +255,8 @@ Single-player saves live in IndexedDB: five manual slots, an autosave every minu
 | 6 Civilization | five ages (I–III fully playable), 17-item research tree across six categories with live effects, Royal Influence and mana production, Valdoria-only Basilica and Royal Court, four kingdom spells, eight native creature species with hunting, predators, a lair boss, a sacred griffin and herd regrowth; AI uses ages and research | ✅ (tiers IV–V art and content, livestock and domestication still to come) |
 | 7 Grand strategy | diplomacy (war, peace, alliances, pacts, trade, tribute, vassals, embargoes), AI rulers with traits, reputation, market, taxes | ✅ (regional maps still to come) |
 | 8 Multiplayer | Socket.IO game server, lobby and room codes, authoritative lockstep with command validation, rate limits and duplicate protection, checksum resync, reconnection, server-side persistence, local save slots and autosave | ✅ (interest management, accounts and spectators deferred) |
-| 9–10 | remaining civilizations; Aevaryn and Vael'Unar | ⬜ |
+| 9 World expansion | all 12 races and 144 kingdoms playable: race overlays (names, looks, stats, racial resource, spells, crops, rulers, sacred creature), racial mechanics as traits, homeland traits from lore terrain, five climate ecosystems, mixed-race matches in single player and multiplayer | ✅ (per-race art, footprints and unique rosters deferred) |
+| 10 Divine expansion | Aevaryn, the hidden continent, primordial creatures, Vael'Unar encounters | ⬜ |
 
 ## 12. Risks
 

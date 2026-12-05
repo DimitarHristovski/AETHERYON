@@ -1,0 +1,366 @@
+{
+  "race": "dwarves",
+  "racialResource": "runestones",
+  "adjective": "dwarven",
+  "buildings": {
+    "town-hall": [
+      "Hold Gate",
+      "The great gate of a dwarven hold; trains miners and scouts and stores every good.",
+      "Massive stone gate carved into a hillside with ancestor statues"
+    ],
+    "house": [
+      "Clan Hall",
+      "Carved stone dwellings for a clan family; raises your population limit.",
+      "Low stone hall with a turf roof and chimney"
+    ],
+    "farm": [
+      "Terrace Farm",
+      "Stone terraces of barley and mushrooms.",
+      "Stepped stone terraces with a mushroom cellar"
+    ],
+    "lumber-camp": [
+      "Timber Yard",
+      "Woodsmen cut pit-props and fuel for the forges.",
+      "Stacked pit-props beside a sawing bench"
+    ],
+    "quarry": [
+      "Deep Quarry",
+      "Master masons cut stone in perfect blocks.",
+      "Deep square-cut pit with stone stairs"
+    ],
+    "mine": [
+      "Deep Mine",
+      "Delvers follow ore veins far into the rock.",
+      "Rune-carved shaft mouth with ore carts on rails"
+    ],
+    "warehouse": [
+      "Vault",
+      "Rock-cut vaults raise storage limits.",
+      "Iron-bound vault door set into stone"
+    ],
+    "well": [
+      "Deep Cistern",
+      "A rock-cut cistern of cold mountain water.",
+      "Stone cistern with a bronze pump"
+    ],
+    "barracks": [
+      "Warhall",
+      "Trains hammerguards, anvilguards and the hold guard.",
+      "Pillared stone hall with an anvil-shaped hearth"
+    ],
+    "watchtower": [
+      "Lookout Post",
+      "A stone post with crossbowmen that extends sight and territory.",
+      "Squat stone lookout with a horn"
+    ],
+    "archery-range": [
+      "Crossbow Range",
+      "Trains crossbowmen.",
+      "Stone range with iron targets"
+    ],
+    "stables": [
+      "Ram Pens",
+      "Breeds war rams for riders and trains thunderhawk riders.",
+      "Rocky pens with sturdy stone stalls"
+    ],
+    "mage-tower": [
+      "Runeforge Tower",
+      "Runesmiths carve power into stone; trains runecasters and menders, gathers mana.",
+      "Stout tower glowing with carved runes"
+    ],
+    "palisade": [
+      "Timber Rampart",
+      "A rampart of logs and earth; drag to build a line.",
+      "Log rampart packed with earth"
+    ],
+    "stone-wall": [
+      "Hold Wall",
+      "Massive fitted stone; drag to build a line.",
+      "Thick wall of huge fitted blocks"
+    ],
+    "gate": [
+      "Rune Gate",
+      "A heavy gate that knows its own; can be locked.",
+      "Iron-bound gate with glowing runes"
+    ],
+    "guard-tower": [
+      "Bastion",
+      "Stone bastion with crossbows that shoots at enemies.",
+      "Angular stone bastion with arrow slits"
+    ],
+    "siege-workshop": [
+      "Engine Works",
+      "Builds rams and stone throwers.",
+      "Stone workshop with gears and winches"
+    ],
+    "blacksmith": [
+      "Great Forge",
+      "Master smiths improve arms and armour.",
+      "Huge forge fed by a magma channel"
+    ],
+    "basilica": [
+      "Hall of the Forgemasters",
+      "Temple of the Seven Ancestral Forgemasters; gathers Runestones and mana.",
+      "Vaulted hall of seven anvils and ancestor statues"
+    ],
+    "royal-court": [
+      "Throne of Grudges",
+      "Where the Book of Grudges is read; yields Runestones.",
+      "Stone throne hall with a great iron-bound book"
+    ],
+    "marketplace": [
+      "Trade Hall",
+      "Clans trade metalwork and ale; enables trade agreements.",
+      "Pillared hall of counters and scales"
+    ]
+  },
+  "units": {
+    "worker": [
+      "Delver",
+      "Delvers mine, quarry, farm the terraces and build."
+    ],
+    "scout": [
+      "Tunnel Runner",
+      "A quick dwarf who scouts passes and tunnels."
+    ],
+    "militia": [
+      "Clan Warrior",
+      "Clan fighter with axe and round shield."
+    ],
+    "man-at-arms": [
+      "Hammerguard",
+      "Veteran wielding a two-handed warhammer."
+    ],
+    "pikeman": [
+      "Greybeard Halberdier",
+      "Halberds that stop charges cold."
+    ],
+    "shieldbearer": [
+      "Anvilguard",
+      "Rune-steel-armoured shieldbearer who never yields."
+    ],
+    "longbowman": [
+      "Crossbowman",
+      "Heavy crossbows with punishing bolts."
+    ],
+    "knight": [
+      "Ram Rider",
+      "A rider on a war ram who smashes into the enemy line."
+    ],
+    "crownshadow": [
+      "Tunnel Stalker",
+      "Saboteur who strikes from below."
+    ],
+    "battle-mage": [
+      "Runecaster",
+      "Hurls rune-fire carved into stone tablets."
+    ],
+    "healer": [
+      "Rune Mender",
+      "Heals with runes of warding and stone."
+    ],
+    "amethyst-guard": [
+      "Hold Guard",
+      "Oathbound elite of the High King."
+    ],
+    "griffin-knight": [
+      "Thunderhawk Rider",
+      "Rider of the great sky-hawks of Thunderpeak."
+    ],
+    "battering-ram": [
+      "Iron Ram",
+      "An iron-headed ram on stout wheels."
+    ],
+    "catapult": [
+      "Stone Thrower",
+      "Precise engine that hurls cut stone."
+    ]
+  },
+  "unitStats": {
+    "militia": {
+      "speed": 1700,
+      "maxHealth": 110
+    },
+    "man-at-arms": {
+      "speed": 1600,
+      "maxHealth": 200,
+      "armor": 6
+    },
+    "worker": {
+      "speed": 1900,
+      "maxHealth": 80
+    },
+    "longbowman": {
+      "range": 5.5,
+      "attack": 11,
+      "damageType": "pierce"
+    },
+    "knight": {
+      "speed": 2800,
+      "maxHealth": 260
+    }
+  },
+  "spells": {
+    "blessing": {
+      "name": "Rune of Mending",
+      "school": "rune",
+      "description": "A carved rune flares and closes wounds nearby.",
+      "limits": "Heals only your living units; cannot raise the fallen or mend buildings."
+    },
+    "arcane-volley": {
+      "name": "Rune of Fire",
+      "school": "rune",
+      "description": "Runes burst into flame among enemies in the area.",
+      "limits": "Needs a runeforge or runecaster nearby; magic resistance blunts it."
+    },
+    "ward": {
+      "name": "Rune of Warding",
+      "school": "rune",
+      "description": "A ward of stone shields your units from part of all damage.",
+      "limits": "Brief, and covers only units inside the circle when cast."
+    },
+    "golden-harvest": {
+      "name": "Rune of Plenty",
+      "school": "earth",
+      "description": "Earth runes make the terraces grow faster for a time.",
+      "limits": "Only your farms; dormant fields stay dormant."
+    }
+  },
+  "crops": {
+    "wheat": [
+      "Mountain Barley",
+      "Hardy barley for bread and ale."
+    ],
+    "turnips": [
+      "Cave Mushrooms",
+      "Mushrooms grown in cellars, untroubled by winter."
+    ]
+  },
+  "research": {
+    "patron-rites": [
+      "Runes of Mending",
+      "Runesmiths learn the healing rune."
+    ],
+    "arcane-studies": [
+      "Fire Runes",
+      "Runecasters learn to carve runes of fire."
+    ],
+    "royal-charters": [
+      "Clan Musters",
+      "Clan oaths speed the training of warriors."
+    ],
+    "seven-rivers-ward": [
+      "Runes of Warding",
+      "Runesmiths learn the ward rune."
+    ],
+    "harvest-rite": [
+      "Runes of Plenty",
+      "Runesmiths learn the earth rune of plenty."
+    ],
+    "chivalric-orders": [
+      "Ram Riders' Oath",
+      "Ram riders train harder and armour heavier."
+    ]
+  },
+  "ages": [
+    "Delving",
+    "Hold",
+    "Kingdom",
+    "High Kingdom",
+    "Legendary"
+  ],
+  "rulers": {
+    "titles": [
+      "High King",
+      "High Queen",
+      "Thane",
+      "Jarl"
+    ],
+    "names": [
+      "Thrangor",
+      "Brunhild",
+      "Durgar",
+      "Helga",
+      "Bodrik",
+      "Sigrun",
+      "Kazrik",
+      "Ingrid",
+      "Dagnar",
+      "Hilde"
+    ],
+    "houses": [
+      "Clan Ironfist",
+      "Clan Stonehelm",
+      "Clan Deepdelve",
+      "Clan Goldbeard",
+      "Clan Anvilborn",
+      "Clan Hammerfall",
+      "Clan Runehand",
+      "Clan Granitebrow"
+    ]
+  },
+  "traits": [
+    {
+      "name": "Rune Empowerment",
+      "source": "race",
+      "description": "Dwarves carve runes into walls and armour: buildings are far sturdier, towers strike harder, and armoured troops are tougher.",
+      "effects": [
+        {
+          "type": "building-health",
+          "percent": 25
+        },
+        {
+          "type": "tower-attack",
+          "amount": 3
+        },
+        {
+          "type": "unit-stat",
+          "tags": [
+            "armored"
+          ],
+          "stat": "armor",
+          "amount": 2
+        }
+      ]
+    }
+  ],
+  "sacredCreature": {
+    "id": "mountain-ram",
+    "name": "Great Mountain Ram",
+    "description": "A shaggy ram the size of a pony, with spiral horns banded like ore.",
+    "habitat": "High crags and passes",
+    "diet": "herbivore",
+    "size": "large",
+    "lifespanYears": 40,
+    "temperament": "territorial",
+    "rarity": "rare",
+    "maxHealth": 220,
+    "speed": 3200,
+    "herd": {
+      "min": 1,
+      "max": 1
+    },
+    "herdsPer128": 1,
+    "terrain": [
+      "mountains",
+      "hills",
+      "snow"
+    ],
+    "culturalSignificance": "Ancestor-spirits ride the great rams; harming one shames any dwarf.",
+    "tags": [
+      "creature"
+    ],
+    "movement": "ground",
+    "sacredTo": "dwarves",
+    "leash": 10,
+    "combat": {
+      "attack": 18,
+      "damageType": "crush",
+      "range": 1.3,
+      "cooldownSeconds": 1.6,
+      "armor": 5,
+      "magicResist": 20
+    },
+    "aggroRange": 3
+  }
+}

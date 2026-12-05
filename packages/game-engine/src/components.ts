@@ -130,6 +130,8 @@ export type CombatState = {
   chaseY: number;
   /** Ticks since this unit last dealt or took damage (for UI flashes). */
   lastHit: number;
+  /** Tick of the last magic damage taken (halts regeneration for a while). */
+  magicHit?: number;
 };
 export const CombatState = defineComponent<CombatState>("CombatState");
 

@@ -1,0 +1,370 @@
+{
+  "race": "undead",
+  "racialResource": "souls",
+  "adjective": "undead",
+  "buildings": {
+    "town-hall": [
+      "Necropolis Keep",
+      "The black keep of a crypt-city; raises thralls and scouts and stores every good.",
+      "Gothic keep over a crypt entrance with bone spires"
+    ],
+    "house": [
+      "Crypt",
+      "Burial vaults where the dead rest between labours; raises your population limit.",
+      "Stone crypt with a rusted iron door"
+    ],
+    "farm": [
+      "Grave Garden",
+      "Pale gardens of grave-moss and bloodroot that feed the living servants.",
+      "Fenced plots of pale moss among headstones"
+    ],
+    "lumber-camp": [
+      "Deadwood Mill",
+      "Thralls fell the grey trees of the moors.",
+      "Mill of grey timber and rusted saws"
+    ],
+    "quarry": [
+      "Tomb Quarry",
+      "Stone is cut for tombs and walls.",
+      "Quarry with half-carved sarcophagi"
+    ],
+    "mine": [
+      "Bone Pit",
+      "Thralls dig iron from the old battlefields.",
+      "Pit ringed with bones and rusted armour"
+    ],
+    "warehouse": [
+      "Ossuary",
+      "Vaults that raise storage limits.",
+      "Vault walls stacked with skulls"
+    ],
+    "well": [
+      "Black Well",
+      "A deep well of still, dark water.",
+      "Black-stone well with a chained bucket"
+    ],
+    "barracks": [
+      "Charnel House",
+      "Raises skeletal legions, ghouls and death guards.",
+      "Gothic hall with open graves in its yard"
+    ],
+    "watchtower": [
+      "Bone Spire",
+      "A spire of bone that extends sight and territory.",
+      "Tall spire of fused bones"
+    ],
+    "archery-range": [
+      "Archer Crypts",
+      "Raises skeletal archers.",
+      "Long crypt with archer niches"
+    ],
+    "stables": [
+      "Nightmare Stables",
+      "Raises skeletal steeds and trains bone-wyrm riders.",
+      "Stables of black stone and green fire"
+    ],
+    "mage-tower": [
+      "Lich Tower",
+      "Necromancers gather mana here; trains necromancers and soulbinders.",
+      "Black tower with a green-glowing window"
+    ],
+    "palisade": [
+      "Bone Palisade",
+      "Sharpened bones and stakes; drag to build a line.",
+      "Stakes and long bones lashed together"
+    ],
+    "stone-wall": [
+      "Gothic Wall",
+      "Dark stone wall; drag to build a line.",
+      "Wall of black stone with gargoyles"
+    ],
+    "gate": [
+      "Crypt Gate",
+      "Iron gate that opens for the dead; can be locked.",
+      "Wrought-iron gate between gargoyle pillars"
+    ],
+    "guard-tower": [
+      "Spectral Tower",
+      "Tower whose archers strike enemies.",
+      "Gothic tower wreathed in mist"
+    ],
+    "siege-workshop": [
+      "Corpse Works",
+      "Builds rams and bone catapults.",
+      "Workshop of bone and black iron"
+    ],
+    "blacksmith": [
+      "Grave Forge",
+      "Smiths forge black iron arms and armour.",
+      "Cold forge burning with green flame"
+    ],
+    "basilica": [
+      "Temple of the Eternal Cycle",
+      "Temple of the Eternal Cycle; gathers Souls and mana.",
+      "Vast mausoleum with a great wheel carved over the door"
+    ],
+    "royal-court": [
+      "Hall of Remembrance",
+      "Where the oldest dead sit in judgement; yields Souls.",
+      "Hall of tombs where the dead sit enthroned"
+    ],
+    "marketplace": [
+      "Twilight Market",
+      "Living merchants trade with the dead; enables trade.",
+      "Fog-shrouded stalls lit by lanterns"
+    ]
+  },
+  "units": {
+    "worker": [
+      "Thrall",
+      "Tireless thralls gather and build, needing no food."
+    ],
+    "scout": [
+      "Grave Rider",
+      "A skeletal rider who scouts the moors."
+    ],
+    "militia": [
+      "Skeleton Warrior",
+      "A risen soldier with rusted blade."
+    ],
+    "man-at-arms": [
+      "Death Knight Initiate",
+      "Armoured revenant with a black blade."
+    ],
+    "pikeman": [
+      "Bone Pike",
+      "Skeletal pikemen in tight ranks."
+    ],
+    "shieldbearer": [
+      "Tomb Guard",
+      "Shielded guardian of the crypts."
+    ],
+    "longbowman": [
+      "Skeletal Archer",
+      "Archers who never tire or flinch."
+    ],
+    "knight": [
+      "Death Knight",
+      "A dread knight on a skeletal steed."
+    ],
+    "crownshadow": [
+      "Wraith",
+      "An unseen spirit that strikes the living."
+    ],
+    "battle-mage": [
+      "Necromancer",
+      "Casts bolts of death magic."
+    ],
+    "healer": [
+      "Soulbinder",
+      "Binds souls back into broken bodies."
+    ],
+    "amethyst-guard": [
+      "Death Guard",
+      "Elite armoured dead of ancient legions."
+    ],
+    "griffin-knight": [
+      "Bone Wyrm Rider",
+      "A rider on a skeletal wyrm."
+    ],
+    "battering-ram": [
+      "Bone Ram",
+      "A ram of fused bones pushed by thralls."
+    ],
+    "catapult": [
+      "Skull Catapult",
+      "Hurls stones and skulls over walls."
+    ]
+  },
+  "unitStats": {
+    "worker": {
+      "speed": 2000,
+      "maxHealth": 70
+    },
+    "militia": {
+      "maxHealth": 80,
+      "speed": 2200
+    },
+    "crownshadow": {
+      "movement": "ground"
+    }
+  },
+  "spells": {
+    "blessing": {
+      "name": "Mend Flesh",
+      "school": "necromancy",
+      "description": "Death magic knits broken bodies back together.",
+      "limits": "Heals only your units; cannot raise the fully destroyed or mend buildings."
+    },
+    "arcane-volley": {
+      "name": "Death Bolt Rain",
+      "school": "necromancy",
+      "description": "Bolts of death fall on enemies in the area.",
+      "limits": "Needs a lich tower or necromancer nearby; magic resistance blunts it."
+    },
+    "ward": {
+      "name": "Bone Armour",
+      "school": "soul",
+      "description": "Bones harden around your units, turning aside part of all damage.",
+      "limits": "Brief, and covers only units inside the circle when cast."
+    },
+    "golden-harvest": {
+      "name": "Grave Bloom",
+      "school": "blood",
+      "description": "Blood feeds the grave gardens and they grow faster.",
+      "limits": "Only your gardens; dormant fields stay dormant."
+    }
+  },
+  "crops": {
+    "wheat": [
+      "Grave-Moss",
+      "Pale moss that feeds the living servants."
+    ],
+    "turnips": [
+      "Bloodroot",
+      "A dark root that grows in any season."
+    ]
+  },
+  "research": {
+    "patron-rites": [
+      "Mending of Flesh",
+      "Soulbinders learn to knit the dead."
+    ],
+    "arcane-studies": [
+      "Death Magic",
+      "Necromancers learn the death bolt rain."
+    ],
+    "royal-charters": [
+      "Rites of Raising",
+      "Faster rites raise soldiers sooner."
+    ],
+    "seven-rivers-ward": [
+      "Bone Armour",
+      "Priests learn to harden bone armour."
+    ],
+    "harvest-rite": [
+      "Grave Bloom",
+      "Priests learn the blood rite of the gardens."
+    ],
+    "chivalric-orders": [
+      "Order of the Black Steed",
+      "Death knights ride harder and armour heavier."
+    ]
+  },
+  "ages": [
+    "Graveyard",
+    "Crypt-Town",
+    "Necropolis",
+    "Dread Empire",
+    "Eternal"
+  ],
+  "rulers": {
+    "titles": [
+      "Lich-King",
+      "Lich-Queen",
+      "Dread Lord",
+      "Dread Lady",
+      "Count",
+      "Countess"
+    ],
+    "names": [
+      "Morvath",
+      "Sepulchra",
+      "Vaelgrim",
+      "Nyxandra",
+      "Korthul",
+      "Lethessa",
+      "Ashmor",
+      "Ravenna",
+      "Dravek",
+      "Mortaine"
+    ],
+    "houses": [
+      "House Gravemourn",
+      "House Ashveil",
+      "House Nightbloom",
+      "House Bonecrown",
+      "House Duskmere",
+      "House Coldhallow",
+      "House Wraithmoor",
+      "House Pallor"
+    ]
+  },
+  "traits": [
+    {
+      "name": "Death Resistance",
+      "source": "race",
+      "description": "The dead need no food and shrug off what kills the living, but magic and radiant power wound them more.",
+      "effects": [
+        {
+          "type": "upkeep",
+          "percent": -100
+        },
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry",
+            "cavalry",
+            "ranged",
+            "caster",
+            "flying"
+          ],
+          "stat": "magicResist",
+          "amount": -15
+        },
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry"
+          ],
+          "stat": "armor",
+          "amount": 1
+        }
+      ]
+    }
+  ],
+  "sacredCreature": {
+    "id": "bone-dragon",
+    "name": "Bone Dragon",
+    "description": "The skeleton of an ancient dragon, held together by old soul-fire.",
+    "habitat": "Grey moors and battlefields",
+    "diet": "carnivore",
+    "size": "huge",
+    "lifespanYears": 200,
+    "temperament": "guardian",
+    "rarity": "legendary",
+    "maxHealth": 750,
+    "speed": 3400,
+    "herd": {
+      "min": 1,
+      "max": 1
+    },
+    "herdsPer128": 1,
+    "terrain": [
+      "grassland",
+      "hills",
+      "swamp",
+      "snow",
+      "ashlands",
+      "desert",
+      "forest"
+    ],
+    "culturalSignificance": "Sacred to the Eternal Cycle; destroying it shames every undead realm.",
+    "tags": [
+      "creature",
+      "flying"
+    ],
+    "movement": "flying",
+    "sacredTo": "undead",
+    "leash": 10,
+    "combat": {
+      "attack": 34,
+      "damageType": "crush",
+      "range": 1.3,
+      "cooldownSeconds": 1.6,
+      "armor": 5,
+      "magicResist": 20
+    },
+    "aggroRange": 3
+  }
+}

@@ -1,9 +1,10 @@
 /**
- * Native creatures: herds and lairs spawned from the homeland's ecosystem, with simple
+ * Native creatures: herds and lairs spawned from the map climate's ecosystem (plus the sacred
+ * creature of every race in the game), with simple
  * deterministic behaviour (wander, flee, defend, hunt, return home), hunting by workers, carcasses
  * that leave game or hides, and slow regrowth of depleted herds.
  */
-import type { CreatureDef } from "@aetheryon/game-config";
+import { creatureRegistry, ecosystemFor, type CreatureDef } from "@aetheryon/game-config";
 import {
   CombatState,
   Creature,
@@ -38,7 +39,7 @@ const SHAME = 20;
 export function creatureDef(s: GameSession, e: Entity): CreatureDef | undefined {
   const k = s.world.get(e, Kind);
   if (!k || k.category !== "creature") return undefined;
-  return s.civOf(e)?.creatures.find((c) => c.id === k.defId);
+  return creatureRegistry.get(k.defId);
 }
 
 export const isCreature = (s: GameSession, e: Entity) => s.world.get(e, Kind)?.category === "creature";
@@ -47,11 +48,15 @@ export const isCreature = (s: GameSession, e: Entity) => s.world.get(e, Kind)?.c
 
 /** Populates the map with the homeland's creatures, away from every starting settlement. */
 export function spawnEcosystem(s: GameSession) {
-  const home = s.players[0]!;
   const rng = s.rng.fork("creatures");
   const map = s.map;
   const area = (map.width * map.height) / (128 * 128);
-  for (const def of home.civ.creatures) {
+  const eco = ecosystemFor(s.generated.config.climate);
+  // Each race present brings its sacred creature (once per race, in player order).
+  const sacred: CreatureDef[] = [];
+  for (const p of s.players) if (p.civ.sacredCreature && !sacred.some((c) => c.id === p.civ.sacredCreature!.id)) sacred.push(p.civ.sacredCreature);
+  const fauna = [...eco.creatures.map((def) => ({ def, origin: eco.climate })), ...sacred.map((def) => ({ def, origin: "sacred" }))];
+  for (const { def, origin } of fauna) {
     const herds = Math.max(def.herdsPer128 > 0 ? 1 : 0, Math.round(def.herdsPer128 * area));
     for (let h = 0; h < herds; h++) {
       const spot = findHome(s, def, rng);
@@ -59,7 +64,7 @@ export function spawnEcosystem(s: GameSession) {
       const size = rng.int(def.herd.min, def.herd.max);
       for (let i = 0; i < size; i++) {
         const t = nearbyWalkable(s, spot.x, spot.y, rng);
-        spawnCreature(s, home.kingdom, def, t.x, t.y, spot.x, spot.y);
+        spawnCreature(s, origin, def, t.x, t.y, spot.x, spot.y);
       }
       s.creatureCensus[def.id] = (s.creatureCensus[def.id] ?? 0) + size;
     }
@@ -95,15 +100,16 @@ function nearbyWalkable(s: GameSession, x: number, y: number, rng: GameSession["
   return { x, y };
 }
 
-export function spawnCreature(s: GameSession, civ: string, def: CreatureDef, x: number, y: number, homeX: number, homeY: number): Entity {
+/** `origin`: the ecosystem (climate) or "sacred"; it names the creature's art folder. */
+export function spawnCreature(s: GameSession, origin: string, def: CreatureDef, x: number, y: number, homeX: number, homeY: number): Entity {
   const e = s.world.create();
   s.world
-    .add(e, Kind, { category: "creature", defId: def.id, civ })
+    .add(e, Kind, { category: "creature", defId: def.id, civ: `nature:${origin}` })
     .add(e, Position, { x: toFixed(x + 0.5), y: toFixed(y + 0.5) })
     .add(e, Ownership, { player: NATURE })
     .add(e, Health, { current: def.maxHealth, max: def.maxHealth })
     .add(e, Vision, { radiusTiles: 0 })
-    .add(e, Renderable, { assetKey: `creatures/${civ}/${def.id}`, radiusTiles: def.size === "huge" ? 0.8 : def.size === "large" ? 0.45 : def.size === "medium" ? 0.35 : 0.25 })
+    .add(e, Renderable, { assetKey: `creatures/${origin}/${def.id}`, radiusTiles: def.size === "huge" ? 0.8 : def.size === "large" ? 0.45 : def.size === "medium" ? 0.35 : 0.25 })
     .add(e, Selectable, true)
     .add(e, Creature, { homeX, homeY, state: "idle", nextDecision: s.tick + (e % DECISION_TICKS) })
     .add(e, CombatState, { cooldown: 0, healCooldown: 0, target: null, chaseX: -1, chaseY: -1, lastHit: -1000 });
@@ -306,7 +312,7 @@ export function regrowthSystem(s: GameSession) {
     const def = creatureDef(s, parent)!;
     const home = s.world.get(parent, Creature)!;
     const t = s.tileOf(parent);
-    spawnCreature(s, s.world.get(parent, Kind)!.civ!, def, t.x, t.y, home.homeX, home.homeY);
+    spawnCreature(s, s.world.get(parent, Kind)!.civ!.replace(/^nature:/, ""), def, t.x, t.y, home.homeX, home.homeY);
     s.emit({ type: "creature-born", tick: s.tick, player: NATURE, name: def.name });
   }
 }

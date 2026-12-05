@@ -1,0 +1,342 @@
+{
+  "race": "humans",
+  "racialResource": "royal-influence",
+  "adjective": "human",
+  "buildings": {
+    "town-hall": [
+      "Keep",
+      "The seat of the crown's local lord; trains workers and scouts and stores every good.",
+      "Square stone keep with a timber hall and a banner tower"
+    ],
+    "house": [
+      "Cottage",
+      "A family home of timber and stone; raises your population limit.",
+      "Timber-framed cottage with a thatched roof and kitchen garden"
+    ],
+    "farm": [
+      "Farmstead",
+      "Walled fields worked by farmers through the seasons.",
+      "Hedged strip fields around a stone barn and threshing floor"
+    ],
+    "lumber-camp": [
+      "Woodcutters' Lodge",
+      "Foresters fell and saw timber here and store it.",
+      "Log lodge with saw-pits and stacked timber"
+    ],
+    "quarry": [
+      "Stone Quarry",
+      "Quarrymen cut and dress stone beside an outcrop.",
+      "Terraced cut face with a wooden crane"
+    ],
+    "mine": [
+      "Ore Mine",
+      "A shaft and smelting shed beside an ore vein.",
+      "Timbered adit with a winding wheel and smelter"
+    ],
+    "warehouse": [
+      "Storehouse",
+      "Raises storage limits and accepts every good.",
+      "Long stone storehouse with loading doors"
+    ],
+    "well": [
+      "Town Well",
+      "Fresh water for fields and households.",
+      "Stone well-head under a shingled roof"
+    ],
+    "barracks": [
+      "Barracks",
+      "Musters levies, men-at-arms, pikes and the royal guard.",
+      "Stone barracks around a drill yard with weapon racks"
+    ],
+    "watchtower": [
+      "Watchtower",
+      "A tall timber tower with archers that extends sight and territory.",
+      "Timber watchtower with a shingled lookout"
+    ],
+    "archery-range": [
+      "Archery Butts",
+      "Trains longbowmen at straw butts.",
+      "Earthen butts and a fletcher's shed"
+    ],
+    "stables": [
+      "Stables",
+      "Breeds warhorses for knights and trains griffin riders.",
+      "Stone stable block with a paddock and tack room"
+    ],
+    "mage-tower": [
+      "Mage Tower",
+      "A tower of the arcane academies; trains battle mages and healers and gathers mana.",
+      "Slender stone tower crowned with a brass orrery"
+    ],
+    "palisade": [
+      "Palisade",
+      "Sharpened timber stakes; drag to build a line.",
+      "Row of sharpened oak stakes"
+    ],
+    "stone-wall": [
+      "Curtain Wall",
+      "Dressed stone wall; drag to build a line.",
+      "Crenellated ashlar wall"
+    ],
+    "gate": [
+      "Gatehouse",
+      "Lets your people through; can be locked.",
+      "Arched gatehouse with a portcullis"
+    ],
+    "guard-tower": [
+      "Guard Tower",
+      "Stone tower with arrow slits that shoots at enemies.",
+      "Round stone tower with hoardings"
+    ],
+    "siege-workshop": [
+      "Siege Workshop",
+      "Builds rams and mangonels.",
+      "Timber workshop with a half-built mangonel"
+    ],
+    "blacksmith": [
+      "Smithy",
+      "Forges better blades and armour through research.",
+      "Stone forge with bellows and an anvil yard"
+    ],
+    "basilica": [
+      "Cathedral of the Patrons",
+      "Temple of the Twelve Divine Patrons; gathers Royal Influence and mana and teaches the rites.",
+      "Buttressed stone cathedral with a rose window"
+    ],
+    "royal-court": [
+      "Royal Court",
+      "The court where crown and nobles bargain; yields Royal Influence.",
+      "Columned hall with a throne dais and gallery"
+    ],
+    "marketplace": [
+      "Market Square",
+      "Merchants buy and sell goods; enables trade agreements.",
+      "Cobbled square of covered stalls around a market cross"
+    ]
+  },
+  "units": {
+    "worker": [
+      "Peasant",
+      "Peasants farm, fell timber, quarry stone and raise the kingdom's buildings."
+    ],
+    "scout": [
+      "Outrider",
+      "A light horseman who scouts ahead of the army."
+    ],
+    "militia": [
+      "Levy",
+      "Peasants called to arms with spear and shield."
+    ],
+    "man-at-arms": [
+      "Man-at-Arms",
+      "Professional soldier in mail with sword and shield."
+    ],
+    "pikeman": [
+      "Pikeman",
+      "A long pike that breaks cavalry charges."
+    ],
+    "shieldbearer": [
+      "Shieldwall Sergeant",
+      "Tower-shielded veteran who holds the line against arrows."
+    ],
+    "longbowman": [
+      "Longbowman",
+      "Yew bows that outrange most archers."
+    ],
+    "knight": [
+      "Knight",
+      "Armoured lance on a warhorse; devastating in the charge."
+    ],
+    "crownshadow": [
+      "Crown Agent",
+      "Spy and assassin in the crown's service."
+    ],
+    "battle-mage": [
+      "Battle Mage",
+      "Academy-trained caster who hurls arcane fire."
+    ],
+    "healer": [
+      "Temple Healer",
+      "Priest of the Patrons who mends the wounded."
+    ],
+    "amethyst-guard": [
+      "Royal Guard",
+      "The king's own sworn swords, elite and heavily armoured."
+    ],
+    "griffin-knight": [
+      "Griffin Rider",
+      "A knight on a trained griffin; strikes from the sky."
+    ],
+    "battering-ram": [
+      "Battering Ram",
+      "A roofed ram that smashes gates and walls."
+    ],
+    "catapult": [
+      "Mangonel",
+      "Throws stones over walls at long range."
+    ]
+  },
+  "unitStats": {},
+  "spells": {
+    "blessing": {
+      "name": "Blessing of the Patrons",
+      "school": "divine",
+      "description": "Golden light mends the wounds of your people in the area.",
+      "limits": "Heals only your own living units; cannot raise the fallen or mend buildings."
+    },
+    "arcane-volley": {
+      "name": "Arcane Volley",
+      "school": "arcane",
+      "description": "A rain of arcane bolts strikes everything hostile in the area.",
+      "limits": "Needs a mage tower or battle mage nearby; magic resistance blunts it."
+    },
+    "ward": {
+      "name": "Patron's Ward",
+      "school": "divine",
+      "description": "A shimmering ward shields your units from part of all damage.",
+      "limits": "Lasts briefly and only covers units inside the circle when cast."
+    },
+    "golden-harvest": {
+      "name": "Harvest Rite",
+      "school": "divine",
+      "description": "Blesses your fields so crops grow faster for a time.",
+      "limits": "Only affects your own farms; does nothing to dormant winter fields."
+    }
+  },
+  "crops": {
+    "wheat": [
+      "Wheat",
+      "The staple grain of Arathorn; generous yields but dormant in winter."
+    ],
+    "turnips": [
+      "Turnips",
+      "Hardy roots that grow through the cold months at a smaller yield."
+    ]
+  },
+  "research": {
+    "patron-rites": [
+      "Rites of the Patrons",
+      "Priests learn to call the Patrons' healing light."
+    ],
+    "arcane-studies": [
+      "Arcane Studies",
+      "Academy mages learn to cast volleys of arcane force."
+    ],
+    "royal-charters": [
+      "Royal Charters",
+      "Chartered guilds and musters train soldiers faster."
+    ],
+    "seven-rivers-ward": [
+      "Patron's Ward",
+      "Priests learn to raise protective wards."
+    ],
+    "harvest-rite": [
+      "Harvest Rite",
+      "Priests learn the rite that quickens the fields."
+    ],
+    "chivalric-orders": [
+      "Chivalric Orders",
+      "Knightly orders drill riders in armour and the charge."
+    ]
+  },
+  "ages": [
+    "Settlement",
+    "Town",
+    "Kingdom",
+    "Empire",
+    "Mythic"
+  ],
+  "rulers": {
+    "titles": [
+      "Queen",
+      "King",
+      "Duchess",
+      "Duke",
+      "Countess",
+      "Count"
+    ],
+    "names": [
+      "Edda",
+      "Roderick",
+      "Maud",
+      "Alaric",
+      "Isolde",
+      "Gareth",
+      "Rowena",
+      "Osric",
+      "Ilsabet",
+      "Tristan"
+    ],
+    "houses": [
+      "House Ravensmoor",
+      "House Stanwick",
+      "House Aldermere",
+      "House Corrin",
+      "House Wyndham",
+      "House Bracewell",
+      "House Fenmoor",
+      "House Ashcombe"
+    ]
+  },
+  "traits": [
+    {
+      "name": "Adaptability",
+      "source": "race",
+      "description": "Humans learn quickly from hardship: troops train and buildings rise faster than among the elder races.",
+      "effects": [
+        {
+          "type": "train-speed",
+          "percent": 10
+        },
+        {
+          "type": "build-speed",
+          "percent": 10
+        }
+      ]
+    }
+  ],
+  "sacredCreature": {
+    "id": "golden-griffin",
+    "name": "Golden Griffin",
+    "description": "A lion-bodied, eagle-winged griffin with feathers of beaten gold; the sacred creature of Arathorn.",
+    "habitat": "Crags and high hills",
+    "diet": "carnivore",
+    "size": "huge",
+    "lifespanYears": 300,
+    "temperament": "guardian",
+    "rarity": "legendary",
+    "maxHealth": 600,
+    "speed": 4000,
+    "herd": {
+      "min": 1,
+      "max": 1
+    },
+    "herdsPer128": 1,
+    "terrain": [
+      "hills",
+      "grassland"
+    ],
+    "culturalSignificance": "The emblem of Valdoria's crown. Harming one shames any human kingdom.",
+    "tags": [
+      "creature",
+      "flying"
+    ],
+    "movement": "flying",
+    "combat": {
+      "attack": 30,
+      "damageType": "slash",
+      "range": 1.3,
+      "cooldownSeconds": 1.6,
+      "armor": 6,
+      "magicResist": 20,
+      "resist": {},
+      "bonus": {},
+      "splash": 0,
+      "targets": "all",
+      "minRange": 0
+    },
+    "aggroRange": 3,
+    "leash": 10,
+    "sacredTo": "humans"
+  }
+}

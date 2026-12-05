@@ -1,0 +1,368 @@
+{
+  "race": "dragonkin",
+  "racialResource": "dragonheart-crystals",
+  "adjective": "draconic",
+  "buildings": {
+    "town-hall": [
+      "Wyrm Citadel",
+      "A citadel built at a scale meant for wings; trains thralls of the forge and scouts, stores every good.",
+      "Basalt citadel with a great landing ledge and wing-shaped roofs"
+    ],
+    "house": [
+      "Clutch House",
+      "Home of a bloodline family; raises your population limit.",
+      "Domed basalt house with a warm hatching hearth"
+    ],
+    "farm": [
+      "Ashfield",
+      "Fields fertilised by volcanic ash.",
+      "Dark fields in ash furrows beside a vent"
+    ],
+    "lumber-camp": [
+      "Timberhold",
+      "Woodcutters fell trees for the forges.",
+      "Stone hut with logs stacked against heat"
+    ],
+    "quarry": [
+      "Basalt Quarry",
+      "Cutters split basalt columns.",
+      "Hexagonal basalt columns being split"
+    ],
+    "mine": [
+      "Magma Delve",
+      "Miners draw iron and crystals from hot rock.",
+      "Glowing shaft above a lava channel"
+    ],
+    "warehouse": [
+      "Hoard Vault",
+      "The bloodline's hoard; raises storage limits.",
+      "Treasure vault behind a scaled bronze door"
+    ],
+    "well": [
+      "Steam Spring",
+      "A hot spring tamed for water.",
+      "Steaming pool with basalt rim"
+    ],
+    "barracks": [
+      "Bloodline Barracks",
+      "Trains scalebound warriors and draconic guardians.",
+      "Long hall of red stone with claw-marked pillars"
+    ],
+    "watchtower": [
+      "Wingwatch",
+      "A tall perch that extends sight and territory.",
+      "Thin basalt spire with a perch"
+    ],
+    "archery-range": [
+      "Javelin Ground",
+      "Trains flame-javelin throwers.",
+      "Scorched range with iron targets"
+    ],
+    "stables": [
+      "Drake Aerie",
+      "Raises drakes for riders and trains dragon knights.",
+      "Cliff aerie with great nest-ledges"
+    ],
+    "mage-tower": [
+      "Breath Sanctum",
+      "Elemental casters gather mana; trains flamecallers and scalemenders.",
+      "Tower venting coloured flame at its crown"
+    ],
+    "palisade": [
+      "Obsidian Stakes",
+      "Jagged obsidian stakes; drag to build a line.",
+      "Row of black glass shards"
+    ],
+    "stone-wall": [
+      "Basalt Wall",
+      "Columns of fused basalt; drag to build a line.",
+      "Wall of hexagonal basalt columns"
+    ],
+    "gate": [
+      "Wing Gate",
+      "Gate in the shape of folded wings; can be locked.",
+      "Bronze gate shaped like folded wings"
+    ],
+    "guard-tower": [
+      "Flame Tower",
+      "Tower whose javelins and fire strike enemies.",
+      "Squat tower with a fire-bowl crown"
+    ],
+    "siege-workshop": [
+      "Siege Forge",
+      "Builds rams and magma throwers.",
+      "Forge yard with a magma crucible"
+    ],
+    "blacksmith": [
+      "Scaleforge",
+      "Smiths forge blades and scale armour.",
+      "Forge where scales are hammered into plates"
+    ],
+    "basilica": [
+      "Temple of the Primordials",
+      "Temple of the Twelve Primordial Dragons; gathers Dragonheart Crystals and mana.",
+      "Colossal temple with a dragon skull above its door"
+    ],
+    "royal-court": [
+      "Bloodline Throne",
+      "Where descent is proven and claims are judged; yields Dragonheart Crystals.",
+      "Throne hall carved from a dragon's ribcage"
+    ],
+    "marketplace": [
+      "Hoard Exchange",
+      "Bloodlines trade treasure; enables trade agreements.",
+      "Vaulted exchange with crystal scales"
+    ]
+  },
+  "units": {
+    "worker": [
+      "Forge Hand",
+      "Forge hands gather, farm and build."
+    ],
+    "scout": [
+      "Wingscout",
+      "A gliding scout on short drake wings."
+    ],
+    "militia": [
+      "Scalebound",
+      "Dragonkin warrior with scale armour and blade."
+    ],
+    "man-at-arms": [
+      "Draconic Guardian",
+      "Heavy warrior with a glaive and thick scales."
+    ],
+    "pikeman": [
+      "Lancer",
+      "Long lances braced against charges."
+    ],
+    "shieldbearer": [
+      "Scaleshield",
+      "Bearer of a dragon-scale tower shield."
+    ],
+    "longbowman": [
+      "Flame Javelineer",
+      "Hurls javelins wreathed in fire."
+    ],
+    "knight": [
+      "Drake Rider",
+      "A rider on a ground drake."
+    ],
+    "crownshadow": [
+      "Ashblade",
+      "Silent killer from the ash clouds."
+    ],
+    "battle-mage": [
+      "Flamecaller",
+      "Breathes elemental fire at the enemy."
+    ],
+    "healer": [
+      "Scalemender",
+      "Mends wounds with draconic essence."
+    ],
+    "amethyst-guard": [
+      "Wyrmguard",
+      "Elite guards of the bloodline throne."
+    ],
+    "griffin-knight": [
+      "Dragon Knight",
+      "A knight on a young dragon."
+    ],
+    "battering-ram": [
+      "Horn Ram",
+      "A ram tipped with a dragon horn."
+    ],
+    "catapult": [
+      "Magma Thrower",
+      "Hurls molten rock over walls."
+    ]
+  },
+  "unitStats": {
+    "griffin-knight": {
+      "maxHealth": 460,
+      "attack": 28,
+      "damageType": "magic"
+    },
+    "battle-mage": {
+      "maxHealth": 95
+    }
+  },
+  "spells": {
+    "blessing": {
+      "name": "Dragon's Vigour",
+      "school": "draconic",
+      "description": "Draconic essence mends your people's wounds.",
+      "limits": "Heals only your living units; cannot raise the fallen or mend buildings."
+    },
+    "arcane-volley": {
+      "name": "Breath of the Wyrm",
+      "school": "elemental breath",
+      "description": "A gout of elemental breath scorches enemies in the area.",
+      "limits": "Needs a breath sanctum or flamecaller nearby; magic resistance blunts it."
+    },
+    "ward": {
+      "name": "Scale Ward",
+      "school": "transformation",
+      "description": "Skin hardens to scale, turning aside part of all damage.",
+      "limits": "Brief, and covers only units inside the circle when cast."
+    },
+    "golden-harvest": {
+      "name": "Ash Bloom",
+      "school": "draconic",
+      "description": "Warm ash quickens the fields for a time.",
+      "limits": "Only your farms; dormant fields stay dormant."
+    }
+  },
+  "crops": {
+    "wheat": [
+      "Fireblossom Grain",
+      "Red grain that thrives in ash soil."
+    ],
+    "turnips": [
+      "Ember Tuber",
+      "Tubers that keep warm and grow through winter."
+    ]
+  },
+  "research": {
+    "patron-rites": [
+      "Dragon's Vigour",
+      "Scalemenders learn to share draconic vigour."
+    ],
+    "arcane-studies": [
+      "Elemental Breath",
+      "Flamecallers learn the breath of the wyrm."
+    ],
+    "royal-charters": [
+      "Bloodline Claims",
+      "Proven bloodlines speed the training of warriors."
+    ],
+    "seven-rivers-ward": [
+      "Scale Ward",
+      "Priests learn the scale ward."
+    ],
+    "harvest-rite": [
+      "Ash Bloom",
+      "Priests learn to quicken the ash fields."
+    ],
+    "chivalric-orders": [
+      "Drake Bonding",
+      "Riders bond with their drakes."
+    ]
+  },
+  "ages": [
+    "Brood",
+    "Aerie",
+    "Dominion",
+    "High Dominion",
+    "Primordial"
+  ],
+  "rulers": {
+    "titles": [
+      "Wyrmlord",
+      "Wyrmqueen",
+      "Bloodline Sovereign",
+      "Scion"
+    ],
+    "names": [
+      "Ignarax",
+      "Vyrenna",
+      "Kaltheon",
+      "Seraxa",
+      "Draventh",
+      "Orthessa",
+      "Vulkhar",
+      "Isyrra",
+      "Tharzun",
+      "Azhalea"
+    ],
+    "houses": [
+      "Bloodline of Ember",
+      "Bloodline of Frost",
+      "Bloodline of Storm",
+      "Bloodline of Stone",
+      "Bloodline of Tide",
+      "Bloodline of Venom",
+      "Bloodline of Dawn",
+      "Bloodline of Dusk"
+    ]
+  },
+  "traits": [
+    {
+      "name": "Draconic Transformation",
+      "source": "race",
+      "description": "Dragonkin warriors carry draconic essence: more health and harder blows, but their training is slow.",
+      "effects": [
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry",
+            "cavalry",
+            "ranged",
+            "caster",
+            "flying"
+          ],
+          "stat": "maxHealth",
+          "amount": 25
+        },
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry",
+            "cavalry",
+            "ranged",
+            "caster",
+            "flying"
+          ],
+          "stat": "attack",
+          "amount": 2
+        },
+        {
+          "type": "train-speed",
+          "percent": -15
+        }
+      ]
+    }
+  ],
+  "sacredCreature": {
+    "id": "primordial-dragonling",
+    "name": "Primordial Dragonling",
+    "description": "A young dragon of a primordial line, already larger than a war-horse.",
+    "habitat": "Volcanic peaks and storm crags",
+    "diet": "carnivore",
+    "size": "huge",
+    "lifespanYears": 200,
+    "temperament": "guardian",
+    "rarity": "legendary",
+    "maxHealth": 800,
+    "speed": 4200,
+    "herd": {
+      "min": 1,
+      "max": 1
+    },
+    "herdsPer128": 1,
+    "terrain": [
+      "volcanic",
+      "ashlands",
+      "mountains",
+      "hills",
+      "snow",
+      "desert"
+    ],
+    "culturalSignificance": "A living heir of the Primordial Dragons; slaying it shames every dragonkin.",
+    "tags": [
+      "creature",
+      "flying"
+    ],
+    "movement": "flying",
+    "sacredTo": "dragonkin",
+    "leash": 10,
+    "combat": {
+      "attack": 36,
+      "damageType": "magic",
+      "range": 1.3,
+      "cooldownSeconds": 1.6,
+      "armor": 5,
+      "magicResist": 20
+    },
+    "aggroRange": 3
+  }
+}

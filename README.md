@@ -22,7 +22,7 @@ packages/game-engine      PRNG, ECS, fixed-step clock, core components
 packages/terrain-engine   Terrain definitions, typed-array tile maps, autotiling
 packages/map-engine       Seeded map generation and playability validation
 packages/camera-engine    Strict top-down camera math
-packages/game-config      Validated civilization definitions (Valdoria first)
+packages/game-config      Validated civilizations: Valdoria template, 12 race overlays, homelands, ecosystems
 packages/pathfinding-engine  Grid A* for ground units
 packages/simulation       Game session: commands, construction, economy, combat, conquest, AI, ages, research, magic, creatures, diplomacy
 packages/rendering-engine PixiJS renderer (chunked terrain, culling, input) and minimap
@@ -47,7 +47,7 @@ pnpm --filter @aetheryon/server dev   # multiplayer game server on :3001
 
 `pnpm dev` starts both. The server reads `GAME_SERVER_PORT`, `CORS_ORIGINS` and `GAME_SAVE_DIR` (see `.env.example`); the web app finds it at `NEXT_PUBLIC_GAME_SERVER_URL` or, by default, the same host on port 3001.
 
-Open http://localhost:3000/play to found a settlement, build it up, defend it and conquer AI rivals or other players (Phases 1–8: map, camera, construction, gathering, farming, population, recruitment, real-time combat, walls, towers, siege, conquest, AI kingdoms, civilization ages, research, magic, native creatures, diplomacy, trade and AI politics, multiplayer, save games).
+Open http://localhost:3000/play to found a settlement, build it up, defend it and conquer AI rivals or other players as any of the 144 kingdoms of the twelve races (Phases 1–9: map, camera, construction, gathering, farming, population, recruitment, real-time combat, walls, towers, siege, conquest, AI kingdoms, civilization ages, research, magic, native creatures, diplomacy, trade and AI politics, multiplayer, save games, all races and kingdoms, climate ecosystems).
 
 The web app reads public world content directly from `@aetheryon/lore`; it does not need a database yet.
 

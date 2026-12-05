@@ -46,7 +46,7 @@ describe("GameSession setup", () => {
     expect(g.describe(worker)?.name).toBe("Valdorian Freeholder");
   });
 
-  it("refuses civilizations that are not playable yet", () => {
-    expect(() => new GameSession({ map: {}, players: [{ kingdom: "aelthalas", controller: "human" }] })).toThrow(/not playable/);
+  it("refuses kingdoms that do not exist", () => {
+    expect(() => new GameSession({ map: {}, players: [{ kingdom: "nowhere-at-all", controller: "human" }] })).toThrow(/not playable/);
   });
 });

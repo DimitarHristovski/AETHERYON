@@ -1,0 +1,360 @@
+{
+  "race": "orcs",
+  "racialResource": "ancestral-fury",
+  "adjective": "orcish",
+  "buildings": {
+    "town-hall": [
+      "Great Hall",
+      "The chieftain's longhall; trains labourers and wolf scouts and stores every good.",
+      "Massive dry-stone longhall hung with trophies and masks"
+    ],
+    "house": [
+      "Hut",
+      "A hide-and-timber hut for a warrior's family; raises your population limit.",
+      "Round hut of hides over timber with a smoke hole"
+    ],
+    "farm": [
+      "Pig Farm and Fields",
+      "Rough fields and pig pens worked by labourers.",
+      "Fenced fields around muddy pig pens"
+    ],
+    "lumber-camp": [
+      "Lumber Mill",
+      "Labourers hack timber and store it here.",
+      "Rough timber yard with a spiked fence"
+    ],
+    "quarry": [
+      "Rock Pit",
+      "Labourers break stone from the canyon walls.",
+      "Jagged red-stone pit with crude ramps"
+    ],
+    "mine": [
+      "Iron Pit",
+      "Labourers dig iron from the hills.",
+      "Crude shaft with a spiked iron winch"
+    ],
+    "warehouse": [
+      "Spoils Hut",
+      "Raises storage limits and holds plunder.",
+      "Large hide-roofed store piled with spoils"
+    ],
+    "well": [
+      "Watering Hole",
+      "A dug pool for clan and beasts.",
+      "Stone-ringed pool with a bone totem"
+    ],
+    "barracks": [
+      "War Camp",
+      "Trains braves, axe warriors and the chieftain's guard.",
+      "Spiked palisade around a dusty training ring"
+    ],
+    "watchtower": [
+      "Lookout Tower",
+      "A spiked tower that extends sight and territory.",
+      "Timber tower crowned with tusks"
+    ],
+    "archery-range": [
+      "Spear-Thrower Pit",
+      "Trains javelin throwers with javelins and bows.",
+      "Earth pit with straw targets on stakes"
+    ],
+    "stables": [
+      "Wolf Kennels",
+      "Raises direwolves for riders and trains wyvern riders.",
+      "Stone kennels ringed with bones"
+    ],
+    "mage-tower": [
+      "Ancestor Lodge",
+      "Shamans commune with the ancestors; trains shamans and gathers mana.",
+      "Smoky lodge surrounded by carved totems"
+    ],
+    "palisade": [
+      "Spiked Palisade",
+      "Crude sharpened stakes; drag to build a line.",
+      "Leaning stakes lashed with rope"
+    ],
+    "stone-wall": [
+      "Stone Rampart",
+      "Heavy dry-stone rampart; drag to build a line.",
+      "Thick wall of rough red stones"
+    ],
+    "gate": [
+      "War Gate",
+      "A heavy gate of logs and iron; can be locked.",
+      "Log gate studded with iron spikes"
+    ],
+    "guard-tower": [
+      "Watch Tower",
+      "Spiked tower whose archers shoot at enemies.",
+      "Stone tower with a tusked parapet"
+    ],
+    "siege-workshop": [
+      "Siege Yard",
+      "Builds rams and boulder throwers.",
+      "Yard of heavy timber and chains"
+    ],
+    "blacksmith": [
+      "War Forge",
+      "Smiths hammer cruel blades and heavy plate.",
+      "Open forge with a horned anvil"
+    ],
+    "basilica": [
+      "Ancestor Totem Ground",
+      "Sacred ground of the Great Ancestral Spirits; gathers Ancestral Fury and mana.",
+      "Circle of towering carved totems around a fire"
+    ],
+    "royal-court": [
+      "Clan Moot",
+      "The elders and spirits grant the chieftain consent here; yields Ancestral Fury.",
+      "Ring of stone seats around a war-standard"
+    ],
+    "marketplace": [
+      "Trading Post",
+      "Clans barter hides, iron and spoils; enables trade.",
+      "Stalls under hide awnings around a scale-post"
+    ]
+  },
+  "units": {
+    "worker": [
+      "Labourer",
+      "Labourers gather, farm and build for the clan."
+    ],
+    "scout": [
+      "Wolf Scout",
+      "A swift rider on a lean wolf."
+    ],
+    "militia": [
+      "Clan Brave",
+      "A fierce warrior with axe and hide shield."
+    ],
+    "man-at-arms": [
+      "Axe Warrior",
+      "A veteran swinging a great double axe."
+    ],
+    "pikeman": [
+      "Spear Brave",
+      "Long spears to gut charging beasts."
+    ],
+    "shieldbearer": [
+      "Blood Guard",
+      "Iron-shielded veteran who soaks up arrows."
+    ],
+    "longbowman": [
+      "Javelin Thrower",
+      "Hurls barbed javelins with deadly force."
+    ],
+    "knight": [
+      "Wolf Rider",
+      "A warrior on a great direwolf."
+    ],
+    "crownshadow": [
+      "Ghost Blade",
+      "A wind-quick duellist who strikes the weak."
+    ],
+    "battle-mage": [
+      "Storm Shaman",
+      "Shaman who calls lightning from the ancestors."
+    ],
+    "healer": [
+      "Spirit Mender",
+      "Shaman who mends wounds with ancestral spirit."
+    ],
+    "amethyst-guard": [
+      "Chieftain's Guard",
+      "The chieftain's chosen, huge and brutal."
+    ],
+    "griffin-knight": [
+      "Wyvern Rider",
+      "A rider on a scaled wyvern."
+    ],
+    "battering-ram": [
+      "Tusk Ram",
+      "A tusk-headed ram pushed by many hands."
+    ],
+    "catapult": [
+      "Boulder Thrower",
+      "A crude engine that hurls boulders."
+    ]
+  },
+  "unitStats": {
+    "militia": {
+      "maxHealth": 105,
+      "attack": 9
+    },
+    "man-at-arms": {
+      "attack": 15,
+      "armor": 4
+    },
+    "knight": {
+      "speed": 4300,
+      "maxHealth": 200,
+      "tags": [
+        "cavalry"
+      ]
+    },
+    "longbowman": {
+      "range": 4.5,
+      "attack": 11
+    }
+  },
+  "spells": {
+    "blessing": {
+      "name": "Ancestral Mending",
+      "school": "shamanism",
+      "description": "Ancestor spirits close the wounds of your warriors.",
+      "limits": "Heals only your living units; cannot raise the fallen or mend buildings."
+    },
+    "arcane-volley": {
+      "name": "Chain of Storms",
+      "school": "shamanism",
+      "description": "Lightning leaps among enemies in the area.",
+      "limits": "Needs a ancestor lodge or storm shaman nearby; magic resistance blunts it."
+    },
+    "ward": {
+      "name": "Spirit Shield",
+      "school": "ancestral",
+      "description": "Ancestor spirits deflect part of all damage.",
+      "limits": "Brief, and covers only units inside the circle when cast."
+    },
+    "golden-harvest": {
+      "name": "Blood of the Earth",
+      "school": "blood",
+      "description": "A blood offering quickens the fields for a time.",
+      "limits": "Only your farms; dormant fields stay dormant."
+    }
+  },
+  "crops": {
+    "wheat": [
+      "Red Millet",
+      "Tough grain of the canyon fields."
+    ],
+    "turnips": [
+      "Tuskroot",
+      "Bitter roots that grow even in frost."
+    ]
+  },
+  "research": {
+    "patron-rites": [
+      "Ancestral Mending",
+      "Shamans learn to call healing spirits."
+    ],
+    "arcane-studies": [
+      "Storm Calling",
+      "Shamans learn to call chains of lightning."
+    ],
+    "royal-charters": [
+      "Blood Oaths",
+      "Blood oaths speed the training of warriors."
+    ],
+    "seven-rivers-ward": [
+      "Spirit Shield",
+      "Shamans learn the spirit shield."
+    ],
+    "harvest-rite": [
+      "Blood of the Earth",
+      "Shamans learn the offering that quickens the fields."
+    ],
+    "chivalric-orders": [
+      "Pack Bond",
+      "Riders bond with their wolves for strength and speed."
+    ]
+  },
+  "ages": [
+    "Camp",
+    "Stronghold",
+    "Horde",
+    "Great Horde",
+    "Legend"
+  ],
+  "rulers": {
+    "titles": [
+      "Warchief",
+      "Chieftain",
+      "Overlord"
+    ],
+    "names": [
+      "Ughrak",
+      "Durrak",
+      "Thrak",
+      "Ugra",
+      "Morgok",
+      "Shagra",
+      "Karg",
+      "Zugra",
+      "Brak",
+      "Ragna"
+    ],
+    "houses": [
+      "Clan Cinderstone",
+      "Clan Bloodfang",
+      "Clan Ironjaw",
+      "Clan Skullcleaver",
+      "Clan Redmaw",
+      "Clan Stormfist",
+      "Clan Ashtusk",
+      "Clan Gorehide"
+    ]
+  },
+  "traits": [
+    {
+      "name": "Rage",
+      "source": "race",
+      "description": "Orcs fight harder as they bleed: wounded units strike much harder, and their warriors are hardier.",
+      "effects": [
+        {
+          "type": "wounded-attack",
+          "percent": 40
+        },
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry"
+          ],
+          "stat": "maxHealth",
+          "amount": 15
+        }
+      ]
+    }
+  ],
+  "sacredCreature": {
+    "id": "great-direwolf",
+    "name": "Great Direwolf",
+    "description": "A wolf as tall as a horse, grey-black with scarred muzzle and eyes like coals.",
+    "habitat": "Steppe, hills and old forest",
+    "diet": "carnivore",
+    "size": "large",
+    "lifespanYears": 200,
+    "temperament": "guardian",
+    "rarity": "legendary",
+    "maxHealth": 380,
+    "speed": 4600,
+    "herd": {
+      "min": 1,
+      "max": 1
+    },
+    "herdsPer128": 1,
+    "terrain": [
+      "grassland",
+      "forest",
+      "hills",
+      "snow",
+      "desert"
+    ],
+    "culturalSignificance": "The first ancestors rode such wolves; killing one shames any orc.",
+    "tags": [
+      "creature"
+    ],
+    "movement": "ground",
+    "sacredTo": "orcs",
+    "leash": 10,
+    "combat": {
+      "attack": 24,
+      "damageType": "slash",
+      "range": 1.3,
+      "cooldownSeconds": 1.6,
+      "armor": 5,
+      "magicResist": 20
+    },
+    "aggroRange": 3
+  }
+}

@@ -1,0 +1,263 @@
+{
+  "climate": "temperate",
+  "name": "Temperate heartlands",
+  "description": "River meadows, oak forests and chalk downs: deer, wild horses, boar and wolves, and old guardians at the river confluences.",
+  "creatures": [
+    {
+      "id": "crownhorn-stag",
+      "name": "Crownhorn Stag",
+      "description": "Tall red deer whose antlers branch into seven tines like the imperial crown.",
+      "habitat": "River meadows and forest edges",
+      "diet": "herbivore",
+      "size": "large",
+      "lifespanYears": 14,
+      "temperament": "skittish",
+      "rarity": "common",
+      "maxHealth": 80,
+      "speed": 3600,
+      "herd": {
+        "min": 3,
+        "max": 5
+      },
+      "herdsPer128": 4,
+      "terrain": [
+        "grassland",
+        "forest"
+      ],
+      "culturalSignificance": "Its seven-tined antlers hang in every Valdorian hall; hunting it is a noble's right.",
+      "tags": [
+        "creature"
+      ],
+      "yields": {
+        "deposit": "game",
+        "amount": 120
+      },
+      "huntable": true,
+      "leash": 10
+    },
+    {
+      "id": "vaelmont-horse",
+      "name": "Vaelmont Wild Horse",
+      "description": "Hardy grey horses of the Vaelmont downs, ancestors of the royal destriers.",
+      "habitat": "Open grassland and downs",
+      "diet": "herbivore",
+      "size": "large",
+      "lifespanYears": 25,
+      "temperament": "skittish",
+      "rarity": "uncommon",
+      "maxHealth": 120,
+      "speed": 4800,
+      "herd": {
+        "min": 2,
+        "max": 4
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "grassland"
+      ],
+      "culturalSignificance": "Wild herds are protected by custom; their hides and the destrier bloodline both trace back here.",
+      "tags": [
+        "creature"
+      ],
+      "yields": {
+        "deposit": "hides",
+        "amount": 40
+      },
+      "huntable": true,
+      "leash": 12
+    },
+    {
+      "id": "riverglass-swan",
+      "name": "Riverglass Swan",
+      "description": "White swans with glass-clear eyes that nest along the Seven Rivers.",
+      "habitat": "Lakeshores and riverbanks",
+      "diet": "herbivore",
+      "size": "small",
+      "lifespanYears": 20,
+      "temperament": "passive",
+      "rarity": "common",
+      "maxHealth": 30,
+      "speed": 2000,
+      "herd": {
+        "min": 2,
+        "max": 3
+      },
+      "herdsPer128": 2,
+      "terrain": [
+        "beach",
+        "grassland"
+      ],
+      "culturalSignificance": "Floated in effigy down the rivers on the Night of Seven Rivers.",
+      "tags": [
+        "creature"
+      ],
+      "yields": {
+        "deposit": "game",
+        "amount": 40
+      },
+      "huntable": true,
+      "leash": 6
+    },
+    {
+      "id": "river-boar",
+      "name": "River Boar",
+      "description": "Bristled boars that root in the river forests and gore anything that corners them.",
+      "habitat": "Riverside forests",
+      "diet": "omnivore",
+      "size": "medium",
+      "lifespanYears": 12,
+      "temperament": "territorial",
+      "rarity": "common",
+      "maxHealth": 140,
+      "speed": 3000,
+      "herd": {
+        "min": 1,
+        "max": 3
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "forest"
+      ],
+      "culturalSignificance": "A boar's head is the centrepiece of the Crownwake feast.",
+      "tags": [
+        "creature"
+      ],
+      "combat": {
+        "attack": 9,
+        "damageType": "pierce",
+        "range": 1.1,
+        "cooldownSeconds": 1.5,
+        "armor": 2,
+        "magicResist": 0,
+        "resist": {},
+        "bonus": {},
+        "splash": 0,
+        "targets": "all",
+        "minRange": 0
+      },
+      "yields": {
+        "deposit": "game",
+        "amount": 150
+      },
+      "aggroRange": 2,
+      "leash": 6
+    },
+    {
+      "id": "ashpelt-wolf",
+      "name": "Ashpelt Wolf",
+      "description": "Grey-black wolves that hunt in silent packs and raid the outlying farms.",
+      "habitat": "Forests and hills",
+      "diet": "carnivore",
+      "size": "medium",
+      "lifespanYears": 10,
+      "temperament": "predator",
+      "rarity": "uncommon",
+      "maxHealth": 90,
+      "speed": 4200,
+      "herd": {
+        "min": 3,
+        "max": 4
+      },
+      "herdsPer128": 2,
+      "terrain": [
+        "forest",
+        "hills"
+      ],
+      "culturalSignificance": "Ashpelt cloaks mark veterans of the border levies.",
+      "tags": [
+        "creature"
+      ],
+      "combat": {
+        "attack": 10,
+        "damageType": "slash",
+        "range": 1.1,
+        "cooldownSeconds": 1.2,
+        "armor": 1,
+        "magicResist": 0,
+        "resist": {},
+        "bonus": {},
+        "splash": 0,
+        "targets": "all",
+        "minRange": 0
+      },
+      "yields": {
+        "deposit": "hides",
+        "amount": 25
+      },
+      "aggroRange": 5,
+      "leash": 12
+    },
+    {
+      "id": "basilica-owl",
+      "name": "Basilica Owl",
+      "description": "Pale owls that roost in temple towers; omens of wisdom.",
+      "habitat": "Old forests and temple eaves",
+      "diet": "carnivore",
+      "size": "small",
+      "lifespanYears": 18,
+      "temperament": "passive",
+      "rarity": "common",
+      "maxHealth": 20,
+      "speed": 2600,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "forest",
+        "grassland"
+      ],
+      "culturalSignificance": "Killing one is considered ill luck; scholars keep them as familiars.",
+      "tags": [
+        "creature",
+        "flying"
+      ],
+      "movement": "flying",
+      "leash": 8
+    },
+    {
+      "id": "sevenfold-serpent",
+      "name": "Sevenfold Serpent of the Confluence",
+      "description": "An ancient river serpent coiled seven times around a hoard where the rivers meet; a boss few dare.",
+      "habitat": "Lairs beside gold and crystal veins",
+      "diet": "carnivore",
+      "size": "huge",
+      "lifespanYears": 900,
+      "temperament": "guardian",
+      "rarity": "legendary",
+      "maxHealth": 1500,
+      "speed": 1500,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 1,
+      "terrain": [
+        "grassland",
+        "hills",
+        "beach"
+      ],
+      "culturalSignificance": "Legend says the founding oath was sworn to keep it sleeping.",
+      "tags": [
+        "creature"
+      ],
+      "combat": {
+        "attack": 40,
+        "damageType": "crush",
+        "range": 1.6,
+        "cooldownSeconds": 2,
+        "armor": 8,
+        "magicResist": 30,
+        "resist": {},
+        "bonus": {},
+        "splash": 1.0,
+        "targets": "all",
+        "minRange": 0
+      },
+      "aggroRange": 5,
+      "leash": 6,
+      "lairDeposit": "gold"
+    }
+  ]
+}

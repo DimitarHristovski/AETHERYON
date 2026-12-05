@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { civilizations } from "@aetheryon/game-config";
-import { getKingdom } from "@aetheryon/lore";
+import { pickRivals, playableKingdoms } from "@aetheryon/game-config";
 import { MAP_SIZES, type Abundance, type Climate } from "@aetheryon/map-engine";
 import { createSave, GameSession } from "@aetheryon/simulation";
 import { GameView } from "./GameView";
 import { SaveSlots, saveName } from "./SaveSlots";
 import { AUTOSAVE_SLOT, restore, writeSave } from "./saves";
+import { KingdomSelect, KingdomTraits, kingdomLabel } from "./KingdomPicker";
 import { actionButton } from "./ui";
 
 const AUTOSAVE_MS = 60_000;
@@ -33,8 +33,8 @@ const sizeLabels: Record<number, string> = {
 };
 
 export function GameSetup() {
-  const playable = Object.keys(civilizations);
-  const [kingdom, setKingdom] = useState(playable[0]!);
+  const [kingdom, setKingdom] = useState("valdoria");
+  const [rivalMode, setRivalMode] = useState<"same" | "mixed">("mixed");
   const [seed, setSeed] = useState("aetheryon");
   const [size, setSize] = useState<number>(MAP_SIZES.town);
   const [climate, setClimate] = useState<Climate>("temperate");
@@ -120,7 +120,10 @@ export function GameSetup() {
           diplomacy: { startAtWar },
           players: [
             { kingdom, controller: "human" },
-            ...Array.from({ length: opponents }, () => ({ kingdom, controller: "ai" as const })),
+            ...pickRivals(seed.trim() || "aetheryon", opponents, rivalMode, [kingdom]).map((k) => ({
+              kingdom: k,
+              controller: "ai" as const,
+            })),
           ],
         }),
       );
@@ -143,20 +146,16 @@ export function GameSetup() {
           <span className="font-display text-xs tracking-widest text-bronze uppercase">
             Kingdom
           </span>
-          <select className={field} value={kingdom} onChange={(e) => setKingdom(e.target.value)}>
-            {playable.map((k) => {
-              const lore = getKingdom(k);
-              return (
-                <option key={k} value={k}>
-                  {lore ? `${lore.subrace} of ${lore.name}` : k}
-                </option>
-              );
-            })}
-          </select>
-          <span className="mt-1 block text-sm text-parchment-dim">
-            The first playable version includes Valdoria only; the other 143 kingdoms follow once
-            its full loop works.
-          </span>
+          <KingdomSelect
+            className={field}
+            value={kingdom}
+            onChange={(k) => {
+              setKingdom(k);
+              // Each homeland suggests its own climate (and with it, its native fauna).
+              setClimate(playableKingdoms.find((x) => x.slug === k)?.climate ?? "temperate");
+            }}
+          />
+          <KingdomTraits slug={kingdom} />
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
@@ -238,6 +237,27 @@ export function GameSetup() {
               defends and attacks.
             </span>
           </label>
+          <label className="block sm:col-span-2">
+            <span className="font-display text-xs tracking-widest text-bronze uppercase">Rival kingdoms</span>
+            <select
+              className={field}
+              value={rivalMode}
+              disabled={opponents === 0}
+              onChange={(e) => setRivalMode(e.target.value as "same" | "mixed")}
+            >
+              <option value="mixed">From every race (chosen by the map seed)</option>
+              <option value="same">Of your own race</option>
+            </select>
+            {opponents > 0 && (
+              <span className="mt-1 block text-sm text-parchment-dim">
+                This seed brings:{" "}
+                {pickRivals(seed.trim() || "aetheryon", opponents, rivalMode, [kingdom])
+                  .map((k) => kingdomLabel(k))
+                  .join(", ")}
+                .
+              </span>
+            )}
+          </label>
           <label className="block">
             <span className="font-display text-xs tracking-widest text-bronze uppercase">
               AI skill
@@ -281,8 +301,8 @@ export function GameSetup() {
               Sandbox stockpile
             </span>
             <span className="block text-sm text-parchment-dim">
-              Start with 5,000 of each resource. Gathering arrives in Phase 3, so without this you
-              can only afford a few buildings.
+              Start with 5,000 of each resource, to try buildings and armies without gathering
+              first.
             </span>
           </span>
         </label>

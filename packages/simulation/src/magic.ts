@@ -5,7 +5,7 @@
 import type { SpellDef } from "@aetheryon/game-config";
 import { BuildingState, Farming, Footprint, Health, Kind, Ownership, Position, StatusEffects, type Entity } from "@aetheryon/game-engine";
 import { applyDamage, computeDamage, isHostile } from "./combat";
-import { mods } from "./civilization";
+import { mods, spellMana } from "./civilization";
 import type { GameSession } from "./session";
 
 export type SpellFlash = { x: number; y: number; radius: number; spell: string; school: string; tick: number };
@@ -19,10 +19,10 @@ export function spellStatus(s: GameSession, player: number) {
       ? `requires ${p.civ.research.find((r) => r.effects.some((e) => e.type === "unlock-spell" && e.spell === sp.id))?.name ?? "research"}`
       : s.tick < readyAt
         ? `ready in ${Math.ceil((readyAt - s.tick) / s.ticksPerSecond)}s`
-        : (p.resources.mana ?? 0) < sp.mana
-          ? `needs ${sp.mana} mana`
+        : (p.resources.mana ?? 0) < spellMana(p, sp.mana)
+          ? `needs ${spellMana(p, sp.mana)} mana`
           : null;
-    return { ...sp, unlocked: unlocked.has(sp.id), available: reason === null, reason, cooldownLeft: Math.max(0, readyAt - s.tick) };
+    return { ...sp, mana: spellMana(p, sp.mana), unlocked: unlocked.has(sp.id), available: reason === null, reason, cooldownLeft: Math.max(0, readyAt - s.tick) };
   });
 }
 
@@ -69,7 +69,7 @@ export function castSpell(s: GameSession, player: number, spellId: string, tx: n
       const fx = sp.effect;
       for (const e of world.query(Health, Ownership, Position)) {
         if (!isHostile(s, player, e) || !inRadius(e)) continue;
-        applyDamage(s, e, computeDamage(s, { attack: fx.amount, damageType: fx.damageType, bonus: {} }, e), player);
+        applyDamage(s, e, computeDamage(s, { attack: fx.amount, damageType: fx.damageType, bonus: {} }, e), player, fx.damageType);
       }
       break;
     }
@@ -92,7 +92,7 @@ export function castSpell(s: GameSession, player: number, spellId: string, tx: n
       break;
     }
   }
-  p.resources.mana = (p.resources.mana ?? 0) - sp.mana;
+  p.resources.mana = (p.resources.mana ?? 0) - spellMana(p, sp.mana);
   p.spellReady[sp.id] = s.tick + sp.cooldownSeconds * s.ticksPerSecond;
   s.spellFlashes.push({ x, y, radius: Math.max(1, sp.radius), spell: sp.id, school: sp.school, tick: s.tick });
   s.emit({ type: "spell-cast", tick: s.tick, player, spell: sp.id, name: sp.name });

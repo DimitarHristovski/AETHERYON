@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { civilizations } from "@aetheryon/game-config";
-import { getKingdom } from "@aetheryon/lore";
+import { pickRivals } from "@aetheryon/game-config";
 import { capacity, DEFAULT_ROOM_SETTINGS, DEFAULT_SERVER_PORT, type LobbyState, type RoomSettings } from "@aetheryon/networking";
 import { NetworkGame, type ConnectionState } from "@aetheryon/networking/client";
 import type { SimulationDriver } from "@aetheryon/rendering-engine";
 import type { GameSession } from "@aetheryon/simulation";
 import { GameView } from "./GameView";
 import { useGameUi } from "./store";
+import { KingdomSelect, KingdomTraits, kingdomLabel as kingdomName } from "./KingdomPicker";
 import { actionButton } from "./ui";
 
 const field = "frame w-full rounded-none bg-stone-900 px-3 py-2 text-base text-parchment focus-visible:outline focus-visible:outline-gold";
@@ -19,11 +19,6 @@ const SEAT_KEY = "aetheryon.seat";
 function serverUrl() {
   return process.env.NEXT_PUBLIC_GAME_SERVER_URL ?? `${window.location.protocol}//${window.location.hostname}:${DEFAULT_SERVER_PORT}`;
 }
-
-const kingdomName = (k: string) => {
-  const lore = getKingdom(k);
-  return lore ? `${lore.subrace} of ${lore.name}` : k;
-};
 
 type Net = { game: NetworkGame; driver: SimulationDriver };
 type Live = { session: GameSession; seat: number };
@@ -42,7 +37,7 @@ export function Multiplayer() {
   // Only rendered after choosing the multiplayer tab, so browser storage is available.
   const [name, setName] = useState(() => (typeof window === "undefined" ? "" : (localStorage.getItem(NAME_KEY) ?? "")));
   const [code, setCode] = useState("");
-  const [kingdom, setKingdom] = useState(Object.keys(civilizations)[0]!);
+  const [kingdom, setKingdom] = useState("valdoria");
   // The seat of a game this tab was in (survives a page reload).
   const [saved, setSaved] = useState<{ code: string; token: string } | null>(() => {
     const seat = typeof window === "undefined" ? null : sessionStorage.getItem(SEAT_KEY);
@@ -165,15 +160,10 @@ export function Multiplayer() {
         </label>
         <label className="block">
           <span className={label}>Kingdom</span>
-          <select className={field} value={kingdom} onChange={(e) => setKingdom(e.target.value)}>
-            {Object.keys(civilizations).map((k) => (
-              <option key={k} value={k}>
-                {kingdomName(k)}
-              </option>
-            ))}
-          </select>
+          <KingdomSelect className={field} value={kingdom} onChange={setKingdom} />
         </label>
       </div>
+      <KingdomTraits slug={kingdom} />
       <button type="button" disabled={busy} onClick={() => enter("create")} className="frame frame-link w-full px-6 py-3 font-display text-sm tracking-widest text-gold-bright">
         CREATE A GAME
       </button>
@@ -278,13 +268,21 @@ function Lobby({ lobby, game, onLeave, error, syncing }: { lobby: LobbyState; ga
               </span>
             </li>
           ))}
-          {Array.from({ length: st.aiRivals }, (_, i) => (
-            <li key={`ai-${i}`} className="frame px-3 py-2 text-sm text-parchment-dim">
-              AI kingdom ({st.difficulty}, {st.aggression})
+          {pickRivals(st.seed, st.aiRivals, st.rivals, lobby.seats.map((s) => s.kingdom)).map((k) => (
+            <li key={`ai-${k}`} className="frame px-3 py-2 text-sm text-parchment-dim">
+              AI: {kingdomName(k)} ({st.difficulty}, {st.aggression})
             </li>
           ))}
         </ul>
       </section>
+
+      {mine && (
+        <label className="block">
+          <span className={label}>Your kingdom</span>
+          <KingdomSelect className={field} value={mine.kingdom} onChange={(k) => game.updateSeat({ kingdom: k })} />
+          <KingdomTraits slug={mine.kingdom} />
+        </label>
+      )}
 
       {mine && !host && (
         <button type="button" onClick={() => game.updateSeat({ ready: !mine.ready })} className={`${actionButton} px-4 py-2 ${mine.ready ? "" : "text-gold-bright"}`}>
@@ -334,6 +332,10 @@ function Lobby({ lobby, game, onLeave, error, syncing }: { lobby: LobbyState; ga
                 {n}
               </option>
             ))}
+          </select>
+          <select className={`${field} mt-1`} disabled={!host || st.aiRivals === 0} value={st.rivals} onChange={(e) => change({ rivals: e.target.value as RoomSettings["rivals"] })}>
+            <option value="mixed">From every race</option>
+            <option value="same">Of the host&apos;s race</option>
           </select>
         </label>
         <label className="block">

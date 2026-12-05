@@ -1,0 +1,353 @@
+{
+  "race": "beastfolk",
+  "racialResource": "spirit-essence",
+  "adjective": "beastfolk",
+  "buildings": {
+    "town-hall": [
+      "Spirit Lodge Hall",
+      "The tribe's great lodge under the ancestor spirit; trains gatherers and scouts and stores every good.",
+      "Great lodge of carved beams under a beast-spirit mask"
+    ],
+    "house": [
+      "Den",
+      "A family den shaped into the land; raises your population limit.",
+      "Earth-sheltered den with a hide doorway"
+    ],
+    "farm": [
+      "Grove Garden",
+      "Fruit groves and root gardens tended with the seasons.",
+      "Fruit trees around a woven fence and root beds"
+    ],
+    "lumber-camp": [
+      "Treeshapers' Camp",
+      "Treeshapers take timber with thanks to the forest.",
+      "Open camp with carved thanks-posts"
+    ],
+    "quarry": [
+      "Stone Carving",
+      "Carvers shape stone from the mountains.",
+      "Carved rock face with animal reliefs"
+    ],
+    "mine": [
+      "Ore Hollow",
+      "A hollow where ore is dug by claw and pick.",
+      "Rough hollow beneath a beast-carved lintel"
+    ],
+    "warehouse": [
+      "Cache Mound",
+      "Earth-covered caches raise storage limits.",
+      "Grassy mound with a stone-lined door"
+    ],
+    "well": [
+      "Sacred Spring",
+      "A clear spring blessed by the spirits.",
+      "Moss-ringed spring with offering stones"
+    ],
+    "barracks": [
+      "Hunting Lodge",
+      "Trains hunters, clawguards and spirit warriors.",
+      "Open lodge with racks of spears and trophies"
+    ],
+    "watchtower": [
+      "Lookout Rock",
+      "A carved lookout that extends sight and territory.",
+      "Tall rock pillar with a woven platform"
+    ],
+    "archery-range": [
+      "Hunters' Range",
+      "Trains hunters with great bows.",
+      "Clearing with hide targets on posts"
+    ],
+    "stables": [
+      "Beast Pens",
+      "Raises great beasts for riders and trains roc riders.",
+      "Large pens of woven branches"
+    ],
+    "mage-tower": [
+      "Druid Circle",
+      "Druids commune with the Beast Spirits; trains druids and gathers mana.",
+      "Ring of standing stones around an ancient tree"
+    ],
+    "palisade": [
+      "Thorn Palisade",
+      "Woven thorn and stake; drag to build a line.",
+      "Interwoven stakes and thornbrush"
+    ],
+    "stone-wall": [
+      "Spirit Wall",
+      "Carved stone wall; drag to build a line.",
+      "Stone wall carved with running beasts"
+    ],
+    "gate": [
+      "Totem Gate",
+      "A gate guarded by totems; can be locked.",
+      "Gate between two great totem poles"
+    ],
+    "guard-tower": [
+      "Hunter's Perch",
+      "Stone perch from which hunters shoot at enemies.",
+      "Stone tower topped by a carved eagle"
+    ],
+    "siege-workshop": [
+      "Beastwright's Yard",
+      "Builds rams and stone slings.",
+      "Yard of lashed timber and sinew"
+    ],
+    "blacksmith": [
+      "Claw Forge",
+      "Smiths shape claw-blades and bone armour.",
+      "Forge with bone and bronze tools"
+    ],
+    "basilica": [
+      "Temple of the Beast Spirits",
+      "Temple of the Twelve Great Beast Spirits; gathers Spirit Essence and mana.",
+      "Carved mountain temple with twelve beast idols"
+    ],
+    "royal-court": [
+      "Treaty Stone",
+      "Where spirit-treaties are sworn; yields Spirit Essence.",
+      "Great flat stone ringed with carved treaty-marks"
+    ],
+    "marketplace": [
+      "Barter Ground",
+      "Tribes trade furs, herbs and carvings; enables trade.",
+      "Open ground of mats and baskets"
+    ]
+  },
+  "units": {
+    "worker": [
+      "Gatherer",
+      "Gatherers forage, farm, carve and build."
+    ],
+    "scout": [
+      "Fleetfoot",
+      "A swift runner who scouts far ahead."
+    ],
+    "militia": [
+      "Pack Warrior",
+      "Clawed warrior who fights as part of a pack."
+    ],
+    "man-at-arms": [
+      "Clawguard",
+      "Heavy warrior with claw-blades and bone mail."
+    ],
+    "pikeman": [
+      "Horn Spear",
+      "Long spear braced against charges."
+    ],
+    "shieldbearer": [
+      "Shellback Guardian",
+      "Bearer of a great turtle-shell shield."
+    ],
+    "longbowman": [
+      "Hunter",
+      "A hunter with a great recurved bow."
+    ],
+    "knight": [
+      "Beast Rider",
+      "A rider on a great charging beast."
+    ],
+    "crownshadow": [
+      "Shadowstalker",
+      "A stalker who hunts lone prey."
+    ],
+    "battle-mage": [
+      "Spirit Caller",
+      "Calls beast spirits to tear the enemy."
+    ],
+    "healer": [
+      "Druid",
+      "Druid who mends with nature's magic."
+    ],
+    "amethyst-guard": [
+      "Spirit Warrior",
+      "Warrior possessed by an ancestral beast spirit."
+    ],
+    "griffin-knight": [
+      "Roc Rider",
+      "A rider on a giant roc."
+    ],
+    "battering-ram": [
+      "Horned Ram",
+      "A ram tipped with a great horn."
+    ],
+    "catapult": [
+      "Stone Sling",
+      "A great sling engine that hurls stones."
+    ]
+  },
+  "unitStats": {
+    "militia": {
+      "speed": 2700
+    },
+    "man-at-arms": {
+      "speed": 2100
+    },
+    "longbowman": {
+      "attack": 10
+    }
+  },
+  "spells": {
+    "blessing": {
+      "name": "Spirit's Embrace",
+      "school": "spirit",
+      "description": "The Beast Spirits mend the wounds of your people.",
+      "limits": "Heals only your living units; cannot raise the fallen or mend buildings."
+    },
+    "arcane-volley": {
+      "name": "Spirit Stampede",
+      "school": "spirit",
+      "description": "Ghostly beasts trample enemies in the area.",
+      "limits": "Needs a druid circle or spirit caller nearby; magic resistance blunts it."
+    },
+    "ward": {
+      "name": "Thick Hide",
+      "school": "shapeshifting",
+      "description": "Skin hardens like hide, turning aside part of all damage.",
+      "limits": "Brief, and covers only units inside the circle when cast."
+    },
+    "golden-harvest": {
+      "name": "Grove Blessing",
+      "school": "nature",
+      "description": "The groves bear faster for a time.",
+      "limits": "Only your gardens; dormant fields stay dormant."
+    }
+  },
+  "crops": {
+    "wheat": [
+      "Savannah Grain",
+      "Golden grain of the plains."
+    ],
+    "turnips": [
+      "Burrow Roots",
+      "Deep roots that survive the frost."
+    ]
+  },
+  "research": {
+    "patron-rites": [
+      "Spirit's Embrace",
+      "Druids learn the healing embrace."
+    ],
+    "arcane-studies": [
+      "Spirit Calling",
+      "Callers learn to summon the stampede."
+    ],
+    "royal-charters": [
+      "Spirit Treaties",
+      "Treaties among tribes speed the training of warriors."
+    ],
+    "seven-rivers-ward": [
+      "Thick Hide",
+      "Druids learn the hardening of hide."
+    ],
+    "harvest-rite": [
+      "Grove Blessing",
+      "Druids learn the blessing of the groves."
+    ],
+    "chivalric-orders": [
+      "Beast Bond",
+      "Riders bond with their beasts for strength and speed."
+    ]
+  },
+  "ages": [
+    "Tribe",
+    "Clan",
+    "Confederation",
+    "Great Treaty",
+    "Primal"
+  ],
+  "rulers": {
+    "titles": [
+      "Great Chief",
+      "Spirit-Speaker",
+      "Pride Lord",
+      "Matriarch"
+    ],
+    "names": [
+      "Rakhar",
+      "Sheeva",
+      "Ursok",
+      "Talwen",
+      "Fenris",
+      "Ashaya",
+      "Korrah",
+      "Lyssa",
+      "Brakka",
+      "Nahri"
+    ],
+    "houses": [
+      "Pride of the Sun",
+      "Pack of the Moon",
+      "Clan Greyhide",
+      "Clan Swiftclaw",
+      "Clan Stormfeather",
+      "Clan Deeproot",
+      "Clan Ironmane",
+      "Clan Nightpelt"
+    ]
+  },
+  "traits": [
+    {
+      "name": "Instinct Awakening",
+      "source": "race",
+      "description": "Beastfolk move with their ancestral instinct: their warriors are swift and their hunters bring home more food.",
+      "effects": [
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry",
+            "cavalry"
+          ],
+          "stat": "speed",
+          "amount": 250
+        },
+        {
+          "type": "gather",
+          "resource": "food",
+          "percent": 15
+        }
+      ]
+    }
+  ],
+  "sacredCreature": {
+    "id": "primordial-chimera",
+    "name": "Primordial Chimera",
+    "description": "A lion-headed beast with a goat's horns and a serpent's tail, older than the tribes.",
+    "habitat": "Sacred groves and high savannah",
+    "diet": "carnivore",
+    "size": "huge",
+    "lifespanYears": 200,
+    "temperament": "guardian",
+    "rarity": "legendary",
+    "maxHealth": 650,
+    "speed": 3800,
+    "herd": {
+      "min": 1,
+      "max": 1
+    },
+    "herdsPer128": 1,
+    "terrain": [
+      "grassland",
+      "forest",
+      "hills",
+      "jungle",
+      "desert"
+    ],
+    "culturalSignificance": "The first Beast Spirit made flesh; slaying it shames every beastfolk tribe.",
+    "tags": [
+      "creature"
+    ],
+    "movement": "ground",
+    "sacredTo": "beastfolk",
+    "leash": 10,
+    "combat": {
+      "attack": 32,
+      "damageType": "slash",
+      "range": 1.3,
+      "cooldownSeconds": 1.6,
+      "armor": 5,
+      "magicResist": 20
+    },
+    "aggroRange": 3
+  }
+}

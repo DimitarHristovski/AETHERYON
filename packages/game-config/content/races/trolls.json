@@ -1,0 +1,345 @@
+{
+  "race": "trolls",
+  "racialResource": "ancestral-blessings",
+  "adjective": "troll",
+  "buildings": {
+    "town-hall": [
+      "Pyramid of the Tribe",
+      "A stepped pyramid at the heart of the village; trains workers and scouts and stores every good.",
+      "Stepped stone pyramid with a fire altar at its summit"
+    ],
+    "house": [
+      "Stilt Hut",
+      "A raised hut on stilts; raises your population limit.",
+      "Thatched hut on tall stilts with a ladder"
+    ],
+    "farm": [
+      "Terrace Fields",
+      "Stepped fields carved into the hillside.",
+      "Stepped green terraces with irrigation channels"
+    ],
+    "lumber-camp": [
+      "Woodcutters' Clearing",
+      "Tribe members fell jungle timber.",
+      "Jungle clearing with stacked logs"
+    ],
+    "quarry": [
+      "Pyramid Quarry",
+      "Stone is cut for pyramids and causeways.",
+      "Deep quarry with stone steps"
+    ],
+    "mine": [
+      "Jade Mine",
+      "Miners dig iron and jade from the hills.",
+      "Cave mouth with jade-carved posts"
+    ],
+    "warehouse": [
+      "Storehouse Mound",
+      "Raises storage limits.",
+      "Stone storehouse on a raised platform"
+    ],
+    "well": [
+      "Sacred Cenote",
+      "A sinkhole well of clear water.",
+      "Round stone-rimmed sinkhole pool"
+    ],
+    "barracks": [
+      "War Plaza",
+      "Trains spear warriors, berserkers and temple guards.",
+      "Paved plaza ringed with spear racks"
+    ],
+    "watchtower": [
+      "Watch Totem",
+      "A tall totem with a platform that extends sight and territory.",
+      "Towering carved totem with a lookout"
+    ],
+    "archery-range": [
+      "Hatchet Range",
+      "Trains hatchet throwers.",
+      "Range with log targets"
+    ],
+    "stables": [
+      "Saurian Pens",
+      "Raises saurians for riders and trains night-glider riders.",
+      "Stone pens with saurian nests"
+    ],
+    "mage-tower": [
+      "Spirit Shrine",
+      "Hex priests commune with the spirit gods; trains them and gathers mana.",
+      "Masked shrine with glowing idols"
+    ],
+    "palisade": [
+      "Bamboo Palisade",
+      "Sharpened bamboo; drag to build a line.",
+      "Row of sharpened bamboo poles"
+    ],
+    "stone-wall": [
+      "Causeway Wall",
+      "Ancient-style stone wall; drag to build a line.",
+      "Wall of huge fitted jungle stones"
+    ],
+    "gate": [
+      "Serpent Gate",
+      "Gate flanked by serpent heads; can be locked.",
+      "Gate between carved serpent heads"
+    ],
+    "guard-tower": [
+      "Temple Tower",
+      "Stone tower whose throwers strike enemies.",
+      "Small stepped tower with a lookout"
+    ],
+    "siege-workshop": [
+      "Siege Grounds",
+      "Builds rams and stone throwers.",
+      "Open ground of timber and vine rope"
+    ],
+    "blacksmith": [
+      "Bone Forge",
+      "Smiths shape bone, obsidian and iron weapons.",
+      "Forge of black stone with obsidian blades"
+    ],
+    "basilica": [
+      "Temple of the Spirit Gods",
+      "Temple of the Great Spirit Gods; gathers Ancestral Blessings and mana.",
+      "Great temple pyramid with a serpent stair"
+    ],
+    "royal-court": [
+      "Hall of Griots",
+      "Griot-priests recite the tribe's history; yields Ancestral Blessings.",
+      "Long hall of painted walls and drums"
+    ],
+    "marketplace": [
+      "Causeway Market",
+      "Traders meet on the old causeways; enables trade.",
+      "Market stalls along a raised stone causeway"
+    ]
+  },
+  "units": {
+    "worker": [
+      "Tribe Worker",
+      "Workers gather, farm and build for the tribe."
+    ],
+    "scout": [
+      "Jungle Runner",
+      "A fast runner who scouts the deep jungle."
+    ],
+    "militia": [
+      "Spear Warrior",
+      "Tribal warrior with spear and hide shield."
+    ],
+    "man-at-arms": [
+      "Berserker",
+      "A frenzied warrior with twin axes."
+    ],
+    "pikeman": [
+      "Long Spear",
+      "Long spears against charging beasts."
+    ],
+    "shieldbearer": [
+      "Stoneskin Guard",
+      "A troll whose hide is hard as stone."
+    ],
+    "longbowman": [
+      "Hatchet Thrower",
+      "Hurls heavy throwing axes."
+    ],
+    "knight": [
+      "Saurian Rider",
+      "A rider on a fast, savage saurian."
+    ],
+    "crownshadow": [
+      "Jungle Stalker",
+      "A hunter who stalks unseen."
+    ],
+    "battle-mage": [
+      "Hex Priest",
+      "Hurls hexes and spirit fire."
+    ],
+    "healer": [
+      "Spirit Healer",
+      "Mends with ancestral ritual."
+    ],
+    "amethyst-guard": [
+      "Temple Guardian",
+      "Ancient sworn guards of the pyramids."
+    ],
+    "griffin-knight": [
+      "Night-Glider Rider",
+      "A rider on a giant jungle bat."
+    ],
+    "battering-ram": [
+      "Log Ram",
+      "A great log swung by many hands."
+    ],
+    "catapult": [
+      "Stone Thrower",
+      "A vine-sprung engine that hurls stones."
+    ]
+  },
+  "unitStats": {
+    "militia": {
+      "maxHealth": 110
+    },
+    "man-at-arms": {
+      "attack": 16,
+      "armor": 3,
+      "maxHealth": 170
+    },
+    "longbowman": {
+      "range": 4.5,
+      "attack": 12
+    }
+  },
+  "spells": {
+    "blessing": {
+      "name": "Ritual of Mending",
+      "school": "ritual",
+      "description": "A spirit ritual knits the wounds of your people.",
+      "limits": "Heals only your living units; cannot raise the fallen or mend buildings."
+    },
+    "arcane-volley": {
+      "name": "Hex Storm",
+      "school": "curses",
+      "description": "Spirit hexes burst among enemies in the area.",
+      "limits": "Needs a shrine or hex priest nearby; magic resistance blunts it."
+    },
+    "ward": {
+      "name": "Shield of the Spirit Gods",
+      "school": "ancestral spirits",
+      "description": "The spirit gods turn aside part of all damage.",
+      "limits": "Brief, and covers only units inside the circle when cast."
+    },
+    "golden-harvest": {
+      "name": "Rain Dance",
+      "school": "ritual",
+      "description": "Rain falls on the terraces and crops grow faster.",
+      "limits": "Only your farms; dormant fields stay dormant."
+    }
+  },
+  "crops": {
+    "wheat": [
+      "Maize",
+      "Tall maize of the terrace fields."
+    ],
+    "turnips": [
+      "Cassava",
+      "Hardy roots that grow in any season."
+    ]
+  },
+  "research": {
+    "patron-rites": [
+      "Ritual of Mending",
+      "Healers learn the mending ritual."
+    ],
+    "arcane-studies": [
+      "Hexcraft",
+      "Hex priests learn the hex storm."
+    ],
+    "royal-charters": [
+      "Griot Lore",
+      "The griots' tales speed the training of warriors."
+    ],
+    "seven-rivers-ward": [
+      "Shield of the Spirit Gods",
+      "Priests learn the shield of the spirit gods."
+    ],
+    "harvest-rite": [
+      "Rain Dance",
+      "Priests learn the rain dance."
+    ],
+    "chivalric-orders": [
+      "Saurian Taming",
+      "Riders master their saurians."
+    ]
+  },
+  "ages": [
+    "Village",
+    "Tribe",
+    "Empire",
+    "Great Empire",
+    "Ancient"
+  ],
+  "rulers": {
+    "titles": [
+      "Zul",
+      "High Priest",
+      "Warlord",
+      "Matriarch"
+    ],
+    "names": [
+      "Zul'teka",
+      "Vash'ara",
+      "Ronkesh",
+      "Ama'zuri",
+      "Kel'tabo",
+      "Nyaruzi",
+      "Jin'kora",
+      "Mak'ara",
+      "Oduyo",
+      "Zenthari"
+    ],
+    "houses": [
+      "Tribe of the Serpent",
+      "Tribe of the Jaguar",
+      "Tribe of the Bat",
+      "Tribe of the Raptor",
+      "Tribe of the Moon",
+      "Tribe of the Stone",
+      "Tribe of the River",
+      "Tribe of the Skull"
+    ]
+  },
+  "traits": [
+    {
+      "name": "Regeneration",
+      "source": "race",
+      "description": "Trolls regenerate wounds in battle; magical fire and hexes halt it for a time.",
+      "effects": [
+        {
+          "type": "regeneration",
+          "percent": 4
+        }
+      ]
+    }
+  ],
+  "sacredCreature": {
+    "id": "ancient-serpent",
+    "name": "Ancient Serpent",
+    "description": "A feathered serpent longer than a causeway, scales like green jade.",
+    "habitat": "Jungle rivers and temple ruins",
+    "diet": "carnivore",
+    "size": "huge",
+    "lifespanYears": 200,
+    "temperament": "guardian",
+    "rarity": "legendary",
+    "maxHealth": 700,
+    "speed": 3000,
+    "herd": {
+      "min": 1,
+      "max": 1
+    },
+    "herdsPer128": 1,
+    "terrain": [
+      "jungle",
+      "swamp",
+      "forest",
+      "grassland"
+    ],
+    "culturalSignificance": "The oldest spirit god in serpent form; killing it shames every troll tribe.",
+    "tags": [
+      "creature"
+    ],
+    "movement": "ground",
+    "sacredTo": "trolls",
+    "leash": 10,
+    "combat": {
+      "attack": 30,
+      "damageType": "pierce",
+      "range": 1.3,
+      "cooldownSeconds": 1.6,
+      "armor": 5,
+      "magicResist": 20
+    },
+    "aggroRange": 3
+  }
+}

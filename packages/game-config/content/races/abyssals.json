@@ -1,0 +1,362 @@
+{
+  "race": "abyssals",
+  "racialResource": "void-fragments",
+  "adjective": "abyssal",
+  "buildings": {
+    "town-hall": [
+      "Impossible Citadel",
+      "A citadel larger inside than out; trains voidservants and riftscouts and stores every good.",
+      "Twisting stone citadel whose towers lean at wrong angles"
+    ],
+    "house": [
+      "Folded Dwelling",
+      "A home folded into a small space; raises your population limit.",
+      "Small stone hut that seems too deep to be real"
+    ],
+    "farm": [
+      "Dream Garden",
+      "Strange gardens that grow in the dark.",
+      "Plots of pale glowing fungus and vines"
+    ],
+    "lumber-camp": [
+      "Hollow Grove",
+      "Voidservants harvest timber from warped trees.",
+      "Grove of twisted grey trees"
+    ],
+    "quarry": [
+      "Shard Quarry",
+      "Stone that does not quite fit the world is cut here.",
+      "Quarry where blocks hover slightly"
+    ],
+    "mine": [
+      "Fracture Mine",
+      "Ore is drawn through cracks in reality.",
+      "Shaft in a glowing purple fracture"
+    ],
+    "warehouse": [
+      "Pocket Vault",
+      "Space folded for storage; raises storage limits.",
+      "Small vault door opening onto a vast dark room"
+    ],
+    "well": [
+      "Still Pool",
+      "A pool of water that reflects other skies.",
+      "Black pool with stars in its reflection"
+    ],
+    "barracks": [
+      "Hall of Echoes",
+      "Trains void knights, null guards and the echo guard.",
+      "Hall whose pillars repeat into darkness"
+    ],
+    "watchtower": [
+      "Seeing Eye",
+      "A floating eye-tower that extends sight and territory.",
+      "Floating stone ring with a glowing eye"
+    ],
+    "archery-range": [
+      "Shard Range",
+      "Trains shard-throwers.",
+      "Range where targets drift in the air"
+    ],
+    "stables": [
+      "Rift Pens",
+      "Breeds rift-beasts for riders and trains skimmer riders.",
+      "Pens of crooked stone and shifting light"
+    ],
+    "mage-tower": [
+      "Mind Spire",
+      "Mind sorcerers gather mana; trains sorcerers and dreamweavers.",
+      "Spire coiling like a seashell"
+    ],
+    "palisade": [
+      "Distortion Fence",
+      "A fence that bends the eye; drag to build a line.",
+      "Twisting dark stakes"
+    ],
+    "stone-wall": [
+      "Wall of Angles",
+      "Impossible stone; drag to build a line.",
+      "Wall of skewed, impossible stones"
+    ],
+    "gate": [
+      "Fold Gate",
+      "A gate that lets your people step through; can be locked.",
+      "Gate framing a purple shimmer"
+    ],
+    "guard-tower": [
+      "Void Tower",
+      "Tower that fires shards of void at enemies.",
+      "Floating tower with a dark orb"
+    ],
+    "siege-workshop": [
+      "Rift Forge",
+      "Builds rams and void throwers.",
+      "Workshop around a humming rift"
+    ],
+    "blacksmith": [
+      "Null Forge",
+      "Smiths forge blades that cut reality.",
+      "Forge with a cold black fire"
+    ],
+    "basilica": [
+      "Temple of the Nameless",
+      "Temple of the Nameless Primordials; gathers Void Fragments and mana.",
+      "Temple whose roof hangs unsupported in the air"
+    ],
+    "royal-court": [
+      "Conclave of Transcendence",
+      "Where seekers debate forbidden knowledge; yields Void Fragments.",
+      "Circular chamber with floating seats"
+    ],
+    "marketplace": [
+      "Bazaar of Elsewhere",
+      "Goods from strange places; enables trade.",
+      "Market of stalls hanging in mid-air"
+    ]
+  },
+  "units": {
+    "worker": [
+      "Voidservant",
+      "Silent servants who gather and build."
+    ],
+    "scout": [
+      "Riftscout",
+      "A scout who slips between places."
+    ],
+    "militia": [
+      "Void Initiate",
+      "Lightly armoured initiate of the void."
+    ],
+    "man-at-arms": [
+      "Void Knight",
+      "Armoured knight with a blade of darkness."
+    ],
+    "pikeman": [
+      "Null Lancer",
+      "Long lances that pin charging foes."
+    ],
+    "shieldbearer": [
+      "Null Guard",
+      "Bearer of a shield that swallows arrows."
+    ],
+    "longbowman": [
+      "Shard Thrower",
+      "Hurls splinters of broken reality."
+    ],
+    "knight": [
+      "Rift Rider",
+      "A rider on a beast from elsewhere."
+    ],
+    "crownshadow": [
+      "Phase Assassin",
+      "Steps out of nowhere to strike."
+    ],
+    "battle-mage": [
+      "Mind Sorcerer",
+      "Shatters minds with void bolts."
+    ],
+    "healer": [
+      "Dreamweaver",
+      "Mends wounds by rewriting what happened."
+    ],
+    "amethyst-guard": [
+      "Echo Guard",
+      "Elite guards who exist in several places at once."
+    ],
+    "griffin-knight": [
+      "Rift Skimmer",
+      "A rider on a floating eldritch beast."
+    ],
+    "battering-ram": [
+      "Void Ram",
+      "A ram that weakens what it strikes."
+    ],
+    "catapult": [
+      "Void Thrower",
+      "Hurls fragments of the void."
+    ]
+  },
+  "unitStats": {
+    "battle-mage": {
+      "attack": 20
+    }
+  },
+  "spells": {
+    "blessing": {
+      "name": "Unwound Wounds",
+      "school": "time",
+      "description": "Recent wounds simply un-happen.",
+      "limits": "Heals only your living units; cannot raise the fallen or mend buildings."
+    },
+    "arcane-volley": {
+      "name": "Void Collapse",
+      "school": "void",
+      "description": "Space collapses on enemies in the area.",
+      "limits": "Needs a mind spire or mind sorcerer nearby; magic resistance blunts it."
+    },
+    "ward": {
+      "name": "Displacement",
+      "school": "space",
+      "description": "Your units are never quite where they are struck.",
+      "limits": "Brief, and covers only units inside the circle when cast."
+    },
+    "golden-harvest": {
+      "name": "Dream Bloom",
+      "school": "dreams",
+      "description": "The gardens grow as if more time had passed.",
+      "limits": "Only your gardens; dormant fields stay dormant."
+    }
+  },
+  "crops": {
+    "wheat": [
+      "Dreamcap",
+      "Pale fungus that grows best in warm seasons."
+    ],
+    "turnips": [
+      "Voidroot",
+      "Roots that grow regardless of season."
+    ]
+  },
+  "research": {
+    "patron-rites": [
+      "Unwinding",
+      "Dreamweavers learn to unwind wounds."
+    ],
+    "arcane-studies": [
+      "Void Studies",
+      "Mind sorcerers learn the collapse."
+    ],
+    "royal-charters": [
+      "Echo Training",
+      "Echoes of past drills speed training."
+    ],
+    "seven-rivers-ward": [
+      "Displacement",
+      "Seekers learn to displace."
+    ],
+    "harvest-rite": [
+      "Dream Bloom",
+      "Seekers learn the dream bloom."
+    ],
+    "chivalric-orders": [
+      "Rift Taming",
+      "Riders master their rift-beasts."
+    ]
+  },
+  "ages": [
+    "Rift",
+    "Fracture",
+    "Dominion",
+    "Transcendent Realm",
+    "Beyond"
+  ],
+  "rulers": {
+    "titles": [
+      "Voidlord",
+      "Seer",
+      "Archseeker",
+      "Nameless One"
+    ],
+    "names": [
+      "Xal'theon",
+      "Vorithra",
+      "Nyx'ael",
+      "Zethra",
+      "Ul'mora",
+      "Ka'thris",
+      "Ozzareth",
+      "Ylith",
+      "Qa'vorn",
+      "Sethyx"
+    ],
+    "houses": [
+      "Conclave of Echoes",
+      "Conclave of Stars",
+      "Conclave of Dreams",
+      "Conclave of Hours",
+      "Conclave of Silence",
+      "Conclave of Fractures",
+      "Conclave of Depths",
+      "Conclave of the Fold"
+    ]
+  },
+  "traits": [
+    {
+      "name": "Reality Distortion",
+      "source": "race",
+      "description": "Abyssals bend local reality: spells cost less and their units slip across the land faster, though their forms are fragile.",
+      "effects": [
+        {
+          "type": "spell-cost",
+          "percent": -20
+        },
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry",
+            "cavalry",
+            "ranged",
+            "caster",
+            "flying"
+          ],
+          "stat": "speed",
+          "amount": 200
+        },
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry"
+          ],
+          "stat": "maxHealth",
+          "amount": -10
+        }
+      ]
+    }
+  ],
+  "sacredCreature": {
+    "id": "astral-leviathan",
+    "name": "Astral Leviathan",
+    "description": "A vast translucent creature that swims through the air as if it were the sea.",
+    "habitat": "Rift skies and floating ruins",
+    "diet": "carnivore",
+    "size": "huge",
+    "lifespanYears": 200,
+    "temperament": "guardian",
+    "rarity": "legendary",
+    "maxHealth": 700,
+    "speed": 2600,
+    "herd": {
+      "min": 1,
+      "max": 1
+    },
+    "herdsPer128": 1,
+    "terrain": [
+      "grassland",
+      "hills",
+      "mountains",
+      "desert",
+      "snow",
+      "volcanic",
+      "ashlands",
+      "forest",
+      "swamp"
+    ],
+    "culturalSignificance": "The dream of the Nameless Primordials; slaying it shames every abyssal.",
+    "tags": [
+      "creature",
+      "flying"
+    ],
+    "movement": "flying",
+    "sacredTo": "abyssals",
+    "leash": 10,
+    "combat": {
+      "attack": 30,
+      "damageType": "magic",
+      "range": 1.3,
+      "cooldownSeconds": 1.6,
+      "armor": 5,
+      "magicResist": 20
+    },
+    "aggroRange": 3
+  }
+}

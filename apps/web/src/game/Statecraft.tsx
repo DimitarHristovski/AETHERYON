@@ -14,6 +14,7 @@ import {
   type GameSession,
 } from "@aetheryon/simulation";
 import { useGameUi, type KingdomView, type PoliticsSnapshot } from "./store";
+import { KingdomTraits, kingdomLabel } from "./KingdomPicker";
 import { actionButton, resName } from "./ui";
 
 /** Everything the diplomacy and kingdom screens show, read from the simulation. */
@@ -286,14 +287,18 @@ function KingdomCard({
   );
 }
 
-export function KingdomScreen({ run, onClose }: { run: (c: Command, success: string) => void; onClose: () => void }) {
+export function KingdomScreen({ run, onClose, kingdom }: { run: (c: Command, success: string) => void; onClose: () => void; kingdom: string }) {
   const politics = useGameUi((s) => s.economy?.politics);
   if (!politics) return null;
   return (
     <Modal title="Kingdom" onClose={onClose}>
       <p className="mt-1 text-sm text-parchment-dim">
-        {politics.me.label} · reputation {politics.me.reputation}/100
+        {kingdomLabel(kingdom)} · {politics.me.label} · reputation {politics.me.reputation}/100
       </p>
+      <section className="frame mt-3 p-3" aria-label="Traits">
+        <h3 className="font-display text-xs tracking-widest text-bronze uppercase">Traits</h3>
+        <KingdomTraits slug={kingdom} />
+      </section>
       <section className="mt-4 grid gap-4 md:grid-cols-2">
         <div className="frame p-3">
           <h3 className="font-display text-xs tracking-widest text-bronze uppercase">Treasury per minute</h3>

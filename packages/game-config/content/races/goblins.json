@@ -1,0 +1,359 @@
+{
+  "race": "goblins",
+  "racialResource": "alchemical-essence",
+  "adjective": "goblin",
+  "buildings": {
+    "town-hall": [
+      "Guildhall",
+      "Headquarters of the Merchant Compact; trains scrappers and runners and stores every good.",
+      "Crooked tall timber guildhall held together with charms"
+    ],
+    "house": [
+      "Warren",
+      "A crowded goblin warren; raises your population limit.",
+      "Stacked crooked rooms with many little chimneys"
+    ],
+    "farm": [
+      "Mushroom Patch",
+      "Damp patches of fast-growing fungi.",
+      "Plots of giant mushrooms under awnings"
+    ],
+    "lumber-camp": [
+      "Chopper Yard",
+      "Scrappers chop and haul timber.",
+      "Messy yard of half-cut logs"
+    ],
+    "quarry": [
+      "Rock Crusher",
+      "A rattling contraption that cracks stone.",
+      "Clanking machine beside a rock pile"
+    ],
+    "mine": [
+      "Treasure Dig",
+      "Diggers hunt ore and shiny things.",
+      "Crooked shaft with a crane and buckets"
+    ],
+    "warehouse": [
+      "Hoard Shed",
+      "Raises storage limits.",
+      "Overstuffed shed with patched roof"
+    ],
+    "well": [
+      "Pump Well",
+      "A clattering pump for water.",
+      "Iron pump with a dripping spout"
+    ],
+    "barracks": [
+      "Scrap Barracks",
+      "Trains cutthroats, bruisers and the guild's elite.",
+      "Ramshackle hall with a training dummy yard"
+    ],
+    "watchtower": [
+      "Spy Tower",
+      "A rickety lookout that extends sight and territory.",
+      "Leaning tower with a spyglass"
+    ],
+    "archery-range": [
+      "Potion Range",
+      "Trains potion slingers.",
+      "Range scattered with broken flasks"
+    ],
+    "stables": [
+      "Critter Pens",
+      "Raises war-critters and trains glider riders.",
+      "Pens of giant lizards and boars"
+    ],
+    "mage-tower": [
+      "Alchemy Lab",
+      "Alchemists brew mana; trains hexers and tonic-brewers.",
+      "Tower of bubbling vats and pipes"
+    ],
+    "palisade": [
+      "Junk Wall",
+      "Scrap and stakes; drag to build a line.",
+      "Pile of planks, scrap and spikes"
+    ],
+    "stone-wall": [
+      "Brick Wall",
+      "Charm-bound brick wall; drag to build a line.",
+      "Uneven brick wall with charms hung on it"
+    ],
+    "gate": [
+      "Clockwork Gate",
+      "A gate that only opens for goblins; can be locked.",
+      "Gate full of gears and locks"
+    ],
+    "guard-tower": [
+      "Flask Tower",
+      "Tower that hurls bottled trouble at enemies.",
+      "Tower with a flask-throwing arm"
+    ],
+    "siege-workshop": [
+      "Contraption Shop",
+      "Builds rams and boom-slingers.",
+      "Workshop overflowing with machines"
+    ],
+    "blacksmith": [
+      "Tinker Forge",
+      "Smiths improve blades and armour.",
+      "Forge with too many tools"
+    ],
+    "basilica": [
+      "Shrine of the Trickster",
+      "Shrine of the Laughing Trickster; gathers Alchemical Essence and mana.",
+      "Crooked shrine with a grinning idol"
+    ],
+    "royal-court": [
+      "Compact Exchange",
+      "Where the guilds bargain; yields Alchemical Essence.",
+      "Noisy hall of counters and ledgers"
+    ],
+    "marketplace": [
+      "Grand Bazaar",
+      "Everything is for sale; enables trade.",
+      "Enchanted market of stacked stalls"
+    ]
+  },
+  "units": {
+    "worker": [
+      "Scrapper",
+      "Scrappers gather, dig and build — quickly, if not neatly."
+    ],
+    "scout": [
+      "Runner",
+      "A quick goblin who scouts and spies."
+    ],
+    "militia": [
+      "Cutthroat",
+      "Small fighter with a sharp knife."
+    ],
+    "man-at-arms": [
+      "Hobgoblin Bruiser",
+      "A big hobgoblin with a heavy club."
+    ],
+    "pikeman": [
+      "Prodder",
+      "Goblins with long prodding spears."
+    ],
+    "shieldbearer": [
+      "Pot-Lid Guard",
+      "Goblin behind a big iron pot-lid."
+    ],
+    "longbowman": [
+      "Potion Slinger",
+      "Hurls explosive flasks."
+    ],
+    "knight": [
+      "Boar Rider",
+      "A goblin on a charging boar."
+    ],
+    "crownshadow": [
+      "Ambusher",
+      "Hides and strikes by surprise."
+    ],
+    "battle-mage": [
+      "Hexer",
+      "Throws curses and illusions."
+    ],
+    "healer": [
+      "Tonic Brewer",
+      "Heals with questionable tonics."
+    ],
+    "amethyst-guard": [
+      "Guild Enforcer",
+      "Heavily armoured goblin elite."
+    ],
+    "griffin-knight": [
+      "Glider Rider",
+      "A goblin on a giant glider lizard."
+    ],
+    "battering-ram": [
+      "Boom Ram",
+      "A ram with a powder charge."
+    ],
+    "catapult": [
+      "Boom-Slinger",
+      "Hurls bombs over walls."
+    ]
+  },
+  "unitStats": {
+    "man-at-arms": {
+      "maxHealth": 180
+    },
+    "longbowman": {
+      "damageType": "crush",
+      "attack": 10,
+      "range": 5
+    },
+    "catapult": {
+      "attack": 50
+    }
+  },
+  "spells": {
+    "blessing": {
+      "name": "Bubbly Tonic",
+      "school": "alchemy",
+      "description": "A cloud of healing tonic mends your people.",
+      "limits": "Heals only your living units; cannot raise the fallen or mend buildings."
+    },
+    "arcane-volley": {
+      "name": "Flask Barrage",
+      "school": "alchemy",
+      "description": "A barrage of explosive flasks bursts among enemies.",
+      "limits": "Needs an alchemy lab or hexer nearby; magic resistance blunts it."
+    },
+    "ward": {
+      "name": "Mirror Charm",
+      "school": "illusion",
+      "description": "Illusory copies draw away part of all damage.",
+      "limits": "Brief, and covers only units inside the circle when cast."
+    },
+    "golden-harvest": {
+      "name": "Growth Potion",
+      "school": "alchemy",
+      "description": "A potion makes the patches grow faster.",
+      "limits": "Only your farms; dormant fields stay dormant."
+    }
+  },
+  "crops": {
+    "wheat": [
+      "Giant Mushrooms",
+      "Fast-growing mushrooms; fond of damp seasons."
+    ],
+    "turnips": [
+      "Rotroot",
+      "Smelly roots that grow in any season."
+    ]
+  },
+  "research": {
+    "patron-rites": [
+      "Tonic Brewing",
+      "Brewers learn the healing tonic."
+    ],
+    "arcane-studies": [
+      "Volatile Alchemy",
+      "Hexers learn the flask barrage."
+    ],
+    "royal-charters": [
+      "Guild Contracts",
+      "Guild contracts speed the training of fighters."
+    ],
+    "seven-rivers-ward": [
+      "Mirror Charms",
+      "Hexers learn the mirror charm."
+    ],
+    "harvest-rite": [
+      "Growth Potions",
+      "Alchemists learn the growth potion."
+    ],
+    "chivalric-orders": [
+      "Boar Wrangling",
+      "Riders learn to steer their boars."
+    ]
+  },
+  "ages": [
+    "Camp",
+    "Guild Town",
+    "Compact",
+    "Grand Compact",
+    "Legendary"
+  ],
+  "rulers": {
+    "titles": [
+      "Guildmaster",
+      "Trade Prince",
+      "Big Boss",
+      "Grand Merchant"
+    ],
+    "names": [
+      "Grizzik",
+      "Nettlewit",
+      "Snagglefoot",
+      "Vixa",
+      "Krobble",
+      "Tinzy",
+      "Gobbrik",
+      "Zazzle",
+      "Fizwick",
+      "Margle"
+    ],
+    "houses": [
+      "Copperpot Guild",
+      "Brightspark Guild",
+      "Greasewick Guild",
+      "Mudfoot Guild",
+      "Goldtooth Guild",
+      "Sparkfuse Guild",
+      "Rustbucket Guild",
+      "Shinygrab Guild"
+    ]
+  },
+  "traits": [
+    {
+      "name": "Magical Ingenuity",
+      "source": "race",
+      "description": "Goblins improvise: they build and train fast and always find gold, though their bodies are frail.",
+      "effects": [
+        {
+          "type": "train-speed",
+          "percent": 20
+        },
+        {
+          "type": "build-speed",
+          "percent": 15
+        },
+        {
+          "type": "gather",
+          "resource": "gold",
+          "percent": 20
+        },
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry"
+          ],
+          "stat": "maxHealth",
+          "amount": -10
+        }
+      ]
+    }
+  ],
+  "sacredCreature": {
+    "id": "golden-fox",
+    "name": "Golden Fox",
+    "description": "A small fox with fur like polished gold that always seems to know where treasure is.",
+    "habitat": "Scrub hills and swamp edges",
+    "diet": "omnivore",
+    "size": "small",
+    "lifespanYears": 20,
+    "temperament": "skittish",
+    "rarity": "legendary",
+    "maxHealth": 60,
+    "speed": 4600,
+    "herd": {
+      "min": 1,
+      "max": 2
+    },
+    "herdsPer128": 1,
+    "terrain": [
+      "grassland",
+      "forest",
+      "hills",
+      "swamp",
+      "desert",
+      "snow"
+    ],
+    "culturalSignificance": "The Laughing Trickster's favourite; killing one shames every goblin.",
+    "tags": [
+      "creature"
+    ],
+    "movement": "ground",
+    "sacredTo": "goblins",
+    "leash": 10,
+    "huntable": true,
+    "yields": {
+      "deposit": "game",
+      "amount": 150
+    }
+  }
+}

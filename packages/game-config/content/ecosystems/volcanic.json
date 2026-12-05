@@ -1,0 +1,229 @@
+{
+  "climate": "volcanic",
+  "name": "Ashen wastes",
+  "description": "Ash plains and lava fields: ash goats, ember beetles, magma lizards, cinder hounds and a fire drake on its hoard.",
+  "creatures": [
+    {
+      "id": "ash-goat",
+      "name": "Ash Goat",
+      "description": "Grey goats that graze the lichen of cooled lava fields.",
+      "habitat": "Ash plains and slopes",
+      "diet": "herbivore",
+      "size": "medium",
+      "lifespanYears": 12,
+      "temperament": "skittish",
+      "rarity": "common",
+      "maxHealth": 60,
+      "speed": 3600,
+      "herd": {
+        "min": 3,
+        "max": 5
+      },
+      "herdsPer128": 4,
+      "terrain": [
+        "ashlands",
+        "hills",
+        "grassland"
+      ],
+      "culturalSignificance": "Its smoked meat feeds forge-workers through the long shifts.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 10,
+      "yields": {
+        "deposit": "game",
+        "amount": 80
+      },
+      "huntable": true
+    },
+    {
+      "id": "ember-beetle",
+      "name": "Ember Beetle",
+      "description": "Hand-sized beetles whose shells glow like coals.",
+      "habitat": "Warm ash and vents",
+      "diet": "herbivore",
+      "size": "small",
+      "lifespanYears": 3,
+      "temperament": "passive",
+      "rarity": "common",
+      "maxHealth": 25,
+      "speed": 1800,
+      "herd": {
+        "min": 2,
+        "max": 4
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "ashlands",
+        "volcanic",
+        "grassland",
+        "hills"
+      ],
+      "culturalSignificance": "Lantern-makers keep them in glass jars.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 6,
+      "yields": {
+        "deposit": "game",
+        "amount": 20
+      },
+      "huntable": true
+    },
+    {
+      "id": "magma-lizard",
+      "name": "Magma Lizard",
+      "description": "A heavy lizard that basks on lava crusts and bites when disturbed.",
+      "habitat": "Lava fields",
+      "diet": "carnivore",
+      "size": "large",
+      "lifespanYears": 40,
+      "temperament": "territorial",
+      "rarity": "common",
+      "maxHealth": 170,
+      "speed": 2200,
+      "herd": {
+        "min": 1,
+        "max": 2
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "volcanic",
+        "ashlands",
+        "hills"
+      ],
+      "culturalSignificance": "Its scales are prized for fire-proof gloves.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 6,
+      "combat": {
+        "attack": 13,
+        "damageType": "slash",
+        "range": 1.1,
+        "cooldownSeconds": 1.6,
+        "armor": 6,
+        "magicResist": 0,
+        "splash": 0
+      },
+      "aggroRange": 2,
+      "yields": {
+        "deposit": "hides",
+        "amount": 40
+      }
+    },
+    {
+      "id": "cinder-hound",
+      "name": "Cinder Hound",
+      "description": "Wild dogs with smouldering coats that hunt in smoke.",
+      "habitat": "Ash plains",
+      "diet": "carnivore",
+      "size": "medium",
+      "lifespanYears": 9,
+      "temperament": "predator",
+      "rarity": "uncommon",
+      "maxHealth": 95,
+      "speed": 4300,
+      "herd": {
+        "min": 3,
+        "max": 4
+      },
+      "herdsPer128": 2,
+      "terrain": [
+        "ashlands",
+        "hills",
+        "grassland"
+      ],
+      "culturalSignificance": "Tamed ones guard infernal and dwarven forges alike.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 12,
+      "combat": {
+        "attack": 11,
+        "damageType": "slash",
+        "range": 1.1,
+        "cooldownSeconds": 1.2,
+        "armor": 1,
+        "magicResist": 0,
+        "splash": 0
+      },
+      "aggroRange": 5,
+      "yields": {
+        "deposit": "hides",
+        "amount": 25
+      }
+    },
+    {
+      "id": "ash-raven",
+      "name": "Ash Raven",
+      "description": "Ravens with soot-black feathers that ride the hot updrafts.",
+      "habitat": "Volcano rims",
+      "diet": "omnivore",
+      "size": "small",
+      "lifespanYears": 20,
+      "temperament": "passive",
+      "rarity": "common",
+      "maxHealth": 20,
+      "speed": 3000,
+      "herd": {
+        "min": 1,
+        "max": 2
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "ashlands",
+        "hills",
+        "volcanic",
+        "grassland"
+      ],
+      "culturalSignificance": "Said to carry messages between the fire spirits.",
+      "tags": [
+        "creature",
+        "flying"
+      ],
+      "leash": 8,
+      "movement": "flying"
+    },
+    {
+      "id": "fire-drake",
+      "name": "Fire Drake",
+      "description": "A wingless red drake sleeping on a hoard of gold beside a lava vent.",
+      "habitat": "Lava vents beside gold",
+      "diet": "carnivore",
+      "size": "huge",
+      "lifespanYears": 400,
+      "temperament": "guardian",
+      "rarity": "legendary",
+      "maxHealth": 1400,
+      "speed": 1600,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 1,
+      "terrain": [
+        "volcanic",
+        "ashlands",
+        "hills",
+        "grassland"
+      ],
+      "culturalSignificance": "Every forge-clan claims an ancestor who stole from one.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 6,
+      "combat": {
+        "attack": 40,
+        "damageType": "magic",
+        "range": 1.6,
+        "cooldownSeconds": 2.0,
+        "armor": 8,
+        "magicResist": 20,
+        "splash": 1.0
+      },
+      "aggroRange": 5,
+      "lairDeposit": "gold"
+    }
+  ]
+}

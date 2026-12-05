@@ -22,7 +22,7 @@ import {
 import { adjacentToRect } from "@aetheryon/pathfinding-engine";
 import { DEPOSITS, DepositId, TerrainId } from "@aetheryon/terrain-engine";
 import { applyRally } from "./military";
-import { ageName, mods } from "./civilization";
+import { ageName, mods, unitUpkeep } from "./civilization";
 import type { GameSession } from "./session";
 
 export const AUTO_ASSIGN_TICKS = 40;
@@ -464,7 +464,8 @@ export function populationSystem(s: GameSession) {
     let workers: Entity[] = [];
     for (const e of s.world.query(Kind, Ownership)) {
       if (s.world.get(e, Ownership)!.player !== p.index || s.world.get(e, Kind)!.category !== "unit" || s.world.has(e, Raider)) continue;
-      perMinute += s.unitDef(e)?.foodPerMinute ?? 0;
+      const def = s.unitDef(e);
+      if (def) perMinute += unitUpkeep(s, p.index, def);
       if (s.world.has(e, Worker)) workers.push(e);
     }
     // Exact integer accounting: owed accumulates per-minute rates each tick.

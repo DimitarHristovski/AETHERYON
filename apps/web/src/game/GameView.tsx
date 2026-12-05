@@ -343,7 +343,7 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
       )}
 
       {screen === "diplomacy" && <DiplomacyScreen run={run} onClose={() => setScreen(null)} />}
-      {screen === "kingdom" && <KingdomScreen run={run} onClose={() => setScreen(null)} />}
+      {screen === "kingdom" && <KingdomScreen run={run} kingdom={player.kingdom} onClose={() => setScreen(null)} />}
 
       {/* Top bar: resources and camera */}
       <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2">

@@ -187,7 +187,8 @@ export const ResearchEffect = z.discriminatedUnion("type", [
     /** Applies to units with any of these tags, or these unit ids. */
     tags: z.array(z.string()).default([]),
     units: z.array(z.string()).default([]),
-    stat: z.enum(["attack", "armor", "magicResist", "maxHealth", "range"]),
+    /** `speed` is in thousandths of a tile per second, like UnitDef.speed. */
+    stat: z.enum(["attack", "armor", "magicResist", "maxHealth", "range", "speed"]),
     amount: z.number(),
   }),
   z.object({ type: z.literal("building-health"), percent: z.number().int() }),
@@ -196,8 +197,27 @@ export const ResearchEffect = z.discriminatedUnion("type", [
   z.object({ type: z.literal("train-speed"), percent: z.number().int() }),
   z.object({ type: z.literal("carry"), amount: z.number().int() }),
   z.object({ type: z.literal("unlock-spell"), spell: id }),
+  /** Units heal this percent of their maximum health every 10 seconds (halted for 10 s after magic damage). */
+  z.object({ type: z.literal("regeneration"), percent: z.number().int().min(1).max(20) }),
+  /** Change to every unit's food upkeep (−100 = units need no food). */
+  z.object({ type: z.literal("upkeep"), percent: z.number().int().min(-100).max(100) }),
+  /** Change to the mana cost of spells. */
+  z.object({ type: z.literal("spell-cost"), percent: z.number().int().min(-75).max(100) }),
+  /** Extra attack, in percent, while a unit is below half health. */
+  z.object({ type: z.literal("wounded-attack"), percent: z.number().int().min(1).max(100) }),
+  /** Change to construction speed. */
+  z.object({ type: z.literal("build-speed"), percent: z.number().int().min(-50).max(100) }),
 ]);
 export type ResearchEffect = z.infer<typeof ResearchEffect>;
+
+/** A permanent bonus of a race (its racial mechanic) or of a kingdom's homeland. */
+export const Trait = z.object({
+  name: z.string(),
+  source: z.enum(["race", "homeland"]),
+  description: z.string().min(10),
+  effects: z.array(ResearchEffect).min(1),
+});
+export type Trait = z.infer<typeof Trait>;
 
 export const ResearchDef = z.object({
   id,
@@ -295,6 +315,9 @@ export type CreatureDef = z.infer<typeof CreatureDef>;
 
 export const Civilization = z.object({
   kingdom: id,
+  /** Display name of the kingdom and its people (from the lore). */
+  name: z.string().default(""),
+  subrace: z.string().default(""),
   /** Lore race slug (humans, elves, …). */
   race: id,
   racialResource: id,
@@ -309,8 +332,10 @@ export const Civilization = z.object({
   ages: z.array(AgeDef).default([]),
   research: z.array(ResearchDef).default([]),
   spells: z.array(SpellDef).default([]),
-  /** Native ecosystem of the homeland. */
-  creatures: z.array(CreatureDef).default([]),
+  /** Permanent racial and homeland bonuses (applied like completed research). */
+  traits: z.array(Trait).default([]),
+  /** The race's sacred creature; it lives wherever this race plays, and killing it shames them. */
+  sacredCreature: CreatureDef.optional(),
   /** Gold per 10 inhabitants per minute at each tax level; high taxes halt natural growth. */
   taxes: z.object({ low: z.number().int().min(0), normal: z.number().int().min(0), high: z.number().int().min(0) }).default({ low: 2, normal: 5, high: 10 }),
   /** Names for AI rulers and their noble houses. */
@@ -334,3 +359,66 @@ export const Civilization = z.object({
     .default({ growthSeconds: 60, growthFoodThreshold: 150, starvationLeaveSeconds: 60 }),
 });
 export type Civilization = z.infer<typeof Civilization>;
+
+/** Native fauna of one climate. Maps spawn the ecosystem of their climate. */
+export const Ecosystem = z.object({
+  climate: z.enum(["temperate", "cold", "arid", "tropical", "volcanic"]),
+  name: z.string(),
+  description: z.string().min(10),
+  creatures: z.array(CreatureDef).min(3),
+});
+export type Ecosystem = z.infer<typeof Ecosystem>;
+
+/** Homeland traits by lore terrain: every kingdom gains the bonus of the land it comes from. */
+export const Homeland = z.object({
+  terrain: id,
+  name: z.string(),
+  description: z.string().min(10),
+  /** Climate suggested for maps of this homeland. */
+  climate: z.enum(["temperate", "cold", "arid", "tropical", "volcanic"]),
+  effects: z.array(ResearchEffect).min(1),
+});
+export type Homeland = z.infer<typeof Homeland>;
+
+const Named = z.tuple([z.string().min(2), z.string().min(10)]);
+const NamedVisual = z.tuple([z.string().min(2), z.string().min(10), z.string().min(10)]);
+
+/**
+ * A race's civilization, written as changes to the template civilization (Valdoria): every
+ * building and unit keeps its role (so rules and AI apply to all races) but is renamed, described
+ * and restyled; units may have different statistics; the racial resource, spells, crops, rulers,
+ * ages, traits and sacred creature are the race's own.
+ */
+export const RaceCivilization = z.object({
+  race: id,
+  racialResource: id,
+  /** Adjective for assets and names (e.g. "dwarven"). */
+  adjective: z.string(),
+  buildings: z.record(id, NamedVisual),
+  units: z.record(id, Named),
+  /** Statistic changes per unit (absolute values replacing the template's). */
+  unitStats: z
+    .record(
+      id,
+      z.object({
+        maxHealth: z.number().int().positive().optional(),
+        speed: z.number().int().positive().optional(),
+        attack: z.number().int().min(0).optional(),
+        armor: z.number().int().min(0).max(40).optional(),
+        magicResist: z.number().int().min(0).max(90).optional(),
+        range: z.number().min(0.5).max(12).optional(),
+        damageType: DamageType.optional(),
+        movement: z.enum(["ground", "flying"]).optional(),
+        tags: z.array(z.string()).optional(),
+      }),
+    )
+    .default({}),
+  spells: z.record(id, z.object({ name: z.string(), school: z.string(), description: z.string().min(10), limits: z.string().min(10) })),
+  crops: z.record(id, Named),
+  research: z.record(id, Named).default({}),
+  ages: z.array(z.string()).length(5),
+  rulers: z.object({ titles: z.array(z.string()).min(1), names: z.array(z.string()).min(4), houses: z.array(z.string()).min(4) }),
+  traits: z.array(Trait).min(1),
+  sacredCreature: CreatureDef,
+});
+export type RaceCivilization = z.infer<typeof RaceCivilization>;

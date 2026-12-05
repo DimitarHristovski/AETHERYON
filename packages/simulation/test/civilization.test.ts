@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { creatureRegistry } from "@aetheryon/game-config";
 import {
   BuildingState,
   CombatState,
@@ -243,8 +244,8 @@ describe("native creatures", () => {
   it("can be hunted by workers for food", () => {
     const g = newGame();
     const c = g.capitalCentre(0);
-    const def = g.players[0]!.civ.creatures.find((x) => x.id === "crownhorn-stag")!;
-    const stag = spawnCreature(g, "valdoria", def, Math.floor(c.x) + 6, Math.floor(c.y), Math.floor(c.x) + 6, Math.floor(c.y));
+    const def = creatureRegistry.get("crownhorn-stag")!;
+    const stag = spawnCreature(g, "temperate", def, Math.floor(c.x) + 6, Math.floor(c.y), Math.floor(c.x) + 6, Math.floor(c.y));
     const hunter = g.world.query(Worker, Ownership).find((e) => g.world.get(e, Ownership)!.player === 0)!;
     expect(g.execute({ type: "hunt", player: 0, units: [hunter], target: stag }).ok).toBe(true);
     seconds(g, 15);
@@ -258,15 +259,15 @@ describe("native creatures", () => {
     const g = newGame();
     const c = g.capitalCentre(0);
     const civ = g.players[0]!.civ;
-    const wolf = spawnCreature(g, "valdoria", civ.creatures.find((x) => x.id === "ashpelt-wolf")!, Math.floor(c.x) + 7, Math.floor(c.y), Math.floor(c.x) + 7, Math.floor(c.y));
-    const stag = spawnCreature(g, "valdoria", civ.creatures.find((x) => x.id === "crownhorn-stag")!, Math.floor(c.x) + 7, Math.floor(c.y) + 3, Math.floor(c.x) + 7, Math.floor(c.y) + 3);
+    const wolf = spawnCreature(g, "temperate", creatureRegistry.get("ashpelt-wolf")!, Math.floor(c.x) + 7, Math.floor(c.y), Math.floor(c.x) + 7, Math.floor(c.y));
+    const stag = spawnCreature(g, "temperate", creatureRegistry.get("crownhorn-stag")!, Math.floor(c.x) + 7, Math.floor(c.y) + 3, Math.floor(c.x) + 7, Math.floor(c.y) + 3);
     const soldier = g.spawnUnit(0, "man-at-arms", Math.floor(c.x) + 5.5, Math.floor(c.y) + 1.5);
     seconds(g, 30);
     expect(g.world.isAlive(wolf)).toBe(false);
     expect(g.world.isAlive(stag)).toBe(true);
     expect(g.world.get(soldier, CombatState)!.target).not.toBe(stag);
 
-    const griffin = spawnCreature(g, "valdoria", civ.creatures.find((x) => x.id === "golden-griffin")!, Math.floor(c.x) + 8, Math.floor(c.y) - 3, Math.floor(c.x) + 8, Math.floor(c.y) - 3);
+    const griffin = spawnCreature(g, "temperate", civ.sacredCreature!, Math.floor(c.x) + 8, Math.floor(c.y) - 3, Math.floor(c.x) + 8, Math.floor(c.y) - 3);
     const ri = g.players[0]!.resources["royal-influence"]!;
     g.world.get(griffin, Health)!.current = 1;
     g.execute({ type: "order", player: 0, units: [soldier], order: "attack", target: griffin });

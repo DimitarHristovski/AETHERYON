@@ -1,0 +1,227 @@
+{
+  "climate": "cold",
+  "name": "Frozen north",
+  "description": "Taiga, snowfields and ice-bound peaks: caribou, musk oxen, snow hares, ice wolves and frost wyrms in their caves.",
+  "creatures": [
+    {
+      "id": "frostmane-caribou",
+      "name": "Frostmane Caribou",
+      "description": "Great-antlered caribou that migrate in long columns across the snow.",
+      "habitat": "Snowfields and taiga",
+      "diet": "herbivore",
+      "size": "large",
+      "lifespanYears": 15,
+      "temperament": "skittish",
+      "rarity": "common",
+      "maxHealth": 90,
+      "speed": 3800,
+      "herd": {
+        "min": 3,
+        "max": 6
+      },
+      "herdsPer128": 4,
+      "terrain": [
+        "snow",
+        "grassland",
+        "forest"
+      ],
+      "culturalSignificance": "Northern peoples measure wealth in caribou herds.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 12,
+      "yields": {
+        "deposit": "game",
+        "amount": 130
+      },
+      "huntable": true
+    },
+    {
+      "id": "musk-ox",
+      "name": "Shaggy Musk Ox",
+      "description": "Heavy-coated oxen that form a ring of horns when threatened.",
+      "habitat": "Tundra and hills",
+      "diet": "herbivore",
+      "size": "large",
+      "lifespanYears": 20,
+      "temperament": "territorial",
+      "rarity": "common",
+      "maxHealth": 170,
+      "speed": 2400,
+      "herd": {
+        "min": 2,
+        "max": 4
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "snow",
+        "hills",
+        "grassland"
+      ],
+      "culturalSignificance": "Its wool is woven into the warmest cloaks of the north.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 6,
+      "combat": {
+        "attack": 10,
+        "damageType": "crush",
+        "range": 1.1,
+        "cooldownSeconds": 1.8,
+        "armor": 3,
+        "magicResist": 0,
+        "splash": 0
+      },
+      "aggroRange": 2,
+      "yields": {
+        "deposit": "hides",
+        "amount": 45
+      }
+    },
+    {
+      "id": "snow-hare",
+      "name": "Snow Hare",
+      "description": "White hares that vanish against the snow.",
+      "habitat": "Snowfields and forest edges",
+      "diet": "herbivore",
+      "size": "small",
+      "lifespanYears": 5,
+      "temperament": "skittish",
+      "rarity": "common",
+      "maxHealth": 25,
+      "speed": 4400,
+      "herd": {
+        "min": 2,
+        "max": 4
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "snow",
+        "forest",
+        "grassland"
+      ],
+      "culturalSignificance": "Trappers' first prey and children's first hunt.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 8,
+      "yields": {
+        "deposit": "game",
+        "amount": 30
+      },
+      "huntable": true
+    },
+    {
+      "id": "ice-wolf",
+      "name": "Ice Wolf",
+      "description": "Pale wolves with frost-rimed fur that hunt in long winter nights.",
+      "habitat": "Taiga and hills",
+      "diet": "carnivore",
+      "size": "medium",
+      "lifespanYears": 10,
+      "temperament": "predator",
+      "rarity": "uncommon",
+      "maxHealth": 100,
+      "speed": 4300,
+      "herd": {
+        "min": 3,
+        "max": 5
+      },
+      "herdsPer128": 2,
+      "terrain": [
+        "snow",
+        "forest",
+        "hills"
+      ],
+      "culturalSignificance": "Its howl is said to call the first blizzard of winter.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 12,
+      "combat": {
+        "attack": 11,
+        "damageType": "slash",
+        "range": 1.1,
+        "cooldownSeconds": 1.2,
+        "armor": 1,
+        "magicResist": 0,
+        "splash": 0
+      },
+      "aggroRange": 5,
+      "yields": {
+        "deposit": "hides",
+        "amount": 25
+      }
+    },
+    {
+      "id": "snow-owl",
+      "name": "Snow Owl",
+      "description": "Silent white owls that watch from the pines.",
+      "habitat": "Pine forests",
+      "diet": "carnivore",
+      "size": "small",
+      "lifespanYears": 15,
+      "temperament": "passive",
+      "rarity": "common",
+      "maxHealth": 20,
+      "speed": 2600,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "forest",
+        "snow",
+        "grassland"
+      ],
+      "culturalSignificance": "An omen of wisdom and of a long winter.",
+      "tags": [
+        "creature",
+        "flying"
+      ],
+      "leash": 8,
+      "movement": "flying"
+    },
+    {
+      "id": "frost-wyrm",
+      "name": "Frost Wyrm",
+      "description": "A wingless dragon of ice that sleeps coiled around old silver veins.",
+      "habitat": "Ice caves beside ore",
+      "diet": "carnivore",
+      "size": "huge",
+      "lifespanYears": 700,
+      "temperament": "guardian",
+      "rarity": "legendary",
+      "maxHealth": 1400,
+      "speed": 1500,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 1,
+      "terrain": [
+        "snow",
+        "hills",
+        "mountains",
+        "grassland"
+      ],
+      "culturalSignificance": "Northern sagas end with a frost wyrm slain or a hero frozen.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 6,
+      "combat": {
+        "attack": 38,
+        "damageType": "magic",
+        "range": 1.6,
+        "cooldownSeconds": 2.0,
+        "armor": 8,
+        "magicResist": 20,
+        "splash": 1.0
+      },
+      "aggroRange": 5,
+      "lairDeposit": "iron"
+    }
+  ]
+}

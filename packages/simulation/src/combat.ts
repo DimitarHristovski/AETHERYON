@@ -131,14 +131,17 @@ function reachDistance(s: GameSession, x: number, y: number, target: Entity): nu
   return Math.max(0, Math.hypot(p.x / 1000 - x, p.y / 1000 - y) - UNIT_RADIUS);
 }
 
-export function applyDamage(s: GameSession, target: Entity, amount: number, attackerPlayer: number) {
+export function applyDamage(s: GameSession, target: Entity, amount: number, attackerPlayer: number, damageType?: string) {
   const hp = s.world.get(target, Health);
   if (!hp || hp.current <= 0) return;
   const ward = s.world.has(target, Footprint) ? wardPercent(s, target) : 0;
   if (ward > 0) amount = Math.max(1, Math.floor((amount * (100 - ward)) / 100));
   hp.current -= amount;
   const cs = s.world.get(target, CombatState);
-  if (cs) cs.lastHit = s.tick;
+  if (cs) {
+    cs.lastHit = s.tick;
+    if (damageType === "magic") cs.magicHit = s.tick;
+  }
   s.world.add(target, LastAttacker, { player: attackerPlayer, tick: s.tick });
   const owner = s.world.get(target, Ownership)!.player;
   if (owner !== NATURE && isSeat(s, target) && hp.current <= hp.max / 4 && hp.current + amount > hp.max / 4) {
@@ -268,7 +271,10 @@ function attack(s: GameSession, e: Entity, c: Combat, cs: CombatState, me: numbe
   const target = cs.target!;
   cs.cooldown = Math.max(1, Math.round(c.cooldownSeconds * s.ticksPerSecond));
   cs.lastHit = s.tick;
-  let dmg = computeDamage(s, c, target);
+  // Rage: wounded units of some races strike harder.
+  const hp = s.world.get(e, Health);
+  const rage = me >= 0 && s.players[me] && hp && hp.current * 2 < hp.max ? mods(s.players[me]!).woundedAttack : 0;
+  let dmg = computeDamage(s, rage > 0 ? { ...c, attack: Math.floor((c.attack * (100 + rage)) / 100) } : c, target);
   if (s.rng.next() < CRIT_CHANCE) dmg = Math.floor((dmg * CRIT_PERCENT) / 100);
   if (c.projectileSpeed) {
     const p = s.world.get(e, Position)!;
@@ -291,7 +297,7 @@ function attack(s: GameSession, e: Entity, c: Combat, cs: CombatState, me: numbe
     });
     return;
   }
-  applyDamage(s, target, dmg, me);
+  applyDamage(s, target, dmg, me, c.damageType);
 }
 
 function heal(s: GameSession, e: Entity, c: Combat, x: number, y: number, me: number, cs: CombatState, hash: SpatialHash) {
@@ -387,7 +393,7 @@ export function projectileSystem(s: GameSession) {
       continue;
     }
     // Impact.
-    if (alive) applyDamage(s, p.target, p.damage, p.owner);
+    if (alive) applyDamage(s, p.target, p.damage, p.owner, p.damageType);
     if (p.splash > 0) {
       const r = p.splash;
       for (const e of world.query(Health, Ownership, Position)) {
@@ -395,7 +401,7 @@ export function projectileSystem(s: GameSession) {
         const q = world.get(e, Position)!;
         if (Math.hypot(q.x - p.tx, q.y - p.ty) / 1000 > r) continue;
         const dmg = computeDamage(s, { attack: Math.floor(p.damage / 2), damageType: p.damageType as Combat["damageType"], bonus: p.bonus }, e);
-        applyDamage(s, e, dmg, p.owner);
+        applyDamage(s, e, dmg, p.owner, p.damageType);
       }
     }
     world.destroy(pe);

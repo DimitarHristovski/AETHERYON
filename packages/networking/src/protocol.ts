@@ -10,6 +10,7 @@
  * replays it.
  */
 import { z } from "zod";
+import { pickRivals } from "@aetheryon/game-config";
 import type { Command, GameSetup, LoggedCommand } from "@aetheryon/simulation";
 
 export const PROTOCOL_VERSION = 1;
@@ -30,6 +31,8 @@ export const roomSettingsSchema = z.object({
   climate: z.enum(["temperate", "cold", "arid", "tropical", "volcanic"]),
   abundance: z.enum(["scarce", "normal", "rich"]),
   aiRivals: z.number().int().min(0).max(3),
+  /** AI kingdoms: of the host's race, or drawn from every race. */
+  rivals: z.enum(["same", "mixed"]).default("mixed"),
   difficulty: z.enum(["easy", "normal", "hard"]),
   aggression: z.enum(["passive", "balanced", "aggressive"]),
   sandbox: z.boolean(),
@@ -43,6 +46,7 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   climate: "temperate",
   abundance: "normal",
   aiRivals: 0,
+  rivals: "mixed",
   difficulty: "normal",
   aggression: "balanced",
   sandbox: true,
@@ -94,7 +98,7 @@ export function buildSetup(settings: RoomSettings, seats: readonly { kingdom: st
     diplomacy: { startAtWar: settings.startAtWar },
     players: [
       ...seats.map((s) => ({ kingdom: s.kingdom, controller: "human" as const })),
-      ...Array.from({ length: settings.aiRivals }, () => ({ kingdom: seats[0]?.kingdom ?? "valdoria", controller: "ai" as const })),
+      ...pickRivals(settings.seed, settings.aiRivals, settings.rivals, seats.map((s) => s.kingdom)).map((kingdom) => ({ kingdom, controller: "ai" as const })),
     ],
   };
 }

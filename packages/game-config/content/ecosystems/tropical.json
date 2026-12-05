@@ -1,0 +1,227 @@
+{
+  "climate": "tropical",
+  "name": "Tropical wilds",
+  "description": "Jungle, swamp and reef coasts: tapirs, river turtles, jaguars, crocodiles, bright parrots and an ancient basilisk in the ruins.",
+  "creatures": [
+    {
+      "id": "jungle-tapir",
+      "name": "Jungle Tapir",
+      "description": "Shy, heavy-bodied tapirs that browse along jungle streams.",
+      "habitat": "Jungle streams",
+      "diet": "herbivore",
+      "size": "large",
+      "lifespanYears": 25,
+      "temperament": "skittish",
+      "rarity": "common",
+      "maxHealth": 110,
+      "speed": 3000,
+      "herd": {
+        "min": 2,
+        "max": 4
+      },
+      "herdsPer128": 4,
+      "terrain": [
+        "jungle",
+        "forest",
+        "swamp",
+        "grassland"
+      ],
+      "culturalSignificance": "Hunted for feasts at the turning of the rains.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 10,
+      "yields": {
+        "deposit": "game",
+        "amount": 140
+      },
+      "huntable": true
+    },
+    {
+      "id": "river-turtle",
+      "name": "Giant River Turtle",
+      "description": "Slow turtles as wide as a cart wheel.",
+      "habitat": "Riverbanks and swamps",
+      "diet": "herbivore",
+      "size": "medium",
+      "lifespanYears": 80,
+      "temperament": "passive",
+      "rarity": "common",
+      "maxHealth": 90,
+      "speed": 1200,
+      "herd": {
+        "min": 1,
+        "max": 3
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "swamp",
+        "beach",
+        "grassland"
+      ],
+      "culturalSignificance": "Their shells roof the shrines of river villages.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 6,
+      "yields": {
+        "deposit": "game",
+        "amount": 80
+      },
+      "huntable": true
+    },
+    {
+      "id": "shadow-jaguar",
+      "name": "Shadow Jaguar",
+      "description": "A black-spotted jaguar that hunts from the canopy.",
+      "habitat": "Deep jungle",
+      "diet": "carnivore",
+      "size": "medium",
+      "lifespanYears": 14,
+      "temperament": "predator",
+      "rarity": "uncommon",
+      "maxHealth": 110,
+      "speed": 4600,
+      "herd": {
+        "min": 1,
+        "max": 2
+      },
+      "herdsPer128": 2,
+      "terrain": [
+        "jungle",
+        "forest"
+      ],
+      "culturalSignificance": "Warriors wear its pelt only after a duel.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 12,
+      "combat": {
+        "attack": 13,
+        "damageType": "slash",
+        "range": 1.1,
+        "cooldownSeconds": 1.1,
+        "armor": 1,
+        "magicResist": 0,
+        "splash": 0
+      },
+      "aggroRange": 5,
+      "yields": {
+        "deposit": "hides",
+        "amount": 30
+      }
+    },
+    {
+      "id": "swamp-crocodile",
+      "name": "Swamp Crocodile",
+      "description": "Armoured crocodiles that lie still as logs in the shallows.",
+      "habitat": "Swamps and river mouths",
+      "diet": "carnivore",
+      "size": "large",
+      "lifespanYears": 60,
+      "temperament": "territorial",
+      "rarity": "common",
+      "maxHealth": 180,
+      "speed": 2200,
+      "herd": {
+        "min": 1,
+        "max": 2
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "swamp",
+        "beach",
+        "jungle"
+      ],
+      "culturalSignificance": "River peoples leave it offerings at every crossing.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 5,
+      "combat": {
+        "attack": 15,
+        "damageType": "pierce",
+        "range": 1.1,
+        "cooldownSeconds": 1.6,
+        "armor": 5,
+        "magicResist": 0,
+        "splash": 0
+      },
+      "aggroRange": 2,
+      "yields": {
+        "deposit": "hides",
+        "amount": 40
+      }
+    },
+    {
+      "id": "rainbow-parrot",
+      "name": "Rainbow Parrot",
+      "description": "Brilliant parrots that mimic every sound of the jungle.",
+      "habitat": "Canopy",
+      "diet": "herbivore",
+      "size": "small",
+      "lifespanYears": 50,
+      "temperament": "passive",
+      "rarity": "common",
+      "maxHealth": 15,
+      "speed": 2800,
+      "herd": {
+        "min": 2,
+        "max": 3
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "jungle",
+        "forest",
+        "grassland"
+      ],
+      "culturalSignificance": "Its feathers crown the masks of the spirit dancers.",
+      "tags": [
+        "creature",
+        "flying"
+      ],
+      "leash": 8,
+      "movement": "flying"
+    },
+    {
+      "id": "ruin-basilisk",
+      "name": "Ruin Basilisk",
+      "description": "An ancient lizard whose glare stiffens flesh, coiled in a ruin over crystal veins.",
+      "habitat": "Temple ruins beside crystals",
+      "diet": "carnivore",
+      "size": "huge",
+      "lifespanYears": 500,
+      "temperament": "guardian",
+      "rarity": "legendary",
+      "maxHealth": 1300,
+      "speed": 1600,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 1,
+      "terrain": [
+        "jungle",
+        "swamp",
+        "grassland",
+        "forest"
+      ],
+      "culturalSignificance": "Its gaze is why the old ruins are full of statues.",
+      "tags": [
+        "creature"
+      ],
+      "leash": 6,
+      "combat": {
+        "attack": 36,
+        "damageType": "magic",
+        "range": 1.6,
+        "cooldownSeconds": 2.0,
+        "armor": 6,
+        "magicResist": 20,
+        "splash": 1.0
+      },
+      "aggroRange": 5,
+      "lairDeposit": "crystal"
+    }
+  ]
+}

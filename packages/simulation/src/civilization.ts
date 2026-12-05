@@ -4,7 +4,7 @@
  * systems never hard-code bonuses.
  */
 import type { AgeDef, Civilization, Combat, ResearchDef, UnitDef } from "@aetheryon/game-config";
-import { BuildingState, Construction, Footprint, Health, Kind, Ownership, ResearchState, type Entity } from "@aetheryon/game-engine";
+import { BuildingState, CombatState, Construction, Footprint, Health, Kind, Ownership, ResearchState, type Entity } from "@aetheryon/game-engine";
 import { storageLimit } from "./economy";
 import type { GameSession, PlayerState } from "./session";
 
@@ -17,19 +17,43 @@ export type Mods = {
   trainSpeed: number;
   carry: number;
   spells: Set<string>;
-  /** Per unit id: stat bonuses from research. */
-  unit: Map<string, { attack: number; armor: number; magicResist: number; maxHealth: number; range: number }>;
+  /** Percent of max health regained every 10 s (racial regeneration). */
+  regeneration: number;
+  /** Percent change to food upkeep (−100 = none). */
+  upkeep: number;
+  /** Percent change to spell mana costs. */
+  spellCost: number;
+  /** Extra attack percent while below half health (rage). */
+  woundedAttack: number;
+  /** Percent change to construction speed. */
+  buildSpeed: number;
+  /** Per unit id: stat bonuses from research and traits. */
+  unit: Map<string, { attack: number; armor: number; magicResist: number; maxHealth: number; range: number; speed: number }>;
 };
 
-const EMPTY_UNIT = { attack: 0, armor: 0, magicResist: 0, maxHealth: 0, range: 0 };
+const EMPTY_UNIT = { attack: 0, armor: 0, magicResist: 0, maxHealth: 0, range: 0, speed: 0 };
 
-/** Sums the effects of every completed research of a player. */
+/** Sums the effects of the civilization's permanent traits and every completed research. */
 export function computeMods(civ: Civilization, researched: string[]): Mods {
-  const m: Mods = { gather: {}, cropGrowth: 0, buildingHealth: 0, storage: 0, towerAttack: 0, trainSpeed: 0, carry: 0, spells: new Set(), unit: new Map() };
-  for (const id of researched) {
-    const r = civ.research.find((x) => x.id === id);
-    if (!r) continue;
-    for (const e of r.effects) {
+  const m: Mods = {
+    gather: {},
+    cropGrowth: 0,
+    buildingHealth: 0,
+    storage: 0,
+    towerAttack: 0,
+    trainSpeed: 0,
+    carry: 0,
+    spells: new Set(),
+    regeneration: 0,
+    upkeep: 0,
+    spellCost: 0,
+    woundedAttack: 0,
+    buildSpeed: 0,
+    unit: new Map(),
+  };
+  const sources = [...civ.traits.map((t) => t.effects), ...researched.map((id) => civ.research.find((x) => x.id === id)?.effects ?? [])];
+  for (const effects of sources) {
+    for (const e of effects) {
       switch (e.type) {
         case "gather":
           m.gather[e.resource] = (m.gather[e.resource] ?? 0) + e.percent;
@@ -54,6 +78,21 @@ export function computeMods(civ: Civilization, researched: string[]): Mods {
           break;
         case "unlock-spell":
           m.spells.add(e.spell);
+          break;
+        case "regeneration":
+          m.regeneration += e.percent;
+          break;
+        case "upkeep":
+          m.upkeep += e.percent;
+          break;
+        case "spell-cost":
+          m.spellCost += e.percent;
+          break;
+        case "wounded-attack":
+          m.woundedAttack += e.percent;
+          break;
+        case "build-speed":
+          m.buildSpeed += e.percent;
           break;
         case "unit-stat":
           for (const u of civ.units) {
@@ -87,13 +126,58 @@ export function effectiveCombat(s: GameSession, owner: number, def: UnitDef): Co
   if (!c || !p) return c;
   const bonus = mods(p).unit.get(def.id);
   if (!bonus) return c;
-  return { ...c, attack: c.attack + bonus.attack, armor: c.armor + bonus.armor, magicResist: Math.min(90, c.magicResist + bonus.magicResist), range: c.range + bonus.range };
+  return {
+    ...c,
+    attack: Math.max(0, c.attack + bonus.attack),
+    armor: Math.max(0, c.armor + bonus.armor),
+    magicResist: Math.max(0, Math.min(90, c.magicResist + bonus.magicResist)),
+    range: c.range + bonus.range,
+  };
+}
+
+/** Movement speed of a unit for its owner (base + traits and research), never below a crawl. */
+export function unitSpeed(s: GameSession, owner: number, def: UnitDef): number {
+  const p = s.players[owner];
+  return Math.max(300, def.speed + (p ? (mods(p).unit.get(def.id)?.speed ?? 0) : 0));
+}
+
+/** Food a unit eats per minute for its owner (racial upkeep applied, rounded up when any is due). */
+export function unitUpkeep(s: GameSession, owner: number, def: UnitDef): number {
+  const p = s.players[owner];
+  const pct = p ? mods(p).upkeep : 0;
+  if (pct <= -100) return 0;
+  return Math.max(0, Math.round((def.foodPerMinute * (100 + pct)) / 100));
+}
+
+/** Mana a spell costs a player. */
+export function spellMana(p: PlayerState, base: number): number {
+  return Math.max(1, Math.round((base * (100 + mods(p).spellCost)) / 100));
+}
+
+const REGEN_TICKS_SECONDS = 10;
+const REGEN_HALT_SECONDS = 10;
+
+/** Racial regeneration: every 10 s units heal a share of their health unless struck by magic lately. */
+export function regenerationSystem(s: GameSession) {
+  if (s.tick % (REGEN_TICKS_SECONDS * s.ticksPerSecond) !== 0) return;
+  for (const p of s.players) {
+    const pct = mods(p).regeneration;
+    if (pct <= 0) continue;
+    for (const e of s.world.query(Health, Ownership, Kind)) {
+      if (s.world.get(e, Ownership)!.player !== p.index || s.world.get(e, Kind)!.category !== "unit") continue;
+      const hp = s.world.get(e, Health)!;
+      if (hp.current <= 0 || hp.current >= hp.max) continue;
+      const hit = s.world.get(e, CombatState)?.magicHit;
+      if (hit !== undefined && s.tick - hit < REGEN_HALT_SECONDS * s.ticksPerSecond) continue;
+      hp.current = Math.min(hp.max, hp.current + Math.max(1, Math.floor((hp.max * pct) / 100)));
+    }
+  }
 }
 
 /** Max health of a unit for its owner (base + research). */
 export function unitMaxHealth(s: GameSession, owner: number, def: UnitDef): number {
   const p = s.players[owner];
-  return def.maxHealth + (p ? (mods(p).unit.get(def.id)?.maxHealth ?? 0) : 0);
+  return Math.max(1, def.maxHealth + (p ? (mods(p).unit.get(def.id)?.maxHealth ?? 0) : 0));
 }
 
 /** Max health of a building tier for its owner (base × research). */

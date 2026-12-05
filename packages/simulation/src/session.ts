@@ -40,7 +40,20 @@ import type { Command, CommandResult, GameEvent, LoggedCommand } from "./command
 import { canAttackBuildings, combatSystem, deathSystem, projectileSystem, separationSystem, towerSystem, unitCard } from "./combat";
 import { FORMATIONS, orderGroup, raidSystem } from "./military";
 import { occupationSystem, victorySystem } from "./conquest";
-import { ageName, beginAge, beginResearch, buildingMaxHealth, cancelAge, cancelResearch, civilizationSystem, mods, researchOptions, unitMaxHealth } from "./civilization";
+import {
+  ageName,
+  beginAge,
+  beginResearch,
+  buildingMaxHealth,
+  cancelAge,
+  cancelResearch,
+  civilizationSystem,
+  mods,
+  regenerationSystem,
+  researchOptions,
+  unitMaxHealth,
+  unitSpeed,
+} from "./civilization";
 import { castSpell, magicSystem, type SpellFlash } from "./magic";
 import { cancelTreaty, declareWar, Diplomacy, diplomacySystem, isEnemy, releaseVassal, respond, sendTribute, setEmbargo } from "./diplomacy";
 import { createRuler, politicsSystem, propose, rulerLabel, type Ruler } from "./politics";
@@ -252,13 +265,20 @@ export class GameSession {
   /** Speed and movement mode of anything that walks or flies (units and creatures). */
   moverStats(e: Entity): { speed: number; movement: "ground" | "flying" } | undefined {
     const u = this.unitDef(e);
-    if (u) return { speed: u.speed, movement: u.movement };
+    if (u) return { speed: unitSpeed(this, this.world.get(e, Ownership)?.player ?? -1, u), movement: u.movement };
     const c = creatureDef(this, e);
     return c ? { speed: c.speed, movement: c.movement } : undefined;
   }
 
   get map() {
     return this.generated.map;
+  }
+
+  /** Builder-ticks of work for `seconds` of construction, after the owner's build speed. */
+  buildTicks(player: number, seconds: number): number {
+    const p = this.players[player];
+    const pct = p ? mods(p).buildSpeed : 0;
+    return Math.max(1, Math.round((seconds * this.ticksPerSecond * 100) / (100 + pct)));
   }
 
   get tick() {
@@ -606,7 +626,7 @@ export class GameSession {
       .add(e, Health, { current: Math.max(1, Math.floor(tier.maxHealth / 10)), max: buildingMaxHealth(this, c.player, tier.maxHealth) })
       .add(e, Vision, { radiusTiles: 2 })
       .add(e, BuildingState, { tier: 0, invested: {} })
-      .add(e, Construction, { kind: "build", targetTier: 1, work: 0, total: tier.buildSeconds * this.ticksPerSecond, paid: { ...tier.cost } });
+      .add(e, Construction, { kind: "build", targetTier: 1, work: 0, total: this.buildTicks(c.player, tier.buildSeconds), paid: { ...tier.cost } });
     this.events.push({ type: "construction-started", tick: this.tick, player: c.player, entity: e, name: def.name });
     this.sendBuilders(c.player, e, c.builders, c.queue);
     return { ok: true, entity: e };
@@ -723,7 +743,7 @@ export class GameSession {
       kind: "upgrade",
       targetTier: info.tier!,
       work: 0,
-      total: next.buildSeconds * this.ticksPerSecond,
+      total: this.buildTicks(player, next.buildSeconds),
       paid: { ...next.cost },
     });
     this.events.push({ type: "construction-started", tick: this.tick, player, entity: b, name: `${def.name} (${info.name})` });
@@ -796,6 +816,7 @@ export class GameSession {
     politicsSystem(this);
     marketSystem(this);
     magicSystem(this);
+    regenerationSystem(this);
     regrowthSystem(this);
     deathSystem(this);
     occupationSystem(this);
@@ -1355,8 +1376,9 @@ export class GameSession {
     if (!this.map.isAreaBuildable(x, y, def.footprint.w, def.footprint.h, player)) throw new Error(`cannot place ${defId} at ${x},${y}`);
     const t = def.tiers[0]!;
     const e = this.createBuildingEntity(player, def, x, y, def.footprint.w, def.footprint.h);
+    const maxHp = buildingMaxHealth(this, player, t.maxHealth);
     this.world
-      .add(e, Health, { current: t.maxHealth, max: t.maxHealth })
+      .add(e, Health, { current: maxHp, max: maxHp })
       .add(e, Vision, { radiusTiles: t.visionTiles })
       .add(e, BuildingState, { tier: 1, invested: { ...t.cost } });
     return e;

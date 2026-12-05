@@ -1,0 +1,349 @@
+{
+  "race": "elves",
+  "racialResource": "ancient-essence",
+  "adjective": "elven",
+  "buildings": {
+    "town-hall": [
+      "Hall of the Elder Tree",
+      "A living hall grown around an elder tree; trains wardens and scouts and stores every good.",
+      "Great hollow tree with marble steps and silver lanterns"
+    ],
+    "house": [
+      "Bower",
+      "A home shaped from living branches; raises your population limit.",
+      "Woven-branch bower draped with flowering vines"
+    ],
+    "farm": [
+      "Moonlit Garden",
+      "Terraced gardens tended by song and season.",
+      "Terraced garden beds around a moonstone fountain"
+    ],
+    "lumber-camp": [
+      "Deadwood Gatherers' Glade",
+      "Elves take only fallen and dying wood and store it here.",
+      "Open glade with neatly bundled deadwood"
+    ],
+    "quarry": [
+      "Marble Cutting",
+      "Masons shape white marble with patient song.",
+      "White marble face with fluted cuts"
+    ],
+    "mine": [
+      "Silver Delving",
+      "A shallow delving for silver-bright ore.",
+      "Arched marble entrance to a glittering seam"
+    ],
+    "warehouse": [
+      "Treasury Grove",
+      "Storage halls grown into the roots; raises storage limits.",
+      "Root-arched storehouse beneath a broad oak"
+    ],
+    "well": [
+      "Moon Spring",
+      "A clear spring blessed under the moon.",
+      "Silver-rimmed pool that glows faintly at night"
+    ],
+    "barracks": [
+      "Warden Hall",
+      "Trains spearmen, bladedancers and the royal sentinels.",
+      "Open-sided hall of carved pillars around a training lawn"
+    ],
+    "watchtower": [
+      "Sentinel Tree",
+      "A watch platform high in a great tree.",
+      "Platform lashed high in an ancient tree"
+    ],
+    "archery-range": [
+      "Archers' Glade",
+      "Trains the finest archers in the world.",
+      "Long glade with hanging target rings"
+    ],
+    "stables": [
+      "Stag Lodge",
+      "Trains stag riders and the starwing riders of the sky.",
+      "Moss-roofed lodge with a paddock of white stags"
+    ],
+    "mage-tower": [
+      "Spire of the Weave",
+      "A slender spire that gathers mana; trains spellweavers and lifebinders.",
+      "Slender white spire wrapped in glowing runes"
+    ],
+    "palisade": [
+      "Thornhedge",
+      "A hedge of enchanted thorns; drag to build a line.",
+      "Dense hedge of silver thorns"
+    ],
+    "stone-wall": [
+      "Marble Wall",
+      "Graceful marble wall; drag to build a line.",
+      "Smooth white wall with leaf-carved merlons"
+    ],
+    "gate": [
+      "Moon Gate",
+      "A round gate that opens for your people.",
+      "Circular marble gate with a silver lattice"
+    ],
+    "guard-tower": [
+      "Watch Spire",
+      "A slender tower whose archers loose at enemies.",
+      "Tall marble spire with balcony loopholes"
+    ],
+    "siege-workshop": [
+      "Siegewright's Bower",
+      "Builds rams and treebow throwers.",
+      "Workshop of bent living timber"
+    ],
+    "blacksmith": [
+      "Moonforge",
+      "Smiths of moon-silver improve arms and armour.",
+      "Open forge burning with cold blue flame"
+    ],
+    "basilica": [
+      "Sanctum of the Eternal Tree",
+      "Shrine of the Eternal Tree; gathers Ancient Essence and mana and teaches the old rites.",
+      "Marble sanctum ringed around a glowing sapling"
+    ],
+    "royal-court": [
+      "Court of Ages",
+      "Where the eldest bloodlines sit in council; yields Ancient Essence.",
+      "Amphitheatre of living thrones beneath a silver canopy"
+    ],
+    "marketplace": [
+      "Lantern Bazaar",
+      "Traders of the realms meet under lanterns; enables trade.",
+      "Lantern-hung arcade of carved stalls"
+    ]
+  },
+  "units": {
+    "worker": [
+      "Elven Tender",
+      "Tenders garden, gather and build in harmony with the land."
+    ],
+    "scout": [
+      "Pathfinder",
+      "A swift ranger who reads the forest like a page."
+    ],
+    "militia": [
+      "Glade Warden",
+      "Lightly armoured spear-dancer of the forest watch."
+    ],
+    "man-at-arms": [
+      "Bladedancer",
+      "A duellist with a curved blade, swift and precise."
+    ],
+    "pikeman": [
+      "Spearwarden",
+      "A long-spear wall that turns cavalry aside."
+    ],
+    "shieldbearer": [
+      "Leafshield Sentinel",
+      "Bearer of an enchanted leaf-shaped shield."
+    ],
+    "longbowman": [
+      "Elven Longbow",
+      "The finest archers in Aetheryon, deadly at great range."
+    ],
+    "knight": [
+      "Stag Rider",
+      "A lancer on a white stag; fast and graceful."
+    ],
+    "crownshadow": [
+      "Shadow Dancer",
+      "Silent killer who strikes from leaf-shadow."
+    ],
+    "battle-mage": [
+      "Spellweaver",
+      "Caster who weaves the ambient magic into bolts."
+    ],
+    "healer": [
+      "Lifebinder",
+      "Healer who binds wounds with living light."
+    ],
+    "amethyst-guard": [
+      "Sentinel of the Eternal Tree",
+      "Ancient guardians sworn to the Eternal Tree."
+    ],
+    "griffin-knight": [
+      "Starwing Rider",
+      "A rider on a starwing hawk who strikes from the sky."
+    ],
+    "battering-ram": [
+      "Root Ram",
+      "A ram of living root-wood that splits gates."
+    ],
+    "catapult": [
+      "Treebow",
+      "A bent-tree engine that hurls stones over walls."
+    ]
+  },
+  "unitStats": {
+    "longbowman": {
+      "range": 7.5
+    },
+    "man-at-arms": {
+      "speed": 2100,
+      "armor": 2
+    },
+    "knight": {
+      "speed": 4400,
+      "maxHealth": 190
+    }
+  },
+  "spells": {
+    "blessing": {
+      "name": "Song of Renewal",
+      "school": "nature",
+      "description": "A healing song mends the wounds of your people.",
+      "limits": "Heals only your living units; cannot raise the fallen or mend buildings."
+    },
+    "arcane-volley": {
+      "name": "Starfall",
+      "school": "arcane",
+      "description": "Bolts of starlight fall on everything hostile in the area.",
+      "limits": "Needs a spire or spellweaver nearby; magic resistance blunts it."
+    },
+    "ward": {
+      "name": "Veil of Leaves",
+      "school": "nature",
+      "description": "A swirl of enchanted leaves turns aside part of all damage.",
+      "limits": "Brief, and covers only units inside the circle when cast."
+    },
+    "golden-harvest": {
+      "name": "Bloom Out of Season",
+      "school": "nature",
+      "description": "Gardens bloom and ripen faster for a time.",
+      "limits": "Only your gardens; dormant fields stay dormant."
+    }
+  },
+  "crops": {
+    "wheat": [
+      "Moongrain",
+      "Silver-eared grain that ripens best in spring and summer."
+    ],
+    "turnips": [
+      "Frostroot",
+      "A hardy tuber that keeps growing under frost."
+    ]
+  },
+  "research": {
+    "patron-rites": [
+      "Songs of Renewal",
+      "Lifebinders learn the healing songs."
+    ],
+    "arcane-studies": [
+      "Starlore",
+      "Spellweavers learn to call down starfall."
+    ],
+    "royal-charters": [
+      "Council of Ages",
+      "The elder council speeds the training of wardens."
+    ],
+    "seven-rivers-ward": [
+      "Veil of Leaves",
+      "The sanctum teaches the protective veil."
+    ],
+    "harvest-rite": [
+      "Rite of Bloom",
+      "The sanctum teaches the rite of out-of-season bloom."
+    ],
+    "chivalric-orders": [
+      "Stag Riders' Oath",
+      "Riders bond with their stags for speed and resilience."
+    ]
+  },
+  "ages": [
+    "Glade",
+    "Grove",
+    "Realm",
+    "High Realm",
+    "Eternal"
+  ],
+  "rulers": {
+    "titles": [
+      "Queen",
+      "King",
+      "High Lady",
+      "High Lord",
+      "Archon"
+    ],
+    "names": [
+      "Aerendil",
+      "Sylwen",
+      "Thalion",
+      "Ilyria",
+      "Caelith",
+      "Elowen",
+      "Faerion",
+      "Nimriel",
+      "Lisreth",
+      "Vaelor"
+    ],
+    "houses": [
+      "House Silverbough",
+      "House Moonvale",
+      "House Starwhisper",
+      "House Dawnleaf",
+      "House Evenmere",
+      "House Thornsong",
+      "House Glimmerlake",
+      "House Ashenleaf"
+    ]
+  },
+  "traits": [
+    {
+      "name": "Magical Amplification",
+      "source": "race",
+      "description": "Elven casters draw deeper on the weave: spells cost less, and archers and casters reach further.",
+      "effects": [
+        {
+          "type": "spell-cost",
+          "percent": -30
+        },
+        {
+          "type": "unit-stat",
+          "tags": [
+            "ranged"
+          ],
+          "stat": "range",
+          "amount": 1
+        }
+      ]
+    }
+  ],
+  "sacredCreature": {
+    "id": "silver-stag",
+    "name": "Silver Stag",
+    "description": "A pale stag with antlers like moonlit silver; it appears where the weave runs deep.",
+    "habitat": "Ancient forests and moonlit glades",
+    "diet": "herbivore",
+    "size": "large",
+    "lifespanYears": 200,
+    "temperament": "skittish",
+    "rarity": "legendary",
+    "maxHealth": 160,
+    "speed": 4200,
+    "herd": {
+      "min": 1,
+      "max": 2
+    },
+    "herdsPer128": 1,
+    "terrain": [
+      "forest",
+      "grassland",
+      "enchanted-forest",
+      "hills"
+    ],
+    "culturalSignificance": "Sacred to every elven realm; slaying one shames any elf.",
+    "tags": [
+      "creature"
+    ],
+    "movement": "ground",
+    "sacredTo": "elves",
+    "leash": 10,
+    "huntable": true,
+    "yields": {
+      "deposit": "game",
+      "amount": 150
+    }
+  }
+}

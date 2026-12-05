@@ -1,0 +1,356 @@
+{
+  "race": "demons",
+  "racialResource": "infernal-essence",
+  "adjective": "infernal",
+  "buildings": {
+    "town-hall": [
+      "Obsidian Citadel",
+      "Seat of an infernal house; trains servitors and scouts and stores every good.",
+      "Black obsidian citadel inscribed with burning contract clauses"
+    ],
+    "house": [
+      "Bound Quarters",
+      "Quarters for contracted servants; raises your population limit.",
+      "Obsidian dwelling marked with a binding sigil"
+    ],
+    "farm": [
+      "Cinder Fields",
+      "Fields of fire-fruit grown in warm ash.",
+      "Glowing furrows of red fire-fruit"
+    ],
+    "lumber-camp": [
+      "Charwood Camp",
+      "Servitors fell charred trees.",
+      "Camp of blackened logs"
+    ],
+    "quarry": [
+      "Obsidian Quarry",
+      "Volcanic glass and stone are cut here.",
+      "Glittering black quarry face"
+    ],
+    "mine": [
+      "Brimstone Mine",
+      "Iron and brimstone dug from hot rock.",
+      "Smoking shaft with yellow crusts"
+    ],
+    "warehouse": [
+      "Tithe Vault",
+      "Vaults of owed tribute; raise storage limits.",
+      "Vault with a ledger carved on its door"
+    ],
+    "well": [
+      "Sulphur Spring",
+      "A hot spring, bitter but drinkable.",
+      "Steaming yellow-rimmed spring"
+    ],
+    "barracks": [
+      "War Pit",
+      "Trains imp soldiers, hellguards and dread sentinels.",
+      "Pit arena ringed by obsidian spikes"
+    ],
+    "watchtower": [
+      "Burning Spire",
+      "A spire with a fire beacon that extends sight and territory.",
+      "Thin spire with a flaming brazier"
+    ],
+    "archery-range": [
+      "Firebolt Range",
+      "Trains hellfire archers.",
+      "Scorched range with iron effigies"
+    ],
+    "stables": [
+      "Hellbeast Pens",
+      "Breeds hellbeasts for riders and trains hellwing riders.",
+      "Chained pens of black stone"
+    ],
+    "mage-tower": [
+      "Warlock Spire",
+      "Warlocks gather mana by contract; trains warlocks and fleshmenders.",
+      "Twisted spire with a burning eye"
+    ],
+    "palisade": [
+      "Spike Line",
+      "Iron spikes in a line; drag to build a line.",
+      "Row of black iron spikes"
+    ],
+    "stone-wall": [
+      "Obsidian Wall",
+      "Glassy black wall; drag to build a line.",
+      "Wall of polished obsidian blocks"
+    ],
+    "gate": [
+      "Sealed Gate",
+      "A gate sealed by contract; can be locked.",
+      "Gate bound with glowing chains"
+    ],
+    "guard-tower": [
+      "Hellfire Tower",
+      "Tower that hurls fire at enemies.",
+      "Tower crowned with a fire-bowl"
+    ],
+    "siege-workshop": [
+      "Infernal Engineworks",
+      "Builds rams and hellfire throwers.",
+      "Workshop of chains and furnaces"
+    ],
+    "blacksmith": [
+      "Soulforge",
+      "Smiths forge burning blades and plate.",
+      "Forge with a caged furnace"
+    ],
+    "basilica": [
+      "Temple of the Sovereigns",
+      "Temple of the Twelve Infernal Sovereigns; gathers Infernal Essence and mana.",
+      "Volcanic temple with twelve horned thrones"
+    ],
+    "royal-court": [
+      "Hall of Contracts",
+      "Where binding contracts are sealed; yields Infernal Essence.",
+      "Hall lined with burning contract scrolls"
+    ],
+    "marketplace": [
+      "Bargain Hall",
+      "Every deal is binding; enables trade.",
+      "Hall of stalls under burning ledgers"
+    ]
+  },
+  "units": {
+    "worker": [
+      "Servitor",
+      "Contracted servitors gather and build."
+    ],
+    "scout": [
+      "Imp Scout",
+      "A quick imp that flits ahead."
+    ],
+    "militia": [
+      "Imp Soldier",
+      "A small, vicious infernal fighter."
+    ],
+    "man-at-arms": [
+      "Hellguard",
+      "Armoured demon with a burning blade."
+    ],
+    "pikeman": [
+      "Hellpike",
+      "Demons with barbed pikes."
+    ],
+    "shieldbearer": [
+      "Brimstone Shield",
+      "Bearer of a smoking iron shield."
+    ],
+    "longbowman": [
+      "Hellfire Archer",
+      "Shoots arrows wreathed in fire."
+    ],
+    "knight": [
+      "Infernal Knight",
+      "A knight on a hellbeast."
+    ],
+    "crownshadow": [
+      "Shadow Demon",
+      "Strikes from darkness."
+    ],
+    "battle-mage": [
+      "Warlock",
+      "Hurls infernal fire by contract."
+    ],
+    "healer": [
+      "Fleshmender",
+      "Mends demon flesh with dark pacts."
+    ],
+    "amethyst-guard": [
+      "Dread Sentinel",
+      "Elite guard of an infernal house."
+    ],
+    "griffin-knight": [
+      "Hellwing Rider",
+      "A rider on a winged hellbeast."
+    ],
+    "battering-ram": [
+      "Horned Ram",
+      "A ram with a burning iron head."
+    ],
+    "catapult": [
+      "Hellfire Thrower",
+      "Hurls burning stone."
+    ]
+  },
+  "unitStats": {
+    "militia": {
+      "maxHealth": 80,
+      "attack": 9,
+      "speed": 2600
+    },
+    "man-at-arms": {
+      "attack": 15
+    },
+    "griffin-knight": {
+      "attack": 27
+    }
+  },
+  "spells": {
+    "blessing": {
+      "name": "Dark Pact Mending",
+      "school": "soul binding",
+      "description": "A pact mends your units' wounds for a price paid later.",
+      "limits": "Heals only your living units; cannot raise the fallen or mend buildings."
+    },
+    "arcane-volley": {
+      "name": "Rain of Hellfire",
+      "school": "infernal fire",
+      "description": "Infernal fire rains on enemies in the area.",
+      "limits": "Needs a warlock spire or warlock nearby; magic resistance blunts it."
+    },
+    "ward": {
+      "name": "Brimstone Aegis",
+      "school": "chaos",
+      "description": "Sulphurous smoke turns aside part of all damage.",
+      "limits": "Brief, and covers only units inside the circle when cast."
+    },
+    "golden-harvest": {
+      "name": "Cinder Blessing",
+      "school": "curses",
+      "description": "A warm curse makes cinder fields ripen faster.",
+      "limits": "Only your farms; dormant fields stay dormant."
+    }
+  },
+  "crops": {
+    "wheat": [
+      "Fire-Fruit",
+      "Glowing fruit that grows in warm ash."
+    ],
+    "turnips": [
+      "Ashroot",
+      "Bitter roots that grow in any season."
+    ]
+  },
+  "research": {
+    "patron-rites": [
+      "Dark Pacts",
+      "Fleshmenders learn the mending pact."
+    ],
+    "arcane-studies": [
+      "Hellfire",
+      "Warlocks learn to rain hellfire."
+    ],
+    "royal-charters": [
+      "Binding Contracts",
+      "Binding contracts speed the training of soldiers."
+    ],
+    "seven-rivers-ward": [
+      "Brimstone Aegis",
+      "Priests learn the brimstone aegis."
+    ],
+    "harvest-rite": [
+      "Cinder Blessing",
+      "Priests learn the cinder blessing."
+    ],
+    "chivalric-orders": [
+      "Hellbeast Taming",
+      "Riders master their hellbeasts."
+    ]
+  },
+  "ages": [
+    "Pit",
+    "Domain",
+    "Infernal House",
+    "Dread Dominion",
+    "Sovereign"
+  ],
+  "rulers": {
+    "titles": [
+      "Archfiend",
+      "Sovereign",
+      "Duke of the Pit",
+      "Duchess of the Pit"
+    ],
+    "names": [
+      "Malzareth",
+      "Vexaria",
+      "Kaldros",
+      "Sythara",
+      "Morbael",
+      "Ishvelle",
+      "Draxus",
+      "Lilthra",
+      "Abraxor",
+      "Nethelys"
+    ],
+    "houses": [
+      "House of Ash",
+      "House of Chains",
+      "House of the Burning Ledger",
+      "House of Thorns",
+      "House of Embers",
+      "House of the Black Seal",
+      "House of Whispers",
+      "House of Iron Oaths"
+    ]
+  },
+  "traits": [
+    {
+      "name": "Corruption",
+      "source": "race",
+      "description": "Demons strike with corrupting force, but every power is bought with obligations: harder blows and costlier upkeep.",
+      "effects": [
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry",
+            "cavalry",
+            "flying"
+          ],
+          "stat": "attack",
+          "amount": 2
+        },
+        {
+          "type": "upkeep",
+          "percent": 20
+        }
+      ]
+    }
+  ],
+  "sacredCreature": {
+    "id": "elder-hellhound",
+    "name": "Elder Hellhound",
+    "description": "A three-eyed hound of black iron fur, breathing sulphur.",
+    "habitat": "Obsidian plains and burning rifts",
+    "diet": "carnivore",
+    "size": "large",
+    "lifespanYears": 200,
+    "temperament": "guardian",
+    "rarity": "legendary",
+    "maxHealth": 420,
+    "speed": 4800,
+    "herd": {
+      "min": 1,
+      "max": 1
+    },
+    "herdsPer128": 1,
+    "terrain": [
+      "volcanic",
+      "ashlands",
+      "desert",
+      "hills",
+      "grassland",
+      "snow"
+    ],
+    "culturalSignificance": "Kennel-bound to the Sovereigns; killing one shames every infernal house.",
+    "tags": [
+      "creature"
+    ],
+    "movement": "ground",
+    "sacredTo": "demons",
+    "leash": 10,
+    "combat": {
+      "attack": 26,
+      "damageType": "magic",
+      "range": 1.3,
+      "cooldownSeconds": 1.6,
+      "armor": 5,
+      "magicResist": 20
+    },
+    "aggroRange": 3
+  }
+}
