@@ -45,9 +45,9 @@ pnpm --filter @aetheryon/web dev   # http://localhost:3000
 pnpm --filter @aetheryon/server dev   # multiplayer game server on :3001
 ```
 
-`pnpm dev` starts both. The server reads `GAME_SERVER_PORT`, `CORS_ORIGINS` and `GAME_SAVE_DIR` (see `.env.example`); the web app finds it at `NEXT_PUBLIC_GAME_SERVER_URL` or, by default, the same host on port 3001.
+`pnpm dev` starts both. The server reads `GAME_SERVER_PORT`, `CORS_ORIGINS`, `GAME_SAVE_DIR` and `CHRONICLE_AUDIT_FILE` (see `.env.example`); the web app finds it at `NEXT_PUBLIC_GAME_SERVER_URL` or, by default, the same host on port 3001.
 
-Open http://localhost:3000/play to found a settlement, build it up, defend it and conquer AI rivals or other players as any of the 144 kingdoms of the twelve races (Phases 1–9: map, camera, construction, gathering, farming, population, recruitment, real-time combat, walls, towers, siege, conquest, AI kingdoms, civilization ages, research, magic, native creatures, diplomacy, trade and AI politics, multiplayer, save games, all races and kingdoms, climate ecosystems).
+Open http://localhost:3000/play to found a settlement, build it up, defend it and conquer AI rivals or other players as any of the 144 kingdoms of the twelve races (Phases 1–10: map, camera, construction, gathering, farming, population, recruitment, real-time combat, walls, towers, siege, conquest, AI kingdoms, civilization ages, research, magic, native creatures, diplomacy, trade and AI politics, multiplayer, save games, all races and kingdoms, climate ecosystems, ancient sanctuaries).
 
 The web app reads public world content directly from `@aetheryon/lore`; it does not need a database yet.
 

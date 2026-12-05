@@ -6,7 +6,7 @@
 import { io, type Socket } from "socket.io-client";
 import type { Command, GameSession } from "@aetheryon/simulation";
 import { LockstepClient } from "./lockstep";
-import { PROTOCOL_VERSION, type Ack, type ClientToServer, type Joined, type LobbyState, type RoomSettings, type ServerToClient } from "./protocol";
+import { PROTOCOL_VERSION, type Ack, type Chronicle, type ClientToServer, type Joined, type LobbyState, type RoomSettings, type ServerToClient } from "./protocol";
 
 export type ConnectionState = "connecting" | "connected" | "reconnecting" | "offline";
 
@@ -15,6 +15,7 @@ export type NetworkGameEvents = {
   onSession?: (session: GameSession, seat: number) => void;
   onRejected?: (reason: string, command: Command | undefined) => void;
   onNotice?: (text: string) => void;
+  onChronicle?: (c: Chronicle) => void;
   onConnection?: (state: ConnectionState) => void;
   onClosed?: (reason: string) => void;
 };
@@ -66,6 +67,7 @@ export class NetworkGame {
       this.events.onRejected?.(reason, sent?.command);
     });
     this.socket.on("notice", ({ text }) => this.events.onNotice?.(text));
+    this.socket.on("chronicle", (c) => this.events.onChronicle?.(c));
     this.socket.on("closed", ({ reason }) => {
       this.joined = null;
       this.bound = false;

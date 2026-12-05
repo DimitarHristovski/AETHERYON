@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getKingdom, kingdoms as loreKingdoms, races as loreRaces } from "@aetheryon/lore";
-import { Civilization, Ecosystem, Homeland, RaceCivilization, ResourceDef, type CreatureDef } from "./schema";
+import { Civilization, Ecosystem, Homeland, Primordial, RaceCivilization, ResourceDef, type CreatureDef } from "./schema";
 import resourcesJson from "../content/resources.json";
 import homelandsJson from "../content/homelands.json";
 import valdoriaJson from "../content/civilizations/valdoria.json";
@@ -21,6 +21,7 @@ import coldJson from "../content/ecosystems/cold.json";
 import aridJson from "../content/ecosystems/arid.json";
 import tropicalJson from "../content/ecosystems/tropical.json";
 import volcanicJson from "../content/ecosystems/volcanic.json";
+import primordialJson from "../content/primordial.json";
 
 export * from "./schema";
 
@@ -31,6 +32,9 @@ export const ecosystems = z.array(Ecosystem).parse([temperateJson, coldJson, ari
 export const ecosystemFor = (climate: string) => ecosystems.find((e) => e.climate === climate) ?? ecosystems[0]!;
 
 export const homelands = z.array(Homeland).parse(homelandsJson);
+
+/** Sanctuary guardians and the twelve sanctuary boons. */
+export const primordial = Primordial.parse(primordialJson);
 
 /** Each race's civilization, as changes to the template (Valdoria). */
 export const raceCivilizations: Record<string, RaceCivilization> = Object.fromEntries(
@@ -48,6 +52,7 @@ export const creatureRegistry: Map<string, CreatureDef> = (() => {
   };
   for (const e of ecosystems) for (const c of e.creatures) add(c, `ecosystem ${e.climate}`);
   for (const r of Object.values(raceCivilizations)) add(r.sacredCreature, `race ${r.race}`);
+  for (const c of primordial.guardians) add(c, "primordial guardians");
   return all;
 })();
 

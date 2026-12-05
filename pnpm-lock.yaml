@@ -23,6 +23,12 @@ importers:
       '@aetheryon/game-config':
         specifier: workspace:*
         version: link:../../packages/game-config
+      '@aetheryon/game-engine':
+        specifier: workspace:*
+        version: link:../../packages/game-engine
+      '@aetheryon/lore':
+        specifier: workspace:*
+        version: link:../../packages/lore
       '@aetheryon/networking':
         specifier: workspace:*
         version: link:../../packages/networking

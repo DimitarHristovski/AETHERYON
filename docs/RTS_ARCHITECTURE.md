@@ -172,6 +172,17 @@ All twelve races and 144 kingdoms are playable, built from data rather than code
 - **Mixed matches.** Rival AI kingdoms are drawn from every race or from the player's own, chosen deterministically from the map seed (`pickRivals`), so the server and every client build the same game.
 - **Deferred:** distinct art and building footprints per race (the placeholders are shared), race-specific unit rosters beyond renamed roles, livestock and domestication, and per-kingdom culture beyond the homeland trait.
 
+## 4h. Divine expansion (Phase 10)
+
+Divine lore stays out of everything the browser loads. Gameplay and revelation are split:
+
+- **Gameplay (simulation, public).** Rare **ancient sanctuaries** (about four in five 128×128 maps hold one; larger maps more), placed far from every capital and guarded by one of four **primordial creatures** (`content/primordial.json`). Once the guardian has fallen or strayed, any unit that reaches the stones claims the sanctuary's **boon** for its kingdom (twelve boons, applied like permanent research; once per kingdom per sanctuary). Very rarely (at most once per game, only for a kingdom in its third age or later, one chance in five per qualifying discovery) a discovery meets the **presence**: for 90 seconds no blow can be struck within 12 tiles of the sanctuary. Nothing else about it exists in the game data. Sanctuaries can also be placed by an authored scenario (`GameSetup.scenario`), which saves and replays like everything else.
+- **Revelation (game server only).** `apps/server/src/chronicle.ts` is the only game code that reads `@aetheryon/lore/restricted`. In multiplayer the server's own game produces the discovery and the server sends a `chronicle` message to the discovering player. In single player the browser posts its save to `POST /chronicle`; the server replays it in slices, checks the claim against the replayed state (an altered save fails the checksum, a claim that never happened fails the state check), and only then narrates. Origins are allow-listed and calls rate-limited (6 per minute per address).
+- **What is told.** A sanctuary reveals the Aevaryn, their writing and tongue, the order that raised it, and that their land lies beyond every map. The presence is never named: the sealed record is consulted only for its rules (a narrative trigger is required, power is never shown, it cannot be summoned), none of its facts are sent, and it has no codex entry.
+- **Audit.** Every narration is appended to `CHRONICLE_AUDIT_FILE` (default `.data/audit/chronicle.log`) with source, kind, site, player, room and tick.
+- **Secrecy checks.** A server test scans every source and content file the web app can bundle for the restricted names (the race, its land, its orders, the sealed being and his residence); the production bundle scan stays at zero.
+- **Deferred:** accounts (so narration can be tied to a player rather than a save), a world-level map on which the hidden continent could one day be reached, and authored scenario content beyond sanctuary placement.
+
 ## 5. World data
 
 Tiles are stored as parallel typed arrays (`Uint8Array` terrain, `Int16Array` elevation, `Uint8Array` fertility, deposits, owner…) indexed `y * width + x`, so a 512×512 map is a few MB and cache-friendly. Each terrain definition supplies movement cost, buildability, visibility modifier, defence bonus, hazard and water flags. Per-tile values (elevation, fertility, magic, deposits, owner) live in the arrays.
@@ -256,7 +267,7 @@ Single-player saves live in IndexedDB: five manual slots, an autosave every minu
 | 7 Grand strategy | diplomacy (war, peace, alliances, pacts, trade, tribute, vassals, embargoes), AI rulers with traits, reputation, market, taxes | ✅ (regional maps still to come) |
 | 8 Multiplayer | Socket.IO game server, lobby and room codes, authoritative lockstep with command validation, rate limits and duplicate protection, checksum resync, reconnection, server-side persistence, local save slots and autosave | ✅ (interest management, accounts and spectators deferred) |
 | 9 World expansion | all 12 races and 144 kingdoms playable: race overlays (names, looks, stats, racial resource, spells, crops, rulers, sacred creature), racial mechanics as traits, homeland traits from lore terrain, five climate ecosystems, mixed-race matches in single player and multiplayer | ✅ (per-race art, footprints and unique rosters deferred) |
-| 10 Divine expansion | Aevaryn, the hidden continent, primordial creatures, Vael'Unar encounters | ⬜ |
+| 10 Divine expansion | ancient sanctuaries with primordial guardians and boons, the once-per-game presence and its stillness, server-verified narration from restricted lore, audit log, secrecy tests | ✅ (accounts and a reachable hidden continent deferred) |
 
 ## 12. Risks
 

@@ -26,6 +26,7 @@ import { adjacentToRect, atTile } from "@aetheryon/pathfinding-engine";
 import { captureSettlement } from "./conquest";
 import { isEnemy, recordLoss } from "./diplomacy";
 import { effectiveCombat, mods } from "./civilization";
+import { inStillness } from "./primordial";
 import { creatureDef, isAutoTarget, isCreature, onCreatureDeath } from "./creatures";
 import { wardPercent } from "./magic";
 import type { GameSession } from "./session";
@@ -269,6 +270,14 @@ function nearestEnemy(s: GameSession, hash: SpatialHash, x: number, y: number, r
 
 function attack(s: GameSession, e: Entity, c: Combat, cs: CombatState, me: number) {
   const target = cs.target!;
+  // The stillness at a sanctuary: no blow can be struck by or at anyone inside it.
+  const ap = s.world.get(e, Position)!;
+  const tp0 = s.world.get(target, Position);
+  if (inStillness(s, ap.x, ap.y) || (tp0 && inStillness(s, tp0.x, tp0.y))) {
+    cs.target = null;
+    cs.cooldown = s.ticksPerSecond;
+    return;
+  }
   cs.cooldown = Math.max(1, Math.round(c.cooldownSeconds * s.ticksPerSecond));
   cs.lastHit = s.tick;
   // Rage: wounded units of some races strike harder.
@@ -535,6 +544,8 @@ export function towerSystem(s: GameSession) {
     }
     ts.target = target;
     if (target === null) continue;
+    const tpos = world.get(target, Position);
+    if (tpos && inStillness(s, tpos.x, tpos.y)) continue;
     if (def.ammo && ts.shotsLeft === 0) {
       const res = s.players[me]!.resources;
       if ((res[def.ammo.resource] ?? 0) < 1) {

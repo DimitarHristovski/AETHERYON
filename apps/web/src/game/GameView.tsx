@@ -16,6 +16,7 @@ import {
   type GameEvent,
   type GameSession,
 } from "@aetheryon/simulation";
+import { ChronicleModal } from "./ChronicleModal";
 import { MagicPanel } from "./MagicPanel";
 import { DiplomacyScreen, KingdomScreen, politicsSnapshot } from "./Statecraft";
 import { EconomyPanel } from "./EconomyPanel";
@@ -151,23 +152,31 @@ export type GameViewProps = {
   /** Extra controls in the top bar (save / load in single player). */
   menu?: ReactNode;
   exitLabel?: string;
+  /** A discovery happened that the game server can narrate (single player asks it; multiplayer is told). */
+  onDiscovery?: (d: { kind: "sanctuary" | "presence"; site: number }) => void;
 };
 
 const NO_NAMES: Record<number, string> = {};
 
-export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, status, menu, exitLabel = "NEW GAME" }: GameViewProps) {
+export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, status, menu, exitLabel = "NEW GAME", onDiscovery }: GameViewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<GameRenderer | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dismissedOutcome, setDismissedOutcome] = useState(false);
   const [screen, setScreen] = useState<"diplomacy" | "kingdom" | null>(null);
-  const { hover, inspected, cameraSpeed, edgeScroll, economy, notices, selection, set, notify } = useGameUi();
+  const { hover, inspected, cameraSpeed, edgeScroll, economy, notices, selection, set, notify, chronicle } = useGameUi();
   const player = session.players[me]!;
 
   useEffect(() => {
     useGameUi.getState().set({ me, names });
   }, [me, names]);
+
+  // Kept in a ref so a new callback never restarts the renderer.
+  const discoveryRef = useRef(onDiscovery);
+  useEffect(() => {
+    discoveryRef.current = onDiscovery;
+  }, [onDiscovery]);
 
   const describeTile = useCallback((t: { x: number; y: number } | null) => (t ? (session.map.describe(t.x, t.y) as TileInfo) : null), [session]);
 
@@ -206,6 +215,19 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
     });
     const name: Namer = (i) => (i === me ? "you" : (names[i] ?? (session.players[i] ? rulerLabel(session.players[i]!) : `kingdom ${i + 1}`)));
     for (const e of session.drainEvents()) {
+      if (e.type === "sanctuary-found") {
+        if (e.player === me) {
+          ui.notify(`Your people reached an ancient sanctuary: ${e.boon}`, "good");
+          discoveryRef.current?.({ kind: "sanctuary", site: e.site });
+        } else ui.notify(`${name(e.player)} reached an ancient sanctuary`, "info");
+        continue;
+      }
+      if (e.type === "stillness") {
+        if (e.player !== me) continue;
+        ui.notify(e.witness ? "A stillness has fallen over the sanctuary your people reached" : "Word comes of a stillness at an ancient sanctuary", "info");
+        if (e.witness) discoveryRef.current?.({ kind: "presence", site: e.site });
+        continue;
+      }
       // Acts you took yourself are already confirmed by the command result.
       if ((e.type === "war-declared" || e.type === "treaty-signed") && e.player === me) continue;
       if (e.type === "unit-killed" && e.player !== me) {
@@ -298,7 +320,7 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
       window.clearInterval(poll);
       renderer?.destroy();
       rendererRef.current = null;
-      useGameUi.getState().set({ hover: null, inspected: null, selection: [], placement: null, notices: [], economy: null, camera: null, commandMode: null });
+      useGameUi.getState().set({ hover: null, inspected: null, selection: [], placement: null, notices: [], economy: null, camera: null, commandMode: null, chronicle: [], chronicleOpen: null });
     };
   }, [session, me, driver, describeTile, refresh]);
 
@@ -342,6 +364,7 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
         </div>
       )}
 
+      <ChronicleModal />
       {screen === "diplomacy" && <DiplomacyScreen run={run} onClose={() => setScreen(null)} />}
       {screen === "kingdom" && <KingdomScreen run={run} kingdom={player.kingdom} onClose={() => setScreen(null)} />}
 
@@ -407,6 +430,11 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
           <button type="button" onClick={() => setScreen(screen === "kingdom" ? null : "kingdom")} className={`${actionButton} bg-stone-900/90`}>
             KINGDOM
           </button>
+          {chronicle.length > 0 && (
+            <button type="button" onClick={() => set({ chronicleOpen: chronicle.length - 1 })} className={`${actionButton} bg-stone-900/90 text-gold-bright`}>
+              CHRONICLE
+            </button>
+          )}
           <details className="frame relative bg-stone-900/90">
             <summary className="cursor-pointer list-none px-2 py-1.5 font-display text-[11px] tracking-widest">SETTINGS</summary>
             <div className="frame absolute right-0 z-10 mt-1 w-56 bg-stone-900 p-3 text-sm">

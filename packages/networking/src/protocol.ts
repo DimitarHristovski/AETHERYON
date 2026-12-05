@@ -203,6 +203,12 @@ export type Snapshot = {
 /** The commands applied at the start of `t`. Sent once per tick, in order. */
 export type TickBatch = { t: number; c: Command[] };
 
+/**
+ * Narration of a discovery, sent only by the game server after it has verified the discovery.
+ * Clients carry no lore of their own for it.
+ */
+export type Chronicle = { kind: "sanctuary" | "presence"; site: number; title: string; paragraphs: string[] };
+
 export type Ack<T = object> = ({ ok: true } & T) | { ok: false; reason: string };
 /** `lastSeq`: highest command sequence number the server has accepted from this seat. */
 export type Joined = { code: string; seat: number; token: string; lastSeq: number };
@@ -228,6 +234,7 @@ export type ServerToClient = {
   tick: (b: TickBatch) => void;
   rejected: (msg: { seq: number; reason: string }) => void;
   notice: (msg: { text: string }) => void;
+  chronicle: (c: Chronicle) => void;
   /** The server is closing the room (host left before the game, or the game was abandoned). */
   closed: (msg: { reason: string }) => void;
 };

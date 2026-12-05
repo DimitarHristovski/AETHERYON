@@ -2,7 +2,8 @@
  * The Socket.IO game server: routes connections to rooms, runs each room's clock at 20 ticks per
  * second, persists games so they survive a restart, and removes abandoned rooms.
  */
-import { createServer as createHttpServer, type Server as HttpServer } from "node:http";
+import { createServer as createHttpServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
+import { ChronicleAudit, verifyAndNarrate, type ChronicleRequest } from "./chronicle";
 import { Server, type Socket } from "socket.io";
 import {
   DEFAULT_ROOM_SETTINGS,
@@ -31,7 +32,14 @@ export type GameServerOptions = {
   /** Persist running games this often (ms). */
   saveEveryMs?: number;
   log?: (msg: string) => void;
+  /** Where every revelation is recorded (append-only JSON lines); null disables. */
+  auditFile?: string | null;
 };
+
+/** Largest save accepted for verification (long games carry long command logs). */
+const MAX_CHRONICLE_BODY = 16 * 1024 * 1024;
+/** Verifications per client address per minute. */
+const CHRONICLE_RATE = 6;
 
 const MAX_ROOMS = 200;
 
@@ -43,10 +51,17 @@ export class GameServer {
   private started = new Map<string, { at: number; ticks: number }>();
   private lastSave = 0;
   private readonly log: (msg: string) => void;
+  readonly audit: ChronicleAudit;
+  private chronicleCalls = new Map<string, number[]>();
 
   constructor(private readonly options: GameServerOptions) {
     this.log = options.log ?? (() => {});
+    this.audit = new ChronicleAudit(options.auditFile ?? null);
     this.http = createHttpServer((req, res) => {
+      if (req.url === "/chronicle") {
+        void this.handleChronicle(req, res);
+        return;
+      }
       if (req.url === "/health") {
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ ok: true, protocol: PROTOCOL_VERSION, rooms: this.rooms.size }));
@@ -69,6 +84,7 @@ export class GameServer {
       for (const saved of await this.options.store.loadAll()) {
         try {
           const room = new Room(saved.code, saved.settings, this.log);
+          room.audit = this.audit;
           room.restore(saved, Date.now());
           this.rooms.set(room.code, room);
           this.log(`restored room ${room.code} at tick ${room.session?.tick ?? 0}`);
@@ -144,6 +160,45 @@ export class GameServer {
     }
   }
 
+  // ───────────── Chronicle (single-player discoveries) ─────────────
+
+  /**
+   * POST /chronicle { save, kind, site }: replays the saved game to verify the discovery, then
+   * narrates it. Single-player games run in the browser, so this is how their discoveries are told.
+   */
+  private async handleChronicle(req: IncomingMessage, res: ServerResponse) {
+    const origin = req.headers.origin;
+    const allowed = typeof origin === "string" && this.options.origins.includes(origin);
+    const headers: Record<string, string> = { "content-type": "application/json", vary: "origin" };
+    if (allowed) Object.assign(headers, { "access-control-allow-origin": origin, "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type" });
+    const reply = (status: number, body: unknown) => {
+      res.writeHead(status, headers);
+      res.end(JSON.stringify(body));
+    };
+    if (req.method === "OPTIONS") return void (res.writeHead(allowed ? 204 : 403, headers), res.end());
+    if (req.method !== "POST") return reply(405, { ok: false, reason: "use POST" });
+    if (!allowed) return reply(403, { ok: false, reason: "origin not allowed" });
+
+    const ip = req.socket.remoteAddress ?? "?";
+    const now = Date.now();
+    const calls = (this.chronicleCalls.get(ip) ?? []).filter((t) => now - t < 60_000);
+    if (calls.length >= CHRONICLE_RATE) return reply(429, { ok: false, reason: "the chroniclers are busy; try again in a minute" });
+    calls.push(now);
+    this.chronicleCalls.set(ip, calls);
+
+    let body: unknown;
+    try {
+      body = JSON.parse(await readBody(req, MAX_CHRONICLE_BODY));
+    } catch (e) {
+      return reply(400, { ok: false, reason: e instanceof Error && e.message === "too large" ? "the save is too large" : "unreadable request" });
+    }
+    const b = body as Partial<ChronicleRequest> | null;
+    const result = await verifyAndNarrate({ save: b?.save, kind: b?.kind as ChronicleRequest["kind"], site: Number(b?.site) });
+    if (!result.ok) return reply(422, result);
+    await this.audit.record({ source: "save", kind: result.chronicle.kind, site: result.chronicle.site, player: result.player });
+    reply(200, { ok: true, chronicle: result.chronicle });
+  }
+
   // ───────────── Connections ─────────────
 
   private onConnection(socket: GameSocket) {
@@ -180,6 +235,7 @@ export class GameServer {
       let code = newRoomCode();
       while (this.rooms.has(code)) code = newRoomCode();
       const room = new Room(code, settings.data, this.log);
+      room.audit = this.audit;
       this.rooms.set(code, room);
       this.log(`room ${code} created`);
       ack(bind(room, room.join(peer, name.data, String(msg.kingdom), Date.now())));
@@ -246,4 +302,20 @@ export class GameServer {
       }
     });
   }
+}
+
+function readBody(req: IncomingMessage, limit: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error("too large"));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
 }

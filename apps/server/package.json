@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@aetheryon/game-config": "workspace:*",
+    "@aetheryon/game-engine": "workspace:*",
+    "@aetheryon/lore": "workspace:*",
     "@aetheryon/networking": "workspace:*",
     "@aetheryon/simulation": "workspace:*",
     "socket.io": "^4.8.4",

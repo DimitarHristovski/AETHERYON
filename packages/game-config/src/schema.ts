@@ -422,3 +422,14 @@ export const RaceCivilization = z.object({
   sacredCreature: CreatureDef,
 });
 export type RaceCivilization = z.infer<typeof RaceCivilization>;
+
+/**
+ * Ancient sanctuaries: rare sites guarded by primordial creatures. Reaching one grants a permanent
+ * boon. Each sanctuary has an index (0–11) that selects its boon; what the sanctuary *is* is not
+ * part of the game data shipped to players (the game server narrates it on discovery).
+ */
+export const Primordial = z.object({
+  guardians: z.array(CreatureDef).min(1),
+  boons: z.array(z.object({ name: z.string(), description: z.string().min(10), effects: z.array(ResearchEffect).min(1) })).length(12),
+});
+export type Primordial = z.infer<typeof Primordial>;

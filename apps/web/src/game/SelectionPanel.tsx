@@ -6,6 +6,7 @@ import type { Command, GameSession } from "@aetheryon/simulation";
 import { useGameUi, type SelectionInfo } from "./store";
 import { CommandPanel, UnitStats, type CommandActions } from "./CommandPanel";
 import { MarketControls } from "./Statecraft";
+import { kingdomLabel } from "./KingdomPicker";
 import { actionButton, Cost, Panel, resName } from "./ui";
 
 /** Idle workers of the local player, nearest to the given entity first. */
@@ -96,14 +97,33 @@ export function SelectionPanel({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-display text-lg text-gold-bright">{s.name}</p>
         <p className="text-xs text-parchment-dim">
-          {mine ? "Yours" : `Rival kingdom ${s.player}`}
+          {mine ? "Yours" : s.player < 0 ? (s.category === "site" ? "Ancient" : "Wild") : kingdomLabel(session.players[s.player]?.kingdom ?? "")}
           {s.tier && ` · Tier ${s.tier.level} — ${s.tier.name}`}
           {s.health && ` · ${s.health.current}/${s.health.max} HP`}
         </p>
       </div>
       <p className="text-sm text-parchment-dim">{s.tier?.visual ?? s.description}</p>
       {s.raider && <p className="text-xs text-ember">Raider</p>}
-      {s.civ !== session.players[s.player]?.kingdom && <p className="text-xs text-parchment-dim">Built by the people of {s.civ}</p>}
+      {s.category === "building" && s.civ !== session.players[s.player]?.kingdom && (
+        <p className="text-xs text-parchment-dim">Built by the {kingdomLabel(s.civ)}</p>
+      )}
+      {s.site && (
+        <div className="mt-1 text-sm" aria-label="Sanctuary">
+          {s.site.still && <p className="text-xs text-[#9fd8e0]">A stillness lies over this place: no blow can be struck here.</p>}
+          {s.site.guarded ? (
+            <p className="text-xs text-ember">Guarded by the {s.site.guardian}. Defeat or draw it away, then send any unit to the stones.</p>
+          ) : s.site.discoveredBy.includes(me) ? (
+            <p className="text-xs">
+              Claimed by your kingdom: <strong>{s.site.boon.name}</strong> — {s.site.boon.description}
+            </p>
+          ) : (
+            <p className="text-xs">Unguarded. Send any unit here (right-click the stones) to claim what it holds.</p>
+          )}
+          {s.site.discoveredBy.length > 0 && !s.site.discoveredBy.includes(me) && (
+            <p className="mt-1 text-xs text-parchment-dim">Another kingdom has already been here.</p>
+          )}
+        </div>
+      )}
       {s.creature && (
         <div className="mt-1 text-sm" aria-label="Creature">
           <p className="text-xs text-parchment-dim">

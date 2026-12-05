@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { CameraState } from "@aetheryon/camera-engine";
+import type { Chronicle } from "@aetheryon/networking";
 import type { GameSession, nextAgeStatus, spellStatus, workforce } from "@aetheryon/simulation";
 
 export type TileInfo = {
@@ -102,6 +103,9 @@ type GameUiState = {
   me: number;
   /** Display names of human players in a multiplayer game, by player index. */
   names: Record<number, string>;
+  /** Narrated discoveries (from the game server), and the one being read. */
+  chronicle: Chronicle[];
+  chronicleOpen: number | null;
   set: (partial: Partial<Omit<GameUiState, "set" | "notify">>) => void;
   notify: (text: string, tone?: Notice["tone"]) => void;
 };
@@ -122,7 +126,17 @@ export const useGameUi = create<GameUiState>((set) => ({
   edgeScroll: true,
   me: 0,
   names: {},
+  chronicle: [],
+  chronicleOpen: null,
   set: (partial) => set(partial),
   notify: (text, tone = "info") =>
     set((s) => ({ notices: [...s.notices.slice(-4), { id: ++noticeId, text, tone, at: Date.now() }] })),
 }));
+
+/** Adds a narrated discovery (once per site and kind) and opens it. */
+export function addChronicle(c: Chronicle) {
+  const ui = useGameUi.getState();
+  const i = ui.chronicle.findIndex((x) => x.site === c.site && x.kind === c.kind);
+  if (i >= 0) return ui.set({ chronicleOpen: i });
+  ui.set({ chronicle: [...ui.chronicle, c], chronicleOpen: ui.chronicle.length });
+}

@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { pickRivals } from "@aetheryon/game-config";
-import { capacity, DEFAULT_ROOM_SETTINGS, DEFAULT_SERVER_PORT, type LobbyState, type RoomSettings } from "@aetheryon/networking";
+import { capacity, DEFAULT_ROOM_SETTINGS, type LobbyState, type RoomSettings } from "@aetheryon/networking";
 import { NetworkGame, type ConnectionState } from "@aetheryon/networking/client";
 import type { SimulationDriver } from "@aetheryon/rendering-engine";
 import type { GameSession } from "@aetheryon/simulation";
 import { GameView } from "./GameView";
-import { useGameUi } from "./store";
+import { serverUrl } from "./server";
+import { addChronicle, useGameUi } from "./store";
 import { KingdomSelect, KingdomTraits, kingdomLabel as kingdomName } from "./KingdomPicker";
 import { actionButton } from "./ui";
 
@@ -16,9 +17,6 @@ const label = "font-display text-xs tracking-widest text-bronze uppercase";
 const NAME_KEY = "aetheryon.player-name";
 const SEAT_KEY = "aetheryon.seat";
 
-function serverUrl() {
-  return process.env.NEXT_PUBLIC_GAME_SERVER_URL ?? `${window.location.protocol}//${window.location.hostname}:${DEFAULT_SERVER_PORT}`;
-}
 
 type Net = { game: NetworkGame; driver: SimulationDriver };
 type Live = { session: GameSession; seat: number };
@@ -66,6 +64,7 @@ export function Multiplayer() {
       onSession: (session, seat) => setLive({ session, seat }),
       onRejected: (reason) => useGameUi.getState().notify(`Order refused: ${reason}`, "bad"),
       onNotice: (text) => useGameUi.getState().notify(text, "info"),
+      onChronicle: addChronicle,
       onConnection: setConnection,
       onClosed: (reason) => {
         sessionStorage.removeItem(SEAT_KEY);

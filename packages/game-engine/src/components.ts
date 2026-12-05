@@ -21,7 +21,7 @@ export const Vision = defineComponent<Vision>("Vision");
  * Which definition (from game-config) this entity instantiates, and the civilization that made it.
  * `civ` keeps captured buildings and units culturally intact when ownership changes.
  */
-export type Kind = { category: "building" | "unit" | "creature"; defId: string; civ?: string };
+export type Kind = { category: "building" | "unit" | "creature" | "site"; defId: string; civ?: string };
 export const Kind = defineComponent<Kind>("Kind");
 
 /** Asset to render; placeholder art is drawn when the asset manifest has no entry. */
@@ -192,3 +192,7 @@ export const Creature = defineComponent<Creature>("Creature");
 
 /** Ownership index used for wild creatures. */
 export const NATURE = -1;
+
+/** An ancient sanctuary: guarded by a primordial creature; reaching it grants its boon once per player. */
+export type Sanctuary = { index: number; guardian: number | null; discoveredBy: number[] };
+export const Sanctuary = defineComponent<Sanctuary>("Sanctuary");

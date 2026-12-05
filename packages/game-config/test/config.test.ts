@@ -123,6 +123,6 @@ describe("world expansion: twelve races, 144 kingdoms", () => {
       expect(e.creatures.some((c) => c.temperament === "predator")).toBe(true);
       expect(e.creatures.some((c) => c.lairDeposit)).toBe(true);
     }
-    expect(creatureRegistry.size).toBe(ecosystems.reduce((n, e) => n + e.creatures.length, 0) + 12);
+    expect(creatureRegistry.size).toBe(ecosystems.reduce((n, e) => n + e.creatures.length, 0) + 12 + 4);
   });
 });

@@ -3,7 +3,7 @@
  * (racial resources, mana). Everything a research effect changes is read through `mods(player)`, so
  * systems never hard-code bonuses.
  */
-import type { AgeDef, Civilization, Combat, ResearchDef, UnitDef } from "@aetheryon/game-config";
+import { primordial, type AgeDef, type Civilization, type Combat, type ResearchDef, type UnitDef } from "@aetheryon/game-config";
 import { BuildingState, CombatState, Construction, Footprint, Health, Kind, Ownership, ResearchState, type Entity } from "@aetheryon/game-engine";
 import { storageLimit } from "./economy";
 import type { GameSession, PlayerState } from "./session";
@@ -34,7 +34,7 @@ export type Mods = {
 const EMPTY_UNIT = { attack: 0, armor: 0, magicResist: 0, maxHealth: 0, range: 0, speed: 0 };
 
 /** Sums the effects of the civilization's permanent traits and every completed research. */
-export function computeMods(civ: Civilization, researched: string[]): Mods {
+export function computeMods(civ: Civilization, researched: string[], boons: readonly number[] = []): Mods {
   const m: Mods = {
     gather: {},
     cropGrowth: 0,
@@ -51,7 +51,11 @@ export function computeMods(civ: Civilization, researched: string[]): Mods {
     buildSpeed: 0,
     unit: new Map(),
   };
-  const sources = [...civ.traits.map((t) => t.effects), ...researched.map((id) => civ.research.find((x) => x.id === id)?.effects ?? [])];
+  const sources = [
+    ...civ.traits.map((t) => t.effects),
+    ...researched.map((id) => civ.research.find((x) => x.id === id)?.effects ?? []),
+    ...boons.map((i) => primordial.boons[i]?.effects ?? []),
+  ];
   for (const effects of sources) {
     for (const e of effects) {
       switch (e.type) {
@@ -111,10 +115,10 @@ export function computeMods(civ: Civilization, researched: string[]): Mods {
 const modsCache = new WeakMap<PlayerState, { key: string; mods: Mods }>();
 
 export function mods(p: PlayerState): Mods {
-  const key = p.researched.join(",");
+  const key = `${p.researched.join(",")}|${p.boons.join(",")}`;
   const hit = modsCache.get(p);
   if (hit && hit.key === key) return hit.mods;
-  const m = computeMods(p.civ, p.researched);
+  const m = computeMods(p.civ, p.researched, p.boons);
   modsCache.set(p, { key, mods: m });
   return m;
 }

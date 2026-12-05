@@ -1,0 +1,346 @@
+{
+  "guardians": [
+    {
+      "id": "first-stone-colossus",
+      "name": "Colossus of the First Stone",
+      "description": "A walking monolith of stone with no tool marks, older than any mountain range.",
+      "habitat": "Ancient sanctuaries",
+      "diet": "omnivore",
+      "size": "huge",
+      "lifespanYears": 10000,
+      "temperament": "guardian",
+      "rarity": "legendary",
+      "maxHealth": 2600,
+      "speed": 1200,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 0,
+      "terrain": [
+        "grassland",
+        "hills",
+        "forest",
+        "desert",
+        "snow",
+        "ashlands",
+        "jungle",
+        "swamp",
+        "mountains",
+        "volcanic"
+      ],
+      "culturalSignificance": "Every people tells a different story of what it guards; none of the stories agree.",
+      "tags": [
+        "creature",
+        "primordial"
+      ],
+      "movement": "ground",
+      "combat": {
+        "attack": 48,
+        "damageType": "crush",
+        "range": 1.8,
+        "cooldownSeconds": 2.2,
+        "armor": 16,
+        "magicResist": 40,
+        "splash": 1.2
+      },
+      "aggroRange": 6,
+      "leash": 5
+    },
+    {
+      "id": "deep-age-wyrm",
+      "name": "Wyrm of the Deep Ages",
+      "description": "A pale wyrm whose scales are layered like strata; it remembers the world before the seas.",
+      "habitat": "Ancient sanctuaries",
+      "diet": "omnivore",
+      "size": "huge",
+      "lifespanYears": 10000,
+      "temperament": "guardian",
+      "rarity": "legendary",
+      "maxHealth": 2200,
+      "speed": 1600,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 0,
+      "terrain": [
+        "grassland",
+        "hills",
+        "forest",
+        "desert",
+        "snow",
+        "ashlands",
+        "jungle",
+        "swamp",
+        "mountains",
+        "volcanic"
+      ],
+      "culturalSignificance": "Every people tells a different story of what it guards; none of the stories agree.",
+      "tags": [
+        "creature",
+        "primordial"
+      ],
+      "movement": "ground",
+      "combat": {
+        "attack": 44,
+        "damageType": "pierce",
+        "range": 1.8,
+        "cooldownSeconds": 2.2,
+        "armor": 10,
+        "magicResist": 40,
+        "splash": 1.2
+      },
+      "aggroRange": 6,
+      "leash": 5
+    },
+    {
+      "id": "dawnfeather-roc",
+      "name": "Dawnfeather Roc",
+      "description": "A vast bird whose feathers hold the colour of light before dawn.",
+      "habitat": "Ancient sanctuaries",
+      "diet": "omnivore",
+      "size": "huge",
+      "lifespanYears": 10000,
+      "temperament": "guardian",
+      "rarity": "legendary",
+      "maxHealth": 1800,
+      "speed": 3800,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 0,
+      "terrain": [
+        "grassland",
+        "hills",
+        "forest",
+        "desert",
+        "snow",
+        "ashlands",
+        "jungle",
+        "swamp",
+        "mountains",
+        "volcanic"
+      ],
+      "culturalSignificance": "Every people tells a different story of what it guards; none of the stories agree.",
+      "tags": [
+        "creature",
+        "primordial",
+        "flying"
+      ],
+      "movement": "flying",
+      "combat": {
+        "attack": 40,
+        "damageType": "slash",
+        "range": 1.8,
+        "cooldownSeconds": 2.2,
+        "armor": 6,
+        "magicResist": 40,
+        "splash": 1.2
+      },
+      "aggroRange": 6,
+      "leash": 5
+    },
+    {
+      "id": "thousand-eyed-watcher",
+      "name": "The Thousand-Eyed Watcher",
+      "description": "A drifting shape of many unblinking eyes that never sleeps.",
+      "habitat": "Ancient sanctuaries",
+      "diet": "omnivore",
+      "size": "huge",
+      "lifespanYears": 10000,
+      "temperament": "guardian",
+      "rarity": "legendary",
+      "maxHealth": 1600,
+      "speed": 2000,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 0,
+      "terrain": [
+        "grassland",
+        "hills",
+        "forest",
+        "desert",
+        "snow",
+        "ashlands",
+        "jungle",
+        "swamp",
+        "mountains",
+        "volcanic"
+      ],
+      "culturalSignificance": "Every people tells a different story of what it guards; none of the stories agree.",
+      "tags": [
+        "creature",
+        "primordial",
+        "flying"
+      ],
+      "movement": "flying",
+      "combat": {
+        "attack": 46,
+        "damageType": "magic",
+        "range": 1.8,
+        "cooldownSeconds": 2.2,
+        "armor": 4,
+        "magicResist": 40,
+        "splash": 1.2
+      },
+      "aggroRange": 6,
+      "leash": 5
+    }
+  ],
+  "boons": [
+    {
+      "name": "Boon of Making",
+      "description": "Construction proceeds a fifth faster.",
+      "effects": [
+        {
+          "type": "build-speed",
+          "percent": 20
+        }
+      ]
+    },
+    {
+      "name": "Boon of Endings",
+      "description": "Your soldiers strike with greater finality (+2 attack).",
+      "effects": [
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry",
+            "cavalry",
+            "ranged",
+            "caster",
+            "flying"
+          ],
+          "stat": "attack",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "name": "Boon of Hours",
+      "description": "Training takes a fifth less time.",
+      "effects": [
+        {
+          "type": "train-speed",
+          "percent": 20
+        }
+      ]
+    },
+    {
+      "name": "Boon of Distances",
+      "description": "Your units cover ground faster.",
+      "effects": [
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry",
+            "cavalry",
+            "ranged",
+            "caster",
+            "flying",
+            "civilian"
+          ],
+          "stat": "speed",
+          "amount": 200
+        }
+      ]
+    },
+    {
+      "name": "Boon of Growth",
+      "description": "Crops grow faster and wounds slowly close.",
+      "effects": [
+        {
+          "type": "crop-growth",
+          "percent": 25
+        },
+        {
+          "type": "regeneration",
+          "percent": 1
+        }
+      ]
+    },
+    {
+      "name": "Boon of Change",
+      "description": "Fortune favours your prospectors: a quarter more gold.",
+      "effects": [
+        {
+          "type": "gather",
+          "resource": "gold",
+          "percent": 25
+        }
+      ]
+    },
+    {
+      "name": "Boon of Foundations",
+      "description": "Your buildings stand a quarter stronger.",
+      "effects": [
+        {
+          "type": "building-health",
+          "percent": 25
+        }
+      ]
+    },
+    {
+      "name": "Boon of Veils",
+      "description": "Magic finds your soldiers harder to touch (+15% magic resistance).",
+      "effects": [
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry",
+            "cavalry",
+            "ranged",
+            "caster",
+            "flying"
+          ],
+          "stat": "magicResist",
+          "amount": 15
+        }
+      ]
+    },
+    {
+      "name": "Boon of Clarity",
+      "description": "Your towers see true and strike harder.",
+      "effects": [
+        {
+          "type": "tower-attack",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "name": "Boon of the Weave",
+      "description": "Spells cost a third less mana.",
+      "effects": [
+        {
+          "type": "spell-cost",
+          "percent": -30
+        }
+      ]
+    },
+    {
+      "name": "Boon of Threads",
+      "description": "Your stores hold a quarter more of everything.",
+      "effects": [
+        {
+          "type": "storage",
+          "percent": 25
+        }
+      ]
+    },
+    {
+      "name": "Boon of Stillness",
+      "description": "Your people need a quarter less food.",
+      "effects": [
+        {
+          "type": "upkeep",
+          "percent": -25
+        }
+      ]
+    }
+  ]
+}

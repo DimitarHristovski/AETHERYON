@@ -8,7 +8,7 @@ import type { LoggedCommand } from "./commands";
 import { GameSession, type GameSetup } from "./session";
 
 /** Bump when a change to the simulation makes old command logs replay differently. */
-export const SIMULATION_VERSION = 9;
+export const SIMULATION_VERSION = 10;
 export const SAVE_FORMAT = "aetheryon-save";
 
 export type SaveGame = {

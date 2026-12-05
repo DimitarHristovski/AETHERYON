@@ -59,6 +59,7 @@ import { cancelTreaty, declareWar, Diplomacy, diplomacySystem, isEnemy, releaseV
 import { createRuler, politicsSystem, propose, rulerLabel, type Ruler } from "./politics";
 import { createMarket, marketSystem, trade } from "./market";
 import { creatureCard, creatureDef, creatureSystem, huntStep, regrowthSystem, spawnEcosystem } from "./creatures";
+import { sanctuaryCard, sanctuarySystem, spawnSanctuaries, type Presence } from "./primordial";
 import { aiSystem, createAiState, type AiSetup, type AiState } from "./ai";
 import {
   AUTO_ASSIGN_TICKS,
@@ -91,6 +92,8 @@ export type GameSetup = {
   ai?: AiSetup;
   /** Diplomacy: whether kingdoms begin at war (default) or at peace. */
   diplomacy?: { startAtWar?: boolean };
+  /** Authored scenario content: sanctuaries placed exactly here instead of at random. */
+  scenario?: { sanctuaries?: { x: number; y: number; index: number; guardian?: number | null }[] };
 };
 
 export type PlayerState = {
@@ -117,6 +120,8 @@ export type PlayerState = {
   reputation: number;
   taxLevel: "low" | "normal" | "high";
   ruler: Ruler;
+  /** Sanctuary boons claimed (sanctuary indexes). */
+  boons: number[];
   /** AI controller state (null for human players or when the AI is disabled). */
   ai: AiState | null;
 };
@@ -229,6 +234,7 @@ export class GameSession {
         spellReady: {},
         reputation: 60,
         taxLevel: "normal",
+        boons: [],
         ruler: null as unknown as Ruler, // assigned below once the RNG exists for every player
         ai: p.controller === "ai" && setup.ai?.enabled !== false ? createAiState(setup.ai, index) : null,
         economy: {
@@ -249,7 +255,11 @@ export class GameSession {
     this.diplomacy = new Diplomacy(this.players.length, setup.diplomacy?.startAtWar !== false);
     for (const p of this.players) p.ruler = createRuler(this, p, setup.ai?.aggression ?? "balanced");
     spawnEcosystem(this);
+    spawnSanctuaries(this);
   }
+
+  /** The stillness at a sanctuary, once it has happened in this game. */
+  presence: Presence | null = null;
 
   /** Relations, opinions, proposals and vassalage between the kingdoms. */
   diplomacy!: Diplomacy;
@@ -820,6 +830,7 @@ export class GameSession {
     regrowthSystem(this);
     deathSystem(this);
     occupationSystem(this);
+    sanctuarySystem(this);
     victorySystem(this);
   }
 
@@ -1008,6 +1019,7 @@ export class GameSession {
     const owner = this.world.get(e, Ownership);
     if (!kind || !owner) return null;
     if (kind.category === "creature") return this.describeCreature(e);
+    if (kind.category === "site") return this.describeSite(e);
     const player = this.players[owner.player]!;
     const bdef = kind.category === "building" ? player.civ.buildings.find((b) => b.id === kind.defId) : undefined;
     const udef = kind.category === "unit" ? player.civ.units.find((u) => u.id === kind.defId) : undefined;
@@ -1085,6 +1097,7 @@ export class GameSession {
       isSeat: this.players[owner.player]?.capital === e || (bdef?.id === this.civOf(e)?.start.building),
       ward: this.world.get(e, StatusEffects)?.ward && this.world.get(e, StatusEffects)!.ward!.until > this.tick ? this.world.get(e, StatusEffects)!.ward!.percent : 0,
       creature: null as ReturnType<typeof creatureCard>,
+      site: null as ReturnType<typeof sanctuaryCard>,
       civ: kind.civ ?? player.kingdom,
       raider: this.world.has(e, Raider),
     };
@@ -1123,6 +1136,48 @@ export class GameSession {
       isSeat: false,
       ward: 0,
       creature: card,
+      site: null as ReturnType<typeof sanctuaryCard>,
+    };
+  }
+
+  private describeSite(e: Entity) {
+    const pos = this.world.get(e, Position)!;
+    return {
+      ...this.describeCreatureShape(e, pos),
+      site: sanctuaryCard(this, e),
+    };
+  }
+
+  private describeCreatureShape(e: Entity, pos: { x: number; y: number }) {
+    return {
+      entity: e,
+      category: "site" as const,
+      defId: "sanctuary",
+      name: "Ancient Sanctuary",
+      description: "Stone without tool marks, standing where no one remembers building anything. Reach it to claim what it holds.",
+      player: NATURE,
+      kingdom: "",
+      health: null,
+      vision: 0,
+      tile: { x: Math.floor(pos.x / 1000), y: Math.floor(pos.y / 1000) },
+      tier: null,
+      construction: null,
+      worker: null,
+      isWorker: false,
+      farm: null,
+      training: null,
+      rally: null,
+      unit: null,
+      raider: false,
+      gate: null,
+      tower: null,
+      occupation: null,
+      civ: "",
+      research: null,
+      researching: null,
+      isSeat: false,
+      ward: 0,
+      creature: null as ReturnType<typeof creatureCard>,
     };
   }
 
@@ -1200,6 +1255,7 @@ export class GameSession {
       mix(p.ageProgress?.work ?? -1);
       mix(p.economy.starvingTicks);
       mix(p.economy.growthTicks);
+      for (const b of p.boons) mix(b + 77);
     }
     for (const r of this.diplomacy.relations.values()) mix(r.stance === "war" ? 1 : r.stance === "alliance" ? 2 : 3), mix(r.trade ? 1 : 0);
     for (const row of this.diplomacy.opinion) for (const v of row) mix(v + 1000);

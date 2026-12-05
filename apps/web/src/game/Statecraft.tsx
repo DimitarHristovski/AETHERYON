@@ -98,7 +98,7 @@ function Bar({ value, min = 0, max = 100, tone = "bg-gold" }: { value: number; m
   );
 }
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={title} className="pointer-events-auto absolute inset-0 z-30 flex items-start justify-center overflow-y-auto bg-stone-950/70 p-4 pt-20">
       <div className="frame w-full max-w-4xl bg-stone-900 p-5">

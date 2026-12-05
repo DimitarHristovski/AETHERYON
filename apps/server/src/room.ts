@@ -11,6 +11,7 @@ import {
   parseCommand,
   roomSettingsSchema,
   type Ack,
+  type Chronicle,
   type Joined,
   type LobbyState,
   type RoomSettings,
@@ -18,6 +19,7 @@ import {
   type Snapshot,
 } from "@aetheryon/networking";
 import { getCivilization } from "@aetheryon/game-config";
+import { ChronicleAudit, presenceChronicle, sanctuaryChronicle } from "./chronicle";
 import { GameSession, SIMULATION_VERSION, type Command, type GameSetup, type LoggedCommand } from "@aetheryon/simulation";
 
 export type RoomRecord = {
@@ -264,7 +266,11 @@ export class Room {
     this.queue = [];
     this.session!.step();
     this.session!.clock.tick++;
-    this.session!.drainEvents();
+    // Discoveries are narrated to the players whose units made them.
+    for (const e of this.session!.drainEvents()) {
+      if (e.type === "sanctuary-found") this.narrate(e.player, sanctuaryChronicle(e.index, e.site));
+      else if (e.type === "stillness" && e.witness) this.narrate(e.player, presenceChronicle(e.site));
+    }
     for (const seat of this.seats) seat.peer?.send("tick", { t, c: accepted });
 
     const now = this.session!.tick;
@@ -318,6 +324,16 @@ export class Room {
   broadcastLobby() {
     const state = this.lobbyState();
     this.seats.forEach((s, you) => s.peer?.send("lobby", { ...state, you }));
+  }
+
+  /** Optional audit sink for narrations (set by the server). */
+  audit: ChronicleAudit | null = null;
+
+  private narrate(player: number, c: Chronicle) {
+    const seat = this.seats[player];
+    if (!seat) return; // AI kingdoms are not told stories
+    seat.peer?.send("chronicle", c);
+    void this.audit?.record({ source: "room", kind: c.kind, site: c.site, player, room: this.code, tick: this.session?.tick });
   }
 
   private notice(text: string, except?: number) {

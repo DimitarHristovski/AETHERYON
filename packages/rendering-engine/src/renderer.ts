@@ -29,6 +29,7 @@ import {
   Production,
   Projectile,
   Renderable,
+  Sanctuary,
   StatusEffects,
   Worker,
   type Entity,
@@ -76,6 +77,18 @@ type EntityGfx = { root: Container; body: Container; bar: Graphics; signature: s
 /** Placeholder roof colours by building category until approved top-down art exists. */
 const WILD_COLOR = 0x8a7a5a;
 const SCHOOL_COLOR: Record<string, number> = { divine: 0xf2d27a, arcane: 0x9b7bd8, rune: 0x7ad0ff, nature: 0x9fe07a };
+
+/** Placeholder ancient sanctuary: a ring of standing stones around a pale pool (temporary art). */
+function drawSitePlaceholder(g: Graphics, rad: number, claimed: boolean) {
+  g.circle(0, 0, rad * 1.6).fill({ color: 0x000000, alpha: 0.25 });
+  g.circle(0, 0, rad * 0.55).fill({ color: claimed ? 0x9fd8e0 : 0xd8e8f0, alpha: 0.85 }).stroke({ width: 1, color: 0x5a6a72 });
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const x = Math.cos(a) * rad * 1.2;
+    const y = Math.sin(a) * rad * 1.2;
+    g.rect(x - rad * 0.18, y - rad * 0.3, rad * 0.36, rad * 0.6).fill(0xb8b4a8).stroke({ width: 0.8, color: 0x3a3632 });
+  }
+}
 
 /** Placeholder top-down creature tokens, one silhouette per species. */
 function drawCreaturePlaceholder(g: Graphics, id: string, rad: number) {
@@ -753,6 +766,8 @@ export class GameRenderer {
     const wall = def && (def.wall || def.gate) ? `|w${this.wallMask(e)}|${w.get(e, Gate)?.locked ? "L" : "o"}` : "";
     const occ = w.has(e, Occupation) ? `|occ${w.get(e, Occupation)!.originalOwner}` : "";
     const owner = w.get(e, Ownership)?.player ?? -1;
+    const sanctum = w.get(e, Sanctuary);
+    if (sanctum) return `site|${sanctum.discoveredBy.includes(this.player) ? "claimed" : "open"}`;
     return s ? `${owner}|${s.tier}|${c ? c.kind : "-"}|${f!.w}x${f!.h}${crop}${wall}${occ}` : `unit|${owner}`;
   }
 
@@ -858,6 +873,11 @@ export class GameRenderer {
       }
     } else {
       const kind = w.get(e, Kind)!;
+      if (kind.category === "site") {
+        drawSitePlaceholder(g, r.radiusTiles * TILE_PX, (this.session.world.get(e, Sanctuary)?.discoveredBy ?? []).includes(this.player));
+        body.addChild(g);
+        return { root, body, bar, signature };
+      }
       if (kind.category === "creature") {
         drawCreaturePlaceholder(g, kind.defId, r.radiusTiles * TILE_PX);
         body.addChild(g);
@@ -1148,6 +1168,18 @@ export class GameRenderer {
     const soldiers = units.filter((u) => w.has(u, Order));
     const targetOwner = target === undefined ? undefined : w.get(target, Ownership)?.player;
     const workers = units.filter((u) => w.has(u, Worker));
+    if (target !== undefined && w.get(target, Kind)?.category === "site") {
+      // Walk to an ancient sanctuary (reaching it claims its boon).
+      const p = w.get(target, Position)!;
+      const x = Math.floor(p.x / 1000);
+      const y = Math.floor(p.y / 1000);
+      const r =
+        soldiers.length > 0
+          ? this.driver.submit({ type: "order", player: this.player, units, order: "move", x, y, formation: this.formation })
+          : this.driver.submit({ type: "move", player: this.player, units, x, y, queue: this.shiftHeld });
+      this.callbacks.onCommand?.(r.ok, r.ok ? "Heading for the sanctuary" : r.reason);
+      return;
+    }
     if (target !== undefined && w.get(target, Kind)?.category === "creature" && workers.length > 0 && soldiers.length === 0) {
       const r = this.driver.submit({ type: "hunt", player: this.player, units: workers, target, queue: this.shiftHeld });
       this.callbacks.onCommand?.(r.ok, r.ok ? "Hunting" : r.reason);

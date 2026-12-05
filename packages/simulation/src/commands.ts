@@ -120,6 +120,10 @@ export type GameEvent =
   | { type: "vassal-tribute"; tick: number; player: number; target: number; amount: Record<string, number> }
   | { type: "vassalized"; tick: number; player: number; target: number }
   | { type: "vassal-released"; tick: number; player: number; target: number }
-  | { type: "independence"; tick: number; player: number; target: number };
+  | { type: "independence"; tick: number; player: number; target: number }
+  /** A kingdom's units reached an ancient sanctuary and claimed its boon. */
+  | { type: "sanctuary-found"; tick: number; player: number; site: Entity; index: number; boon: string }
+  /** A stillness fell over a sanctuary (`witness`: this player's units made the discovery). */
+  | { type: "stillness"; tick: number; player: number; site: Entity; witness: boolean };
 
 export type LoggedCommand = { tick: number; command: Command };

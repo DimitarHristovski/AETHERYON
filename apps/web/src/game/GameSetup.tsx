@@ -7,10 +7,33 @@ import { createSave, GameSession } from "@aetheryon/simulation";
 import { GameView } from "./GameView";
 import { SaveSlots, saveName } from "./SaveSlots";
 import { AUTOSAVE_SLOT, restore, writeSave } from "./saves";
+import { serverUrl } from "./server";
+import { addChronicle, useGameUi } from "./store";
 import { KingdomSelect, KingdomTraits, kingdomLabel } from "./KingdomPicker";
 import { actionButton } from "./ui";
 
 const AUTOSAVE_MS = 60_000;
+
+/**
+ * Single-player games run in the browser, so their discoveries are narrated by the game server:
+ * it replays the save to verify the discovery happened before telling anything.
+ */
+async function requestChronicle(session: GameSession, d: { kind: "sanctuary" | "presence"; site: number }) {
+  const notify = useGameUi.getState().notify;
+  try {
+    const save = createSave(session, { name: saveName(session), player: 0, savedAt: Date.now() });
+    const res = await fetch(`${serverUrl()}/chronicle`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ save, kind: d.kind, site: d.site }),
+    });
+    const body = (await res.json()) as { ok: boolean; reason?: string; chronicle?: Parameters<typeof addChronicle>[0] };
+    if (body.ok && body.chronicle) addChronicle(body.chronicle);
+    else notify(`The chroniclers could not read the stones: ${body.reason ?? "unknown reason"}`, "bad");
+  } catch {
+    notify("The glyphs stay unread: the chronicle is kept on the game server, which is not reachable", "info");
+  }
+}
 
 function autosave(session: GameSession) {
   return writeSave(
@@ -83,6 +106,7 @@ export function GameSetup() {
       <>
         <GameView
           session={session}
+          onDiscovery={(d) => void requestChronicle(session, d)}
           onExit={() => {
             void autosave(session);
             setSession(null);
