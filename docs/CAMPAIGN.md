@@ -1,0 +1,96 @@
+# The Anomaly's Empire — campaign architecture
+
+The campaign turns Aetheryon from match-based play into one living planet: twelve known continents whose 144 kingdoms already exist at full historical scale, which the player enters to found and grow an empire. This document records what exists, what is missing, the data model, the phase plan and the risks. Gameplay rules stay in engine packages, never in React.
+
+## Decisions (December 2026)
+
+| Topic | Decision |
+| --- | --- |
+| Player role | The player is **Vael'Unar** by name and title. His power, origin, age and allegiances stay unrevealed; Aevyra, the Aevaryn orders and divine narration stay server-only. The name is unsealed in Phase 2, when founding first needs it; until then the secrecy scan still forbids it in browser code. |
+| "2.5D" | A **top-down camera with depth**: relief shading, shadows, layered roofs and towers, elevation, depth sorting and animation. No isometric or tilted camera, so the top-down art presets stay valid. |
+| Server | **One persistent world per player**, hosted by the game server; AI kingdoms keep running while the player is away. Skirmish and multiplayer matches remain as separate modes. |
+| Phase 1 scope | The living planet: hierarchy, data, navigation. |
+
+## What already exists (reused)
+
+| System | Where | Campaign use |
+| --- | --- | --- |
+| Lore: 12 races, 144 kingdoms, capitals, cultures, languages | `packages/lore` | Every kingdom, capital and subrace of the planet |
+| Civilizations of all races and kingdoms (buildings, units, research, ages, spells, traits) | `packages/game-config` | Buildings and units each subrace contributes; homeland traits |
+| Deterministic ECS simulation: construction, economy, farming, population, combat, walls, siege, conquest, occupation, diplomacy, AI rulers, market, magic, creatures | `packages/simulation` | Settlement-level play when a territory is opened (Level 5 simulation) |
+| Settlement maps, terrain, pathfinding, top-down renderer | `map-engine`, `terrain-engine`, `pathfinding-engine`, `rendering-engine` | The territory/settlement view |
+| Lockstep multiplayer server, persistence, verified chronicle | `apps/server`, `packages/networking` | Hosts the persistent world; narrates divine encounters |
+| Save format with replay verification | `simulation/save.ts` | Settlement saves inside the world |
+
+## What is missing (by phase)
+
+1. **Existing world integration** — ✅ this phase: planet hierarchy, territories, settlements, populations, ownership, rulers, planet navigation.
+2. **Founding the empire** — eligible territories with willing supporters (local support, ownership, independence, negotiated permission, political risk), Vael'Unar's empire identity (name, flag, crest, colours, capital, government and policies), unsealing his name in the client.
+3. **Construction and economy** — opening a territory as a settlement map generated from its persistent data (biome → terrain, existing buildings placed), multiracial building catalogues from the resident subraces, workers and production chains (silver, copper; processing).
+4. **Military and defence** — mixed-race recruitment from resident populations, defending the founding territory against AI invasions, persistent damage.
+5. **Territorial conquest** — invading neighbours on the territory graph, occupation vs integration, preserving captured buildings and peoples, cultural integration unlocking their buildings and units.
+6. **Established world simulation** — aggregated kingdom economies, armies and trade routes on the territory graph; AI wars between kingdoms; borders that move.
+7. **Large-scale civilization** — demographic groups (ages, professions, health, loyalty, migration), districts for cities, metropolises and megalopolises, multi-district sieges.
+8. **Imperial administration** — governors and automation policies per settlement/territory/province, supply logistics for campaigns.
+9. **Planetary conquest** — victory tracking, campaign-scale events.
+10. **Divine systems** — Aevaryn reactions and rare encounters on the planet, extending Phase 10's verified chronicle.
+
+## Data model
+
+Generated deterministically from a seed by `packages/world-engine` (`generateWorld`), so geometry never needs storing; only change is persisted.
+
+```
+World ─ config (seed, grid size, scale targets)
+  cells (typed arrays, one per planet cell; wraps east–west):
+    biome · elevation · river · continent · kingdom · province · territory
+  continents[12]  { name, race, kingdoms[], population, centre }
+  kingdoms[144]   { lore slug/name/subrace/race, continent, capital {name, territory},
+                    government, ruler {title, name, house}, dynasty, power, population,
+                    wealth, army {standing, reserves}, stability, age, identity[], provinces[] }
+  provinces[~1,440] { name, kingdom, territories[], seat, population }
+  territories[~28,800] {
+      name, province, kingdom, continent, cells, areaKm², centre,
+      biome mix, elevation, fertility, magic, coastal, river, climate,
+      population, tier, settlements[] {name, tier, population, seat, districts}, villages, hamlets,
+      groups[] {subrace (by ancestral kingdom), race, share},
+      workforce, recruits, garrison, buildings{}, resources[],
+      classes {natural, economic, military, special, population},
+      advantages[], disadvantages[], strategicValue,
+      ownership {original, sovereign, controller, state}, neighbours[] }
+```
+
+Ownership states: integrated, independent, contested, rebellious, occupied, abandoned, vassalized, allied (control and sovereignty are separate fields). Settlement tiers 0–VI follow the specification (Wilderness → Megalopolis); the royal capital is a designation, not a tier.
+
+**Persistence plan (Phase 2 onward).** The seed regenerates everything static. The server stores only *deltas* in PostgreSQL, indexed by id: territory ownership and control, population group changes, settlement construction state, armies, wars, treaties, and the player empire. These are written in batches and on important events, never per frame. Settlement-level play keeps using the existing setup + command-log save format per territory.
+
+## How the planet is built
+
+1. **Continents**: twelve warped blobs placed by each race's climate (dwarves and undead toward the north, demons and abyssals far south, trolls and beastfolk near the equator); ridged noise raises mountain ranges; rivers run downhill to the sea.
+2. **Kingdoms**: each lore kingdom is seeded where its terrain fits (mountain holds in the mountains, island realms on coasts), then spreads by a multi-source Dijkstra whose step cost is the land itself. Mountains, rivers and sea are expensive, so borders settle along them. Realms differ in strength, so some grow far larger.
+3. **Homelands**: biomes are pulled toward each kingdom's lore terrain, strongest at its heart (Azharan's deserts, Ashenhold's ash plains).
+4. **Provinces and territories**: the same growth inside each parent region, with targets of ~10 provinces per kingdom and ~20 territories per province.
+5. **People**: populations are heavy-tailed (fertility, rivers and coasts, kingdom power) and normalised to the target; royal capitals of the twelve mightiest crowns are megalopolises. Settlements, resident subraces (cities and borderlands are mixed), buildings, garrisons, classifications, strengths and weaknesses follow.
+
+A full planet (2048×1024 cells, ~28,800 territories, ~815 million inhabitants) generates in about 2–3 s, in a Web Worker in the browser.
+
+## Planet view
+
+`rendering-engine/src/planet.ts`: one full-screen quad drawn by a fragment shader.
+
+- **Globe** (zoomed out): orthographic sphere with sunlight, atmospheric rim, stars; drag turns the planet.
+- **Map** (zoomed in, ×0.9 to ×40): flat, wrapping east–west; drag pans, wheel zooms about the cursor.
+- **Crisp borders at any zoom**: the shader compares region ids sampled a fraction of a screen pixel apart (kingdom borders always, provinces from ×1.4, territories from ×4).
+- **Depth without tilting**: relief shading baked from elevation, smooth coasts from a land mask, shallows, surf, terrain detail that fades in as you descend, cloud shadows.
+- **Animation**: drifting clouds and their shadows, swelling and glinting water, flowing river shimmer, a pulsing selection, twinkling stars, smooth camera flights.
+- **Overlay**: continent, kingdom, province and territory names by zoom (collision-culled); settlement markers by tier with drop shadows; royal capitals as gold stars.
+
+## Performance risks
+
+| Risk | Mitigation |
+| --- | --- |
+| Generation cost | Typed arrays, precomputed per-cell costs, 64-bit Dijkstra keys (32-bit keys caused cascading duplicate expansions: 5 min → 3 s). Runs in a worker. |
+| Planet memory | ~20 MB of cell arrays; textures 4 × 8 MB at 2048×1024. Larger planets need tiling by continent. |
+| 28,800 labels and ~22,000 markers | Laid out only when the view changes; zoom thresholds keep the visible set small; collision culling. |
+| Simulating every kingdom in detail | Hierarchical simulation (planet → kingdom → province → territory), detailed ECS only for the active territory. |
+| Persisting a living world | Deltas only, batched; seed regenerates the rest. |
+| Mobile GPUs | Single shader pass; WebGL2 required for the planet view. |

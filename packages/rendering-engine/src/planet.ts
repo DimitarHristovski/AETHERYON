@@ -1,0 +1,644 @@
+/**
+ * The planet view (campaign map). One full-screen quad drawn by a shader shows the world either as
+ * a turning globe (zoomed out) or as a flat, east–west wrapping map (zoomed in). The shader reads
+ * the world from textures: terrain colour with relief shading, and region ids from which it draws
+ * crisp kingdom, province and territory borders at any zoom. Clouds drift, water shimmers and the
+ * selection pulses. Names and settlement markers are Pixi display objects on top.
+ *
+ * Strictly top-down: depth comes from relief shading, shadows under markers and the globe's light.
+ */
+import { Application, Container, Geometry, GlProgram, Graphics, Mesh, Shader, Text, Texture, type TextStyleOptions } from "pixi.js";
+
+export type PlanetData = {
+  width: number;
+  height: number;
+  /** RGBA per cell: shaded land colour premultiplied by the land mask (alpha = land). */
+  color: Uint8Array;
+  /** RGBA per cell: territory id (lo, hi), province id (lo, hi); 0xFFFF = sea. */
+  ids: Uint8Array;
+  /** RGBA per cell: kingdom (255 = none), sea depth (255 on land), ownership state, river. */
+  realm: Uint8Array;
+  /** 256 × 2 RGBA: row 0 kingdom colours, row 1 ownership-state colours. */
+  palette: Uint8Array;
+  labels: PlanetLabel[];
+  markers: PlanetMarker[];
+};
+
+export type PlanetLabel = { text: string; x: number; y: number; level: "continent" | "kingdom" | "province" | "territory"; minZoom: number; maxZoom: number };
+export type PlanetMarker = { x: number; y: number; tier: number; royal: boolean; minZoom: number; name: string };
+
+export type PlanetView = { cx: number; cy: number; zoom: number };
+export type PlanetSelection = { territory: number; province: number; kingdom: number };
+
+export type PlanetCallbacks = {
+  /** Cell under the pointer (or null), throttled. */
+  onHover?: (cell: number | null) => void;
+  onSelect?: (cell: number | null) => void;
+  onView?: (view: PlanetView & { mode: "globe" | "map" }) => void;
+};
+
+/** Below this zoom (screen pixels per cell) the planet is shown as a globe. */
+export const GLOBE_ZOOM = 0.9;
+export const MIN_ZOOM = 0.22;
+export const MAX_ZOOM = 40;
+
+const VERTEX = `
+in vec2 aPosition;
+in vec2 aUV;
+out vec2 vUV;
+uniform mat3 uProjectionMatrix;
+uniform mat3 uWorldTransformMatrix;
+uniform mat3 uTransformMatrix;
+void main() {
+  mat3 mvp = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
+  gl_Position = vec4((mvp * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
+  vUV = aUV;
+}`;
+
+const FRAGMENT = `
+precision highp float;
+in vec2 vUV;
+out vec4 finalColor;
+uniform sampler2D uColor;
+uniform sampler2D uIds;
+uniform sampler2D uRealm;
+uniform sampler2D uPalette;
+uniform sampler2D uClouds;
+
+uniform vec2 uScreen;
+uniform vec2 uWorld;
+uniform vec2 uCenter;
+uniform float uZoom;
+uniform float uGlobe;
+uniform float uTime;
+uniform float uSelTerritory;
+uniform float uSelProvince;
+uniform float uSelKingdom;
+uniform float uHover;
+uniform float uPolitical;
+
+const float PI = 3.14159265;
+
+float id16(vec4 t, int part) {
+  return part == 0 ? floor(t.r * 255.0 + 0.5) + 256.0 * floor(t.g * 255.0 + 0.5)
+                   : floor(t.b * 255.0 + 0.5) + 256.0 * floor(t.a * 255.0 + 0.5);
+}
+float byte(float v) { return floor(v * 255.0 + 0.5); }
+
+vec2 wrapUV(vec2 uv) { return vec2(fract(uv.x), clamp(uv.y, 0.0005, 0.9995)); }
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+vec3 shadeWorld(vec2 uv, float pxUV, float facing) {
+  uv = wrapUV(uv);
+  vec4 base = texture(uColor, uv);
+  vec4 ids = texture(uIds, uv);
+  vec4 realm = texture(uRealm, uv);
+  float terr = id16(ids, 0);
+  float prov = id16(ids, 1);
+  float king = byte(realm.r);
+  bool sea = terr > 65534.0;
+  float cellsPerPx = pxUV * uWorld.x;
+
+  // Land: smooth coastline from the interpolated land mask, colour un-premultiplied.
+  vec3 land = base.rgb / max(base.a, 0.002);
+  // Fine detail fades in as you descend: fields, woods and rock instead of a smooth wash.
+  float detail = clamp((uZoom - 2.0) / 6.0, 0.0, 1.0);
+  float d1 = texture(uClouds, uv * uWorld / 7.0).r;
+  float d2 = texture(uClouds, uv * uWorld / 1.7 + 0.37).r;
+  land *= 1.0 + detail * ((d1 - 0.5) * 0.28 + (d2 - 0.5) * 0.22);
+  // Sea: deep water darker, shallows lighter near every shore.
+  float depth = byte(realm.g) / 254.0;
+  vec3 water = mix(vec3(0.05, 0.14, 0.25), vec3(0.11, 0.27, 0.42), clamp(depth * 1.4, 0.0, 1.0));
+  water = mix(water, vec3(0.22, 0.45, 0.55), smoothstep(0.0, 0.5, base.a) * 0.6);
+  float aa = clamp(cellsPerPx * 0.6, 0.02, 0.45);
+  float shore = smoothstep(0.5 - aa, 0.5 + aa, base.a);
+  vec3 col = mix(water, land, shore);
+  // A pale line of surf where land meets sea.
+  col = mix(col, vec3(0.85, 0.88, 0.82), (1.0 - abs(shore * 2.0 - 1.0)) * 0.25 * clamp(uZoom / 3.0, 0.0, 1.0));
+
+  // Water shimmer.
+  if (sea) {
+    // Slow swells, plus a glint that drifts across the water.
+    float w = sin(uv.x * uWorld.x * 0.12 + uv.y * uWorld.y * 0.05 + uTime * 0.8) * sin(uv.y * uWorld.y * 0.15 - uTime * 0.6);
+    col += vec3(0.015, 0.03, 0.045) * w;
+    float glint = texture(uClouds, uv * 6.0 + vec2(uTime * 0.01, -uTime * 0.007)).r;
+    col += vec3(0.05, 0.07, 0.09) * smoothstep(0.72, 0.9, glint);
+  } else if (byte(realm.a) > 0.5) {
+    col = mix(col, vec3(0.30, 0.52, 0.72), 0.55 + 0.1 * sin(uTime * 2.0 + uv.x * 400.0));
+  }
+
+  // Political colours, strongest when zoomed out.
+  if (!sea && uPolitical > 0.0) {
+    vec3 kc = texture(uPalette, vec2((king + 0.5) / 256.0, 0.25)).rgb;
+    float a = uPolitical * clamp(0.42 - uZoom * 0.03, 0.12, 0.42);
+    col = mix(col, kc, a);
+    float state = byte(realm.b);
+    if (state > 0.5) {
+      vec3 sc = texture(uPalette, vec2((state + 0.5) / 256.0, 0.75)).rgb;
+      float stripes = step(0.5, fract((uv.x * uWorld.x + uv.y * uWorld.y) * 0.5 * max(uZoom, 1.0) / 4.0));
+      col = mix(col, sc, 0.35 * stripes * uPolitical);
+    }
+  }
+
+  // Selection and hover.
+  if (!sea) {
+    float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
+    if (terr == uSelTerritory) col = mix(col, vec3(1.0, 0.86, 0.45), 0.25 + 0.15 * pulse);
+    else if (prov == uSelProvince) col = mix(col, vec3(1.0, 0.9, 0.6), 0.12);
+    else if (king == uSelKingdom) col = mix(col, vec3(1.0, 0.95, 0.75), 0.07);
+    if (terr == uHover) col += 0.07;
+  }
+
+  // Borders: compare region ids a fraction of a screen pixel away in four directions.
+  if (!sea) {
+    float k = 0.0, p = 0.0, t = 0.0;
+    for (int i = 0; i < 4; i++) {
+      vec2 o = i == 0 ? vec2(pxUV, 0.0) : i == 1 ? vec2(-pxUV, 0.0) : i == 2 ? vec2(0.0, pxUV * 2.0) : vec2(0.0, -pxUV * 2.0);
+      vec2 nuv = wrapUV(uv + o);
+      vec4 nid = texture(uIds, nuv);
+      vec4 nre = texture(uRealm, nuv);
+      if (byte(nre.r) != king) k = 1.0;
+      if (id16(nid, 1) != prov) p = 1.0;
+      if (id16(nid, 0) != terr) t = 1.0;
+    }
+    float tAlpha = clamp((uZoom - 4.0) / 6.0, 0.0, 0.55);
+    float pAlpha = clamp((uZoom - 1.4) / 2.5, 0.0, 0.75);
+    if (k > 0.0) col = mix(col, vec3(0.16, 0.10, 0.05), 0.85);
+    else if (p > 0.0) col = mix(col, vec3(0.22, 0.17, 0.10), pAlpha);
+    else if (t > 0.0) col = mix(col, vec3(0.25, 0.22, 0.16), tAlpha);
+    if (terr == uSelTerritory && t > 0.0) col = mix(col, vec3(1.0, 0.82, 0.3), 0.9);
+  }
+
+  // Clouds drift over the world, thinning as you descend.
+  float cloudFade = clamp(1.0 - (uZoom - 1.0) / 5.0, 0.0, 1.0);
+  if (cloudFade > 0.0) {
+    vec2 cuv = uv * vec2(2.0, 2.0) + vec2(uTime * 0.004, uTime * 0.0015);
+    float c = texture(uClouds, cuv).r;
+    float c2 = texture(uClouds, cuv * 1.7 + vec2(0.3, uTime * 0.002)).r;
+    float cl = smoothstep(0.55, 0.85, c * 0.6 + c2 * 0.4);
+    // Cloud shadow (offset), then the cloud itself: depth without tilting the camera.
+    float sh = smoothstep(0.55, 0.85, texture(uClouds, cuv + vec2(0.004, 0.006)).r * 0.6 + c2 * 0.4);
+    col *= 1.0 - sh * 0.18 * cloudFade;
+    col = mix(col, vec3(0.97, 0.97, 1.0), cl * 0.75 * cloudFade);
+  }
+  return col;
+}
+
+void main() {
+  vec2 px = vUV * uScreen;
+  if (uGlobe > 0.5) {
+    float R = uZoom * uWorld.x / (2.0 * PI);
+    vec2 d = (px - uScreen * 0.5) / R;
+    float r2 = dot(d, d);
+    if (r2 > 1.0) {
+      // Space, with a thin glow of atmosphere at the limb.
+      float glow = exp(-(sqrt(r2) - 1.0) * 18.0) * 0.55;
+      vec2 sp = floor(px / 2.0);
+      float star = step(0.9965, hash(sp)) * (0.5 + 0.5 * sin(uTime * (1.0 + hash(sp + 3.0) * 3.0)));
+      finalColor = vec4(vec3(0.02, 0.03, 0.06) + vec3(0.35, 0.55, 0.95) * glow + star * 0.8, 1.0);
+      return;
+    }
+    float z = sqrt(1.0 - r2);
+    float lat0 = (0.5 - uCenter.y / uWorld.y) * PI;
+    float lon0 = (uCenter.x / uWorld.x - 0.5) * 2.0 * PI;
+    float x = d.x, y = -d.y;
+    float lat = asin(clamp(y * cos(lat0) + z * sin(lat0), -1.0, 1.0));
+    float lon = lon0 + atan(x, z * cos(lat0) - y * sin(lat0));
+    vec2 uv = vec2(lon / (2.0 * PI) + 0.5, 0.5 - lat / PI);
+    float pxUV = 1.0 / (uWorld.x * uZoom * max(z, 0.15));
+    vec3 col = shadeWorld(uv, pxUV, z);
+    // Sunlight from the upper left and the atmosphere's rim light.
+    vec3 n = vec3(d.x, -d.y, z);
+    float light = clamp(dot(n, normalize(vec3(-0.45, 0.5, 0.75))), 0.0, 1.0);
+    col *= 0.35 + 0.75 * light;
+    col = mix(col, vec3(0.45, 0.65, 1.0), pow(1.0 - z, 3.0) * 0.6);
+    finalColor = vec4(col, 1.0);
+  } else {
+    vec2 cell = uCenter + (px - uScreen * 0.5) / uZoom;
+    if (cell.y < 0.0 || cell.y > uWorld.y) {
+      finalColor = vec4(0.03, 0.04, 0.07, 1.0);
+      return;
+    }
+    vec2 uv = cell / uWorld;
+    float pxUV = 1.0 / (uWorld.x * uZoom);
+    vec3 col = shadeWorld(uv, pxUV, 1.0);
+    finalColor = vec4(col, 1.0);
+  }
+}`;
+
+function texFrom(data: Uint8Array, width: number, height: number, nearest: boolean, repeat = false): Texture {
+  const tex = Texture.from({ resource: data, width, height, format: "rgba8unorm", scaleMode: nearest ? "nearest" : "linear", addressMode: repeat ? "repeat" : "clamp-to-edge" } as never);
+  return tex;
+}
+
+function cloudNoise(w: number, h: number): Uint8Array {
+  // Tileable value noise (wraps in both directions).
+  const out = new Uint8Array(w * h * 4);
+  const lattice = (x: number, y: number, period: number) => {
+    const xi = ((x % period) + period) % period;
+    const yi = ((y % period) + period) % period;
+    let v = (xi * 374761393 + yi * 668265263) | 0;
+    v = Math.imul(v ^ (v >>> 13), 1274126177);
+    return ((v ^ (v >>> 16)) >>> 0) / 4294967296;
+  };
+  const noise = (x: number, y: number, period: number) => {
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const fx = x - x0;
+    const fy = y - y0;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = lattice(x0, y0, period);
+    const b = lattice(x0 + 1, y0, period);
+    const c = lattice(x0, y0 + 1, period);
+    const d = lattice(x0 + 1, y0 + 1, period);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let v = 0;
+      let amp = 0.5;
+      let freq = 8;
+      for (let o = 0; o < 5; o++) {
+        v += amp * noise((x / w) * freq, (y / h) * freq, freq);
+        amp *= 0.5;
+        freq *= 2;
+      }
+      const i = (y * w + x) * 4;
+      out[i] = out[i + 1] = out[i + 2] = Math.round(Math.min(1, v) * 255);
+      out[i + 3] = 255;
+    }
+  return out;
+}
+
+const LABEL_STYLES: Record<PlanetLabel["level"], TextStyleOptions> = {
+  continent: { fontFamily: "Cinzel, Georgia, serif", fontSize: 22, fill: 0xf3e2b0, letterSpacing: 6, stroke: { color: 0x1a1208, width: 4 }, fontWeight: "700" },
+  kingdom: { fontFamily: "Cinzel, Georgia, serif", fontSize: 13, fill: 0xf8eccf, letterSpacing: 2, stroke: { color: 0x1a1208, width: 3 } },
+  province: { fontFamily: "Georgia, serif", fontSize: 11, fill: 0xe8dcc0, fontStyle: "italic", stroke: { color: 0x1a1208, width: 3 } },
+  territory: { fontFamily: "Georgia, serif", fontSize: 10, fill: 0xd8ccb0, stroke: { color: 0x1a1208, width: 2 } },
+};
+
+export class PlanetRenderer {
+  private app = new Application();
+  private mesh: Mesh<Geometry, Shader> | null = null;
+  private shader: Shader | null = null;
+  /** The shader's uniform values (Pixi syncs them every frame). */
+  private u: Record<string, number | Float32Array> = {};
+  private labelLayer = new Container();
+  private markerLayer = new Container();
+  private labelPool: Text[] = [];
+  private markerGfx = new Graphics();
+  private view: PlanetView;
+  private target: PlanetView | null = null;
+  private selection: PlanetSelection = { territory: -1, province: -1, kingdom: -1 };
+  private hover = -1;
+  private political = 1;
+  private drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
+  private cleanup: (() => void)[] = [];
+  private labelsDirty = true;
+  private time = 0;
+  private lastHoverEmit = 0;
+  private destroyed = false;
+
+  constructor(
+    private readonly data: PlanetData,
+    private readonly callbacks: PlanetCallbacks = {},
+    initial?: Partial<PlanetView>,
+  ) {
+    this.view = { cx: data.width / 2, cy: data.height / 2, zoom: 0.5, ...initial };
+  }
+
+  get mode(): "globe" | "map" {
+    return this.view.zoom < GLOBE_ZOOM ? "globe" : "map";
+  }
+
+  async mount(host: HTMLElement) {
+    await this.app.init({ resizeTo: host, background: 0x05070c, antialias: true, preference: "webgl", resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true });
+    if (this.destroyed) return;
+    host.appendChild(this.app.canvas);
+    const { width: W, height: H } = this.data;
+    const resources = {
+      uColor: texFrom(this.data.color, W, H, false).source,
+      uIds: texFrom(this.data.ids, W, H, true).source,
+      uRealm: texFrom(this.data.realm, W, H, true).source,
+      uPalette: texFrom(this.data.palette, 256, 2, true).source,
+      uClouds: texFrom(cloudNoise(256, 256), 256, 256, false, true).source,
+      planetUniforms: {
+        uScreen: { value: [1, 1], type: "vec2<f32>" },
+        uWorld: { value: [W, H], type: "vec2<f32>" },
+        uCenter: { value: [this.view.cx, this.view.cy], type: "vec2<f32>" },
+        uZoom: { value: this.view.zoom, type: "f32" },
+        uGlobe: { value: 1, type: "f32" },
+        uTime: { value: 0, type: "f32" },
+        uSelTerritory: { value: -1, type: "f32" },
+        uSelProvince: { value: -1, type: "f32" },
+        uSelKingdom: { value: -1, type: "f32" },
+        uHover: { value: -1, type: "f32" },
+        uPolitical: { value: 1, type: "f32" },
+      },
+    };
+    this.shader = new Shader({ glProgram: GlProgram.from({ vertex: VERTEX, fragment: FRAGMENT, name: "planet" }), resources });
+    this.u = (this.shader.resources as { planetUniforms: { uniforms: Record<string, number | Float32Array> } }).planetUniforms.uniforms;
+    this.mesh = new Mesh({ geometry: this.quad(1, 1), shader: this.shader });
+    this.app.stage.addChild(this.mesh, this.markerLayer, this.labelLayer);
+    this.markerLayer.addChild(this.markerGfx);
+    this.bindInput();
+    this.app.ticker.add((t) => this.frame(t.elapsedMS));
+  }
+
+  destroy() {
+    this.destroyed = true;
+    for (const c of this.cleanup) c();
+    try {
+      this.app.destroy(true, { children: true, texture: true });
+    } catch {
+      // not yet initialised
+    }
+  }
+
+  getView(): PlanetView {
+    return { ...this.view };
+  }
+
+  setSelection(sel: PlanetSelection) {
+    this.selection = sel;
+  }
+
+  setPolitical(on: boolean) {
+    this.political = on ? 1 : 0;
+  }
+
+  /** Smoothly travel to a place. */
+  flyTo(cx: number, cy: number, zoom: number) {
+    this.target = { cx, cy, zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) };
+  }
+
+  zoomBy(factor: number) {
+    const base = this.target ?? this.view;
+    this.flyTo(base.cx, base.cy, base.zoom * factor);
+  }
+
+  // ───────────── Projection ─────────────
+
+  /** Screen position of a world point, or null when it is on the far side of the globe. */
+  project(x: number, y: number): { x: number; y: number } | null {
+    const sw = this.app.screen.width;
+    const sh = this.app.screen.height;
+    const { width: W, height: H } = this.data;
+    const v = this.view;
+    if (this.mode === "map") {
+      let dx = x - v.cx;
+      if (dx > W / 2) dx -= W;
+      if (dx < -W / 2) dx += W;
+      return { x: sw / 2 + dx * v.zoom, y: sh / 2 + (y - v.cy) * v.zoom };
+    }
+    const R = (v.zoom * W) / (2 * Math.PI);
+    const lat0 = (0.5 - v.cy / H) * Math.PI;
+    const lon0 = (v.cx / W - 0.5) * 2 * Math.PI;
+    const lat = (0.5 - y / H) * Math.PI;
+    const lon = (x / W - 0.5) * 2 * Math.PI - lon0;
+    const cz = Math.sin(lat0) * Math.sin(lat) + Math.cos(lat0) * Math.cos(lat) * Math.cos(lon);
+    if (cz < 0.05) return null;
+    const px = Math.cos(lat) * Math.sin(lon);
+    const py = Math.cos(lat0) * Math.sin(lat) - Math.sin(lat0) * Math.cos(lat) * Math.cos(lon);
+    return { x: sw / 2 + px * R, y: sh / 2 - py * R };
+  }
+
+  /** World cell under a screen point, or null (space or beyond the poles). */
+  unproject(sx: number, sy: number): { x: number; y: number } | null {
+    const sw = this.app.screen.width;
+    const sh = this.app.screen.height;
+    const { width: W, height: H } = this.data;
+    const v = this.view;
+    if (this.mode === "map") {
+      const x = v.cx + (sx - sw / 2) / v.zoom;
+      const y = v.cy + (sy - sh / 2) / v.zoom;
+      if (y < 0 || y >= H) return null;
+      return { x: ((x % W) + W) % W, y };
+    }
+    const R = (v.zoom * W) / (2 * Math.PI);
+    const dx = (sx - sw / 2) / R;
+    const dy = (sy - sh / 2) / R;
+    const r2 = dx * dx + dy * dy;
+    if (r2 > 1) return null;
+    const z = Math.sqrt(1 - r2);
+    const lat0 = (0.5 - v.cy / H) * Math.PI;
+    const lon0 = (v.cx / W - 0.5) * 2 * Math.PI;
+    const yy = -dy;
+    const lat = Math.asin(Math.max(-1, Math.min(1, yy * Math.cos(lat0) + z * Math.sin(lat0))));
+    const lon = lon0 + Math.atan2(dx, z * Math.cos(lat0) - yy * Math.sin(lat0));
+    const x = ((lon / (2 * Math.PI) + 0.5) * W) % W;
+    return { x: (x + W) % W, y: (0.5 - lat / Math.PI) * H };
+  }
+
+  private cellAt(sx: number, sy: number): number | null {
+    const p = this.unproject(sx, sy);
+    if (!p) return null;
+    const x = Math.min(this.data.width - 1, Math.floor(p.x));
+    const y = Math.min(this.data.height - 1, Math.max(0, Math.floor(p.y)));
+    return y * this.data.width + x;
+  }
+
+  // ───────────── Frame ─────────────
+
+  private quad(w: number, h: number) {
+    return new Geometry({
+      attributes: { aPosition: [0, 0, w, 0, w, h, 0, h], aUV: [0, 0, 1, 0, 1, 1, 0, 1] },
+      indexBuffer: [0, 1, 2, 0, 2, 3],
+    });
+  }
+
+  private frame(dt: number) {
+    if (!this.mesh) return;
+    this.time += dt / 1000;
+    const sw = this.app.screen.width;
+    const sh = this.app.screen.height;
+    const u = this.u;
+    const screen = u.uScreen as Float32Array;
+    if (screen[0] !== sw || screen[1] !== sh) {
+      this.mesh.geometry = this.quad(sw, sh);
+      screen[0] = sw;
+      screen[1] = sh;
+      this.labelsDirty = true;
+    }
+    if (this.target) {
+      const k = 1 - Math.pow(0.0015, dt / 1000);
+      const W = this.data.width;
+      let dx = this.target.cx - this.view.cx;
+      if (dx > W / 2) dx -= W;
+      if (dx < -W / 2) dx += W;
+      this.view.cx = (((this.view.cx + dx * k) % W) + W) % W;
+      this.view.cy += (this.target.cy - this.view.cy) * k;
+      this.view.zoom = Math.exp(Math.log(this.view.zoom) + (Math.log(this.target.zoom) - Math.log(this.view.zoom)) * k);
+      if (Math.abs(dx) < 0.05 && Math.abs(this.target.cy - this.view.cy) < 0.05 && Math.abs(this.target.zoom - this.view.zoom) < this.view.zoom * 0.002) {
+        this.view = { ...this.target };
+        this.target = null;
+      }
+      this.labelsDirty = true;
+      this.emitView();
+    }
+    const centre = u.uCenter as Float32Array;
+    centre[0] = this.view.cx;
+    centre[1] = this.view.cy;
+    u.uZoom = this.view.zoom;
+    u.uGlobe = this.mode === "globe" ? 1 : 0;
+    u.uTime = this.time;
+    u.uSelTerritory = this.selection.territory;
+    u.uSelProvince = this.selection.province;
+    u.uSelKingdom = this.selection.kingdom;
+    u.uHover = this.hover;
+    const pol = u.uPolitical as number;
+    u.uPolitical = pol + (this.political - pol) * Math.min(1, dt / 200);
+    if (this.labelsDirty) this.layoutOverlay();
+    // Royal capitals breathe.
+    this.markerGfx.alpha = 1;
+  }
+
+  private emitView() {
+    this.callbacks.onView?.({ ...this.view, mode: this.mode });
+  }
+
+  /** Places names and settlement markers for the current view. */
+  private layoutOverlay() {
+    this.labelsDirty = false;
+    const sw = this.app.screen.width;
+    const sh = this.app.screen.height;
+    const zoom = this.view.zoom;
+    let used = 0;
+    const taken: { x: number; y: number; w: number; h: number }[] = [];
+    const place = (label: PlanetLabel) => {
+      if (zoom < label.minZoom || zoom >= label.maxZoom) return;
+      const p = this.project(label.x, label.y);
+      if (!p || p.x < -100 || p.y < -30 || p.x > sw + 100 || p.y > sh + 30) return;
+      let t = this.labelPool[used];
+      if (!t) {
+        t = new Text({ text: "", style: LABEL_STYLES.territory });
+        t.anchor.set(0.5);
+        this.labelPool.push(t);
+        this.labelLayer.addChild(t);
+      }
+      if (t.text !== label.text) t.text = label.text;
+      t.style = LABEL_STYLES[label.level];
+      const box = { x: p.x - t.width / 2, y: p.y - t.height / 2, w: t.width, h: t.height };
+      if (taken.some((b) => box.x < b.x + b.w && box.x + box.w > b.x && box.y < b.y + b.h && box.y + box.h > b.y)) return;
+      taken.push(box);
+      t.position.set(p.x, p.y);
+      t.visible = true;
+      used++;
+    };
+    // Larger names claim their space first.
+    for (const level of ["continent", "kingdom", "province", "territory"] as const) {
+      for (const l of this.data.labels) if (l.level === level && used < 260) place(l);
+    }
+    for (let i = used; i < this.labelPool.length; i++) this.labelPool[i]!.visible = false;
+
+    const g = this.markerGfx;
+    g.clear();
+    for (const m of this.data.markers) {
+      if (zoom < m.minZoom) continue;
+      const p = this.project(m.x, m.y);
+      if (!p || p.x < -10 || p.y < -10 || p.x > sw + 10 || p.y > sh + 10) continue;
+      const r = m.royal ? 5 : 1.5 + m.tier * 0.6;
+      // A soft shadow below each marker gives it height above the map.
+      g.circle(p.x + 1.5, p.y + 2, r + 1).fill({ color: 0x000000, alpha: 0.35 });
+      if (m.royal) {
+        g.star(p.x, p.y, 5, r + 2, r * 0.55).fill(0xf2c14e).stroke({ width: 1, color: 0x3a2508 });
+      } else {
+        g.circle(p.x, p.y, r).fill(m.tier >= 5 ? 0xf3dca0 : 0xe8e0cc).stroke({ width: 1, color: 0x2a1d10 });
+      }
+    }
+  }
+
+  // ───────────── Input ─────────────
+
+  private bindInput() {
+    const canvas = this.app.canvas;
+    const local = (e: PointerEvent | WheelEvent) => {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    const onDown = (e: PointerEvent) => {
+      const p = local(e);
+      this.drag = { x: p.x, y: p.y, cx: this.view.cx, cy: this.view.cy, moved: false };
+      this.target = null;
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // synthetic pointers
+      }
+    };
+    const onMove = (e: PointerEvent) => {
+      const p = local(e);
+      if (this.drag) {
+        const dx = p.x - this.drag.x;
+        const dy = p.y - this.drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) this.drag.moved = true;
+        if (this.drag.moved) {
+          const { width: W, height: H } = this.data;
+          // On the globe a drag turns the planet; on the map it slides it.
+          const scale = this.mode === "globe" ? W / (2 * Math.PI) / ((this.view.zoom * W) / (2 * Math.PI)) : 1 / this.view.zoom;
+          this.view.cx = (((this.drag.cx - dx * scale) % W) + W) % W;
+          this.view.cy = Math.max(0, Math.min(H, this.drag.cy - dy * scale));
+          this.labelsDirty = true;
+          this.emitView();
+        }
+        return;
+      }
+      const now = performance.now();
+      if (now - this.lastHoverEmit < 60) return;
+      this.lastHoverEmit = now;
+      const cell = this.cellAt(p.x, p.y);
+      this.callbacks.onHover?.(cell);
+    };
+    const onUp = (e: PointerEvent) => {
+      const d = this.drag;
+      this.drag = null;
+      if (d && !d.moved) {
+        const p = local(e);
+        this.callbacks.onSelect?.(this.cellAt(p.x, p.y));
+      }
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const p = local(e);
+      const before = this.unproject(p.x, p.y);
+      const factor = Math.exp(-e.deltaY * 0.0015);
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (this.target?.zoom ?? this.view.zoom) * factor));
+      this.target = null;
+      const prev = this.view.zoom;
+      this.view.zoom = zoom;
+      // Keep the point under the cursor in place on the map.
+      if (before && this.mode === "map" && prev >= GLOBE_ZOOM) {
+        const sw = this.app.screen.width;
+        const sh = this.app.screen.height;
+        const W = this.data.width;
+        this.view.cx = (((before.x - (p.x - sw / 2) / zoom) % W) + W) % W;
+        this.view.cy = Math.max(0, Math.min(this.data.height, before.y - (p.y - sh / 2) / zoom));
+      } else if (before && this.mode === "map" && prev < GLOBE_ZOOM) {
+        // Leaving the globe: descend onto the point that was under the cursor.
+        this.view.cx = before.x;
+        this.view.cy = before.y;
+      }
+      this.labelsDirty = true;
+      this.emitView();
+    };
+    const onLeave = () => this.callbacks.onHover?.(null);
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointerleave", onLeave);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    this.cleanup.push(() => {
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointerleave", onLeave);
+      canvas.removeEventListener("wheel", onWheel);
+    });
+  }
+
+  setHover(territory: number) {
+    this.hover = territory;
+  }
+}

@@ -90,6 +90,9 @@ importers:
       '@aetheryon/terrain-engine':
         specifier: workspace:*
         version: link:../../packages/terrain-engine
+      '@aetheryon/world-engine':
+        specifier: workspace:*
+        version: link:../../packages/world-engine
       next:
         specifier: 16.5.0
         version: 16.5.0(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -389,6 +392,34 @@ importers:
         version: 5.1.2(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
   packages/tsconfig: {}
+
+  packages/world-engine:
+    dependencies:
+      '@aetheryon/game-config':
+        specifier: workspace:*
+        version: link:../game-config
+      '@aetheryon/game-engine':
+        specifier: workspace:*
+        version: link:../game-engine
+      '@aetheryon/lore':
+        specifier: workspace:*
+        version: link:../lore
+      '@aetheryon/map-engine':
+        specifier: workspace:*
+        version: link:../map-engine
+    devDependencies:
+      '@aetheryon/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/node':
+        specifier: ^22
+        version: 22.20.7
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
 packages:
 

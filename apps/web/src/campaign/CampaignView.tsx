@@ -1,0 +1,287 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { PlanetRenderer, PlanetView } from "@aetheryon/rendering-engine/planet";
+import { NONE } from "@aetheryon/world-engine";
+import { count, STATE_LABEL } from "./format";
+import { Inspector, type Selection } from "./Inspector";
+import { STATE_COLORS } from "./planetData";
+import type { CampaignWorld, WorldWorkerResult } from "./world.worker";
+
+const WORLD_SEED = "aetheryon";
+
+type Loaded = { world: CampaignWorld; planet: WorldWorkerResult["planet"]; centres: WorldWorkerResult["kingdomCentres"]; ms: number };
+
+const button = "frame bg-stone-900/90 px-2.5 py-1.5 font-display text-[11px] tracking-widest hover:text-gold-bright disabled:opacity-40";
+
+/**
+ * The campaign's planet: explore the established world from orbit down to single territories.
+ * The planet is generated in a worker; the renderer draws it; React shows the panels.
+ */
+export function CampaignView() {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const rendererRef = useRef<PlanetRenderer | null>(null);
+  const [data, setData] = useState<Loaded | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sel, setSel] = useState<Selection>({ level: "planet" });
+  const [hover, setHover] = useState<{ territory: number; x: number; y: number } | null>(null);
+  const [view, setView] = useState<PlanetView & { mode: "globe" | "map" }>({ cx: 0, cy: 0, zoom: 0.5, mode: "globe" });
+  const [political, setPolitical] = useState(true);
+  const [query, setQuery] = useState("");
+  const pointer = useRef({ x: 0, y: 0 });
+
+  // Generate the planet in a worker.
+  useEffect(() => {
+    const worker = new Worker(new URL("./world.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = (e: MessageEvent<WorldWorkerResult>) => {
+      setData({ world: e.data.world, planet: e.data.planet, centres: e.data.kingdomCentres, ms: e.data.ms });
+      worker.terminate();
+    };
+    worker.onerror = (e) => setError(e.message || "the world could not be generated");
+    worker.postMessage({ seed: WORLD_SEED });
+    return () => worker.terminate();
+  }, []);
+
+  // Mount the planet renderer once the world exists.
+  useEffect(() => {
+    if (!data || !hostRef.current) return;
+    let cancelled = false;
+    let renderer: PlanetRenderer | null = null;
+    const territoryAt = (cell: number | null) => (cell === null ? NONE : data.world.cells.territory[cell]!);
+    (async () => {
+      const { PlanetRenderer } = await import("@aetheryon/rendering-engine/planet");
+      if (cancelled || !hostRef.current) return;
+      const home = data.world.continents[0]!;
+      renderer = new PlanetRenderer(
+        data.planet,
+        {
+          onHover: (cell) => {
+            const t = territoryAt(cell);
+            renderer?.setHover(t === NONE ? -1 : t);
+            setHover(t === NONE ? null : { territory: t, x: pointer.current.x, y: pointer.current.y });
+          },
+          onSelect: (cell) => {
+            const t = territoryAt(cell);
+            if (t === NONE) return setSel({ level: "planet" });
+            const zoom = renderer?.getView().zoom ?? 1;
+            // From orbit a click picks the realm; closer in, the territory.
+            if (zoom < 2.5) setSel({ level: "kingdom", id: data.world.territories[t]!.kingdom });
+            else setSel({ level: "territory", id: t });
+          },
+          onView: (v) => setView(v),
+        },
+        { cx: home.cx, cy: home.cy, zoom: 0.55 },
+      );
+      await renderer.mount(hostRef.current);
+      if (cancelled) return renderer.destroy();
+      rendererRef.current = renderer;
+    })().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      cancelled = true;
+      renderer?.destroy();
+      rendererRef.current = null;
+    };
+  }, [data]);
+
+  // Selection drives the highlight.
+  useEffect(() => {
+    const r = rendererRef.current;
+    if (!r || !data) return;
+    const w = data.world;
+    const territory = sel.level === "territory" ? sel.id : -1;
+    const province = sel.level === "province" ? sel.id : territory >= 0 ? w.territories[territory]!.province : -1;
+    const kingdom = sel.level === "kingdom" ? sel.id : province >= 0 ? w.provinces[province]!.kingdom : -1;
+    r.setSelection({ territory, province, kingdom });
+  }, [sel, data]);
+
+  useEffect(() => rendererRef.current?.setPolitical(political), [political]);
+
+  /** Selects something and flies the camera to it. */
+  const go = (s: Selection) => {
+    setSel(s);
+    const r = rendererRef.current;
+    if (!r || !data) return;
+    const w = data.world;
+    if (s.level === "planet") return r.flyTo(r.getView().cx, w.height / 2, 0.5);
+    if (s.level === "continent") {
+      const c = w.continents[s.id]!;
+      return r.flyTo(c.cx, c.cy, 0.75);
+    }
+    if (s.level === "kingdom") {
+      const c = data.centres[s.id]!;
+      const size = w.kingdoms[s.id]!.territories;
+      return r.flyTo(c.x, c.y, Math.max(2.2, Math.min(8, 60 / Math.sqrt(size))));
+    }
+    if (s.level === "province") {
+      const seat = w.territories[w.provinces[s.id]!.seat]!;
+      return r.flyTo(seat.cx, seat.cy, 9);
+    }
+    const t = w.territories[s.id]!;
+    r.flyTo(t.cx, t.cy, 18);
+  };
+
+  const crumbs = useMemo(() => {
+    if (!data) return [];
+    const w = data.world;
+    const out: { label: string; sel: Selection }[] = [{ label: "Aetheryon", sel: { level: "planet" } }];
+    let territory = -1;
+    let province = -1;
+    let kingdom = -1;
+    let continent = -1;
+    if (sel.level === "territory") territory = sel.id;
+    if (sel.level === "province") province = sel.id;
+    if (sel.level === "kingdom") kingdom = sel.id;
+    if (sel.level === "continent") continent = sel.id;
+    if (territory >= 0) province = w.territories[territory]!.province;
+    if (province >= 0) kingdom = w.provinces[province]!.kingdom;
+    if (kingdom >= 0) continent = w.kingdoms[kingdom]!.continent;
+    if (continent >= 0) out.push({ label: w.continents[continent]!.name, sel: { level: "continent", id: continent } });
+    if (kingdom >= 0) out.push({ label: w.kingdoms[kingdom]!.name, sel: { level: "kingdom", id: kingdom } });
+    if (province >= 0) out.push({ label: w.provinces[province]!.name, sel: { level: "province", id: province } });
+    if (territory >= 0) out.push({ label: w.territories[territory]!.name, sel: { level: "territory", id: territory } });
+    return out;
+  }, [data, sel]);
+
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!data || q.length < 2) return [];
+    const w = data.world;
+    const out: { label: string; detail: string; sel: Selection }[] = [];
+    for (const c of w.continents) if (c.name.toLowerCase().includes(q)) out.push({ label: c.name, detail: "Continent", sel: { level: "continent", id: c.index } });
+    for (const k of w.kingdoms)
+      if (k.name.toLowerCase().includes(q) || k.subrace.toLowerCase().includes(q) || k.capital.name.toLowerCase().includes(q))
+        out.push({ label: k.name, detail: `Kingdom · ${k.subrace}`, sel: { level: "kingdom", id: k.index } });
+    for (const p of w.provinces) if (out.length < 30 && p.name.toLowerCase().includes(q)) out.push({ label: p.name, detail: `Province · ${w.kingdoms[p.kingdom]!.name}`, sel: { level: "province", id: p.id } });
+    for (const t of w.territories) {
+      if (out.length >= 30) break;
+      const town = t.settlements.find((s) => s.name.toLowerCase().includes(q));
+      if (t.name.toLowerCase().includes(q) || town)
+        out.push({ label: town ? town.name : t.name, detail: `${town ? `in ${t.name}` : "Territory"} · ${w.kingdoms[t.kingdom]!.name}`, sel: { level: "territory", id: t.id } });
+    }
+    return out.slice(0, 12);
+  }, [data, query]);
+
+  const hovered = hover && data ? data.world.territories[hover.territory] : null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 overflow-hidden bg-stone-950 text-parchment"
+      onPointerMove={(e) => {
+        pointer.current = { x: e.clientX, y: e.clientY };
+      }}
+    >
+      {/* On wide screens the map ends where the inspector begins, so the globe stays in view. */}
+      <div ref={hostRef} className="absolute inset-0 lg:right-[23rem]" aria-label="Planet map" />
+      {!data && !error && (
+        <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+          <p className="title-gilded font-display text-3xl font-bold">Aetheryon</p>
+          <p className="text-parchment-dim">The world is taking shape: twelve continents, 144 kingdoms, thousands of provinces…</p>
+          <div className="h-1 w-64 overflow-hidden bg-stone-800">
+            <div className="h-1 w-1/3 animate-pulse bg-gold" />
+          </div>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="absolute inset-x-0 top-1/2 text-center text-ember">
+          {error}
+        </p>
+      )}
+
+      {data && (
+        <>
+          {/* Top: breadcrumbs, search and view controls */}
+          <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-2 p-2">
+            <nav aria-label="Location" className="frame pointer-events-auto flex flex-wrap items-center gap-1 bg-stone-900/90 px-3 py-2 font-display text-xs tracking-widest">
+              {crumbs.map((c, i) => (
+                <span key={c.label} className="flex items-center gap-1">
+                  {i > 0 && <span className="text-bronze">›</span>}
+                  <button type="button" onClick={() => go(c.sel)} className={i === crumbs.length - 1 ? "text-gold-bright" : "hover:text-gold-bright"}>
+                    {c.label.toUpperCase()}
+                  </button>
+                </span>
+              ))}
+            </nav>
+            <div className="pointer-events-auto relative">
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Find a kingdom, city or territory…"
+                aria-label="Search the world"
+                className="frame w-72 bg-stone-900/90 px-3 py-2 text-sm text-parchment placeholder:text-parchment-dim focus-visible:outline focus-visible:outline-gold"
+              />
+              {results.length > 0 && (
+                <ul className="frame absolute right-0 z-10 mt-1 w-72 bg-stone-900 py-1 text-sm">
+                  {results.map((r) => (
+                    <li key={`${r.sel.level}-${"id" in r.sel ? r.sel.id : 0}-${r.label}`}>
+                      <button
+                        type="button"
+                        className="w-full px-3 py-1 text-left hover:bg-stone-800"
+                        onClick={() => {
+                          go(r.sel);
+                          setQuery("");
+                        }}
+                      >
+                        <span className="text-gold-bright">{r.label}</span> <span className="text-xs text-parchment-dim">{r.detail}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="pointer-events-auto flex gap-1.5">
+              <button type="button" className={button} onClick={() => go({ level: "planet" })}>
+                PLANET
+              </button>
+              <button type="button" className={button} aria-label="Zoom in" onClick={() => rendererRef.current?.zoomBy(1.6)}>
+                +
+              </button>
+              <button type="button" className={button} aria-label="Zoom out" onClick={() => rendererRef.current?.zoomBy(1 / 1.6)}>
+                −
+              </button>
+              <button type="button" className={button} aria-pressed={political} onClick={() => setPolitical(!political)}>
+                {political ? "POLITICAL" : "TERRAIN"}
+              </button>
+            </div>
+          </header>
+
+          {/* Right: inspector */}
+          <aside className="frame pointer-events-auto absolute top-16 right-2 bottom-2 w-[22rem] max-w-[calc(100vw-1rem)] overflow-y-auto bg-stone-900/92 p-4 backdrop-blur" aria-label="Inspector">
+            <Inspector world={data.world} sel={sel} go={go} />
+          </aside>
+
+          {/* Bottom left: legend and view */}
+          <footer className="frame pointer-events-auto absolute bottom-2 left-2 bg-stone-900/90 px-3 py-2 text-xs">
+            <p className="font-display tracking-widest text-bronze">
+              {view.mode === "globe" ? "ORBIT · DRAG TO TURN, SCROLL TO DESCEND" : `MAP · ×${view.zoom.toFixed(1)} · DRAG TO PAN`}
+            </p>
+            <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+              {Object.entries(STATE_COLORS)
+                .filter(([s]) => s !== "integrated" && s !== "vassalized" && s !== "allied" && s !== "occupied")
+                .map(([s, c]) => (
+                  <li key={s} className="flex items-center gap-1">
+                    <span className="inline-block h-2.5 w-2.5" style={{ background: `#${c.toString(16).padStart(6, "0")}` }} />
+                    {STATE_LABEL[s]}
+                  </li>
+                ))}
+              <li className="flex items-center gap-1">
+                <span className="text-gold-bright">★</span> Royal capital
+              </li>
+            </ul>
+            <p className="mt-1 text-parchment-dim">World generated in {(data.ms / 1000).toFixed(1)} s</p>
+          </footer>
+
+          {hovered && hover && (
+            <div className="frame pointer-events-none fixed z-10 bg-stone-900/95 px-2 py-1 text-xs" style={{ left: hover.x + 14, top: hover.y + 14 }}>
+              <span className="text-gold-bright">{hovered.name}</span> · {data.world.kingdoms[hovered.kingdom]!.name}
+              <br />
+              <span className="text-parchment-dim">
+                {hovered.classes.population} · {count(hovered.population)}
+                {hovered.ownership.state !== "integrated" ? ` · ${STATE_LABEL[hovered.ownership.state]}` : ""}
+              </span>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

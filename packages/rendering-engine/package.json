@@ -3,8 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./minimap": "./src/minimap.ts", "./palette": "./src/palette.ts" },
-  "scripts": { "typecheck": "tsc --noEmit" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./minimap": "./src/minimap.ts",
+    "./palette": "./src/palette.ts",
+    "./planet": "./src/planet.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
     "@aetheryon/camera-engine": "workspace:*",
     "@aetheryon/game-engine": "workspace:*",

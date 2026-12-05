@@ -27,6 +27,7 @@ packages/pathfinding-engine  Grid A* for ground units
 packages/simulation       Game session: commands, construction, economy, combat, conquest, AI, ages, research, magic, creatures, diplomacy
 packages/rendering-engine PixiJS renderer (chunked terrain, culling, input) and minimap
 packages/networking       Multiplayer protocol, command validation, lockstep client
+packages/world-engine     The living planet: continents, kingdoms, provinces, territories, settlements, peoples
 packages/tsconfig   Shared strict TypeScript config
 ```
 
@@ -46,6 +47,8 @@ pnpm --filter @aetheryon/server dev   # multiplayer game server on :3001
 ```
 
 `pnpm dev` starts both. The server reads `GAME_SERVER_PORT`, `CORS_ORIGINS`, `GAME_SAVE_DIR` and `CHRONICLE_AUDIT_FILE` (see `.env.example`); the web app finds it at `NEXT_PUBLIC_GAME_SERVER_URL` or, by default, the same host on port 3001.
+
+Open http://localhost:3000/campaign to explore the planet of the campaign, The Anomaly's Empire (see [docs/CAMPAIGN.md](docs/CAMPAIGN.md)): a turning globe you can descend into, down to any of its ~28,800 territories.
 
 Open http://localhost:3000/play to found a settlement, build it up, defend it and conquer AI rivals or other players as any of the 144 kingdoms of the twelve races (Phases 1–10: map, camera, construction, gathering, farming, population, recruitment, real-time combat, walls, towers, siege, conquest, AI kingdoms, civilization ages, research, magic, native creatures, diplomacy, trade and AI politics, multiplayer, save games, all races and kingdoms, climate ecosystems, ancient sanctuaries).
 

@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
     "@aetheryon/simulation",
     "@aetheryon/rendering-engine",
     "@aetheryon/networking",
+    "@aetheryon/world-engine",
   ],
   turbopack: {
     rules: {

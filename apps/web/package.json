@@ -23,7 +23,8 @@
     "@aetheryon/game-engine": "workspace:*",
     "@aetheryon/map-engine": "workspace:*",
     "@aetheryon/networking": "workspace:*",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.0",
+    "@aetheryon/world-engine": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

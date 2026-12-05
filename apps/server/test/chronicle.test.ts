@@ -143,6 +143,7 @@ describe("secrecy", () => {
     "../../../packages/terrain-engine/src",
     "../../../packages/camera-engine/src",
     "../../../packages/pathfinding-engine/src",
+    "../../../packages/world-engine/src",
   ];
 
   async function files(dir: string): Promise<string[]> {

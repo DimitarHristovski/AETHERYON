@@ -1,0 +1,20 @@
+{
+  "name": "@aetheryon/world-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc --noEmit", "test": "vitest run" },
+  "dependencies": {
+    "@aetheryon/game-config": "workspace:*",
+    "@aetheryon/game-engine": "workspace:*",
+    "@aetheryon/lore": "workspace:*",
+    "@aetheryon/map-engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@aetheryon/tsconfig": "workspace:*",
+    "@types/node": "^22",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
