@@ -10,3 +10,5 @@ export {
   trainingInfo,
   workforce,
 } from "./economy";
+export { ageName, nextAgeStatus, researchOptions } from "./civilization";
+export { spellStatus } from "./magic";

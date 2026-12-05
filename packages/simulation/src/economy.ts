@@ -22,6 +22,7 @@ import {
 import { adjacentToRect } from "@aetheryon/pathfinding-engine";
 import { DEPOSITS, DepositId, TerrainId } from "@aetheryon/terrain-engine";
 import { applyRally } from "./military";
+import { ageName, mods } from "./civilization";
 import type { GameSession } from "./session";
 
 export const AUTO_ASSIGN_TICKS = 40;
@@ -34,6 +35,8 @@ export const DEPOSIT_RESOURCE: Record<number, string> = {
   [DepositId.crystal!]: "crystals",
   [DepositId.herbs!]: "herbs",
   [DepositId.fish!]: "food",
+  [DepositId.game!]: "food",
+  [DepositId.hides!]: "leather",
 };
 /** How far a worker looks for the next deposit of the same kind once one runs out. */
 const NEXT_DEPOSIT_RADIUS = 8;
@@ -78,7 +81,9 @@ export function growthPerTick(s: GameSession, farm: Entity, crop: CropDef): numb
   const tier = s.world.get(farm, BuildingState)?.tier ?? 1;
   const bonus = s.defOf(farm)?.tiers[tier - 1]?.cropGrowthBonus ?? 0;
   const base = 1_000_000 / (crop.growSeconds * s.ticksPerSecond);
-  return Math.max(1, Math.round((base * season * climatePct * fertilityPct * waterPct * (100 + bonus)) / 100 ** 5));
+  const owner = s.players[s.world.get(farm, Ownership)!.player];
+  const research = owner ? mods(owner).cropGrowth : 0;
+  return Math.max(1, Math.round((base * season * climatePct * fertilityPct * waterPct * (100 + bonus) * (100 + research)) / 100 ** 6));
 }
 
 // ───────────────────────── Drop-off and storage ─────────────────────────
@@ -146,11 +151,15 @@ export function economyWorker(s: GameSession, e: Entity, w: { tasks: WorkerTask[
 }
 
 function gatherRate(s: GameSession, e: Entity, resource: string): number {
-  return s.unitDef(e)?.gatherPerMinute[resource] ?? 0;
+  const base = s.unitDef(e)?.gatherPerMinute[resource] ?? 0;
+  const p = s.players[s.world.get(e, Ownership)!.player];
+  return p ? Math.round((base * (100 + (mods(p).gather[resource] ?? 0))) / 100) : base;
 }
 
 function carryCapacity(s: GameSession, e: Entity): number {
-  return s.unitDef(e)?.carryCapacity ?? 0;
+  const base = s.unitDef(e)?.carryCapacity ?? 0;
+  const p = s.players[s.world.get(e, Ownership)!.player];
+  return base > 0 && p ? base + mods(p).carry : base;
 }
 
 /** Idle → travel → gather → carry → deposit → repeat; moves on to nearby deposits when one runs out. */
@@ -363,7 +372,15 @@ export function trainingInfo(s: GameSession, b: Entity) {
       const u = civ.units.find((x) => x.id === id)!;
       const tier = s.world.get(b, BuildingState)?.tier ?? 0;
       const missing = s.missingResources(owner, u.cost);
-      const reason = tier < u.requiresTier ? `requires ${def!.name} tier ${u.requiresTier}` : missing ? `not enough ${missing}` : undefined;
+      const age = s.players[owner]!.age;
+      const reason =
+        tier < u.requiresTier
+          ? `requires ${def!.name} tier ${u.requiresTier}`
+          : age < u.requiresAge
+            ? `requires the ${ageName(civ, u.requiresAge)} age`
+            : missing
+              ? `not enough ${missing}`
+              : undefined;
       return { id, name: u.name, cost: u.cost, seconds: u.trainSeconds, available: !reason, reason, populationCost: u.populationCost };
     }),
     queue: (prod?.queue ?? []).map((id) => civ.units.find((x) => x.id === id)?.name ?? id),
@@ -378,6 +395,7 @@ export function enqueueTraining(s: GameSession, player: number, b: Entity, unit:
   if ((s.world.get(b, BuildingState)?.tier ?? 0) === 0) return "finish construction first";
   const u = s.players[player]!.civ.units.find((x) => x.id === unit)!;
   if ((s.world.get(b, BuildingState)?.tier ?? 0) < u.requiresTier) return `requires ${def.name} tier ${u.requiresTier}`;
+  if (s.players[player]!.age < u.requiresAge) return `requires the ${ageName(s.players[player]!.civ, u.requiresAge)} age`;
   let prod = s.world.get(b, Production);
   if (!prod) s.world.add(b, Production, (prod = { queue: [], work: 0, blocked: null }));
   if (prod.queue.length >= MAX_TRAINING_QUEUE) return `the queue is full (${MAX_TRAINING_QUEUE})`;
@@ -412,7 +430,8 @@ export function productionSystem(s: GameSession) {
     }
     prod.blocked = null;
     prod.work++;
-    if (prod.work >= u.trainSeconds * s.ticksPerSecond) {
+    // Research such as royal charters speeds training.
+    if (prod.work * (100 + mods(s.players[owner]!).trainSpeed) >= u.trainSeconds * s.ticksPerSecond * 100) {
       prod.queue.shift();
       prod.work = 0;
       const spawned = spawnBeside(s, owner, u.id, b);
@@ -512,6 +531,7 @@ export function workforce(s: GameSession, player: number) {
     else if (t.type === "repair") out.repairing++;
     else if (t.type === "farm") out.farming++;
     else if (t.type === "move") out.moving++;
+    else if (t.type === "hunt") out.other++;
     else {
       const r = DEPOSIT_RESOURCE[t.deposit];
       if (r === "wood" || r === "stone" || r === "iron" || r === "gold") out[r]++;

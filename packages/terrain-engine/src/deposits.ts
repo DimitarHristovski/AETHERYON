@@ -9,6 +9,9 @@ export const DEPOSITS: readonly DepositDef[] = [
   { id: 5, key: "crystal", name: "Mana crystals", renewable: false, color: 0x9b7bd8 },
   { id: 6, key: "herbs", name: "Herbs", renewable: true, color: 0x9ccf5a },
   { id: 7, key: "fish", name: "Fish", renewable: true, color: 0xcfe6f0 },
+  /** Carcasses left by hunting: meat (food) and hides (leather). Not renewable. */
+  { id: 8, key: "game", name: "Game", renewable: false, color: 0x9a4a3a },
+  { id: 9, key: "hides", name: "Hides", renewable: false, color: 0x8a6a4a },
 ];
 
 export const DepositId = Object.fromEntries(DEPOSITS.map((d) => [d.key, d.id])) as Record<string, number>;

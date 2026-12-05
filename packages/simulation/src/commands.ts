@@ -45,7 +45,13 @@ export type Command =
   | { type: "set-rally"; player: number; building: Entity; x: number; y: number }
   /** Build a wall line (drag-to-build). */
   | { type: "place-line"; player: number; building: string; x1: number; y1: number; x2: number; y2: number; builders?: Entity[]; queue?: boolean }
-  | { type: "set-gate"; player: number; building: Entity; locked: boolean };
+  | { type: "set-gate"; player: number; building: Entity; locked: boolean }
+  | { type: "advance-age"; player: number }
+  | { type: "cancel-age"; player: number }
+  | { type: "research"; player: number; building: Entity; research: string }
+  | { type: "cancel-research"; player: number; building: Entity }
+  | { type: "cast"; player: number; spell: string; x: number; y: number }
+  | { type: "hunt"; player: number; units: Entity[]; target: Entity; queue?: boolean };
 
 export type CommandResult = { ok: true; entity?: Entity; count?: number } | { ok: false; reason: string };
 
@@ -78,6 +84,13 @@ export type GameEvent =
   | { type: "player-defeated"; tick: number; player: number }
   | { type: "player-restored"; tick: number; player: number }
   | { type: "victory"; tick: number; player: number }
-  | { type: "ai-attack"; tick: number; player: number; attacker: number; size: number };
+  | { type: "ai-attack"; tick: number; player: number; attacker: number; size: number }
+  | { type: "age-started"; tick: number; player: number; age: number; name: string }
+  | { type: "age-reached"; tick: number; player: number; age: number; name: string }
+  | { type: "research-complete"; tick: number; player: number; id: string; name: string }
+  | { type: "spell-cast"; tick: number; player: number; spell: string; name: string }
+  | { type: "creature-slain"; tick: number; player: number; name: string }
+  | { type: "creature-born"; tick: number; player: number; name: string }
+  | { type: "sacred-slain"; tick: number; player: number; name: string; lost: number; resource: string };
 
 export type LoggedCommand = { tick: number; command: Command };

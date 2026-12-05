@@ -12,6 +12,7 @@ import {
   Kind,
   LastAttacker,
   Movement,
+  NATURE,
   Order,
   Ownership,
   Position,
@@ -23,6 +24,9 @@ import {
 } from "@aetheryon/game-engine";
 import { adjacentToRect, atTile } from "@aetheryon/pathfinding-engine";
 import { captureSettlement } from "./conquest";
+import { effectiveCombat, mods } from "./civilization";
+import { creatureDef, isAutoTarget, isCreature, onCreatureDeath } from "./creatures";
+import { wardPercent } from "./magic";
 import type { GameSession } from "./session";
 
 const UNIT_RADIUS = 0.35;
@@ -75,13 +79,22 @@ function buildHash(s: GameSession): SpatialHash {
 
 // ───────────────────────── Stats and damage ─────────────────────────
 
+/** Combat stats of a unit (after its owner's research) or creature. */
 export function combatOf(s: GameSession, e: Entity): Combat | undefined {
-  return s.unitDef(e)?.combat;
+  const def = s.unitDef(e);
+  if (def) return effectiveCombat(s, s.world.get(e, Ownership)!.player, def);
+  return creatureDef(s, e)?.combat;
 }
 
 function tagsOf(s: GameSession, e: Entity): string[] {
   if (s.world.has(e, Footprint)) return BUILDING_DEFENSE.tags;
-  return s.unitDef(e)?.tags ?? [];
+  return s.unitDef(e)?.tags ?? creatureDef(s, e)?.tags ?? [];
+}
+
+/** Whether `e` is a legitimate target for `player` (any other player's entity, or a wild creature). */
+export function isHostile(s: GameSession, player: number, e: Entity): boolean {
+  const owner = s.world.get(e, Ownership)?.player;
+  return owner !== undefined && owner !== player;
 }
 
 /** Hostility: different players are enemies until diplomacy arrives (Phase 7). */
@@ -122,12 +135,14 @@ function reachDistance(s: GameSession, x: number, y: number, target: Entity): nu
 export function applyDamage(s: GameSession, target: Entity, amount: number, attackerPlayer: number) {
   const hp = s.world.get(target, Health);
   if (!hp || hp.current <= 0) return;
+  const ward = s.world.has(target, Footprint) ? wardPercent(s, target) : 0;
+  if (ward > 0) amount = Math.max(1, Math.floor((amount * (100 - ward)) / 100));
   hp.current -= amount;
   const cs = s.world.get(target, CombatState);
   if (cs) cs.lastHit = s.tick;
   s.world.add(target, LastAttacker, { player: attackerPlayer, tick: s.tick });
   const owner = s.world.get(target, Ownership)!.player;
-  if (isSeat(s, target) && hp.current <= hp.max / 4 && hp.current + amount > hp.max / 4) {
+  if (owner !== NATURE && isSeat(s, target) && hp.current <= hp.max / 4 && hp.current + amount > hp.max / 4) {
     s.emit({ type: "capital-under-siege", tick: s.tick, player: owner, attacker: attackerPlayer });
   }
 }
@@ -174,7 +189,7 @@ export function combatSystem(s: GameSession) {
   const world = s.world;
   for (const e of world.query(Order, CombatState, Position)) {
     const def = s.unitDef(e);
-    const c = def?.combat;
+    const c = def ? effectiveCombat(s, world.get(e, Ownership)!.player, def) : undefined;
     if (!def || !c) continue;
     const o = world.get(e, Order)!;
     const cs = world.get(e, CombatState)!;
@@ -238,6 +253,8 @@ function nearestEnemy(s: GameSession, hash: SpatialHash, x: number, y: number, r
   let bestScore = Infinity;
   for (const b of hash.near(x, y, radius + 3)) {
     if (!isEnemy(me, b.owner) || (s.world.get(b.e, Health)?.current ?? 0) <= 0) continue;
+    // Wild creatures are engaged automatically only when they are predators.
+    if (b.owner === NATURE && !isAutoTarget(s, b.e)) continue;
     if (c.targets === "buildings" && !b.building) continue;
     const d = reachDistance(s, x, y, b.e);
     if (d > radius || d < c.minRange) continue;
@@ -392,10 +409,16 @@ export function deathSystem(s: GameSession) {
     const hp = world.get(e, Health)!;
     if (hp.current > 0) continue;
     const owner = world.get(e, Ownership)!.player;
-    const name = world.has(e, Footprint) ? (s.defOf(e)?.name ?? "Building") : (s.unitDef(e)?.name ?? "Unit");
+    const name = world.has(e, Footprint) ? (s.defOf(e)?.name ?? "Building") : (s.unitDef(e)?.name ?? creatureDef(s, e)?.name ?? "Unit");
     const attacker = world.get(e, LastAttacker)?.player;
     if (isSeat(s, e) && attacker !== undefined && attacker !== owner) {
       captureSettlement(s, e, attacker);
+      continue;
+    }
+    if (isCreature(s, e)) {
+      onCreatureDeath(s, e);
+      world.destroy(e);
+      s.emit({ type: "creature-slain", tick: s.tick, player: attacker ?? NATURE, name });
       continue;
     }
     if (world.has(e, Footprint)) {
@@ -443,7 +466,7 @@ export function separationSystem(s: GameSession) {
 /** Military stats for the HUD. */
 export function unitCard(s: GameSession, e: Entity) {
   const def = s.unitDef(e);
-  const c = def?.combat;
+  const c = def ? effectiveCombat(s, s.world.get(e, Ownership)!.player, def) : undefined;
   if (!def || !c) return null;
   const order = s.world.get(e, Order);
   const strong = Object.entries(c.bonus).map(([tag, pct]) => `${tag} +${pct}%`);
@@ -500,6 +523,7 @@ export function towerSystem(s: GameSession) {
     let best = Infinity;
     for (const o of hash.near(cx, cy, reach + 1)) {
       if (o.building || !isEnemy(me, o.owner) || (world.get(o.e, Health)?.current ?? 0) <= 0) continue;
+      if (o.owner === NATURE && !isAutoTarget(s, o.e)) continue;
       const d = Math.hypot(o.x - cx, o.y - cy);
       if (d <= reach && d < best) ((best = d), (target = o.e));
     }
@@ -519,7 +543,8 @@ export function towerSystem(s: GameSession) {
     }
     if (def.ammo) ts.shotsLeft--;
     ts.cooldown = Math.max(1, Math.round(def.cooldownSeconds * s.ticksPerSecond));
-    let dmg = computeDamage(s, { attack: def.attack, damageType: def.damageType, bonus: def.bonus }, target);
+    const towerBonus = s.players[me] ? mods(s.players[me]!).towerAttack : 0;
+    let dmg = computeDamage(s, { attack: def.attack + towerBonus, damageType: def.damageType, bonus: def.bonus }, target);
     if (s.rng.next() < CRIT_CHANCE) dmg = Math.floor((dmg * CRIT_PERCENT) / 100);
     const tp = world.get(target, Position)!;
     const proj = world.create();

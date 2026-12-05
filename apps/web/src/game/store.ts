@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { CameraState } from "@aetheryon/camera-engine";
-import type { GameSession, workforce } from "@aetheryon/simulation";
+import type { GameSession, nextAgeStatus, spellStatus, workforce } from "@aetheryon/simulation";
 
 export type TileInfo = {
   x: number;
@@ -45,6 +45,9 @@ export type EconomySnapshot = {
   mapVersion: number;
   /** Set once the war is decided for the local player. */
   outcome: "victory" | "defeat" | null;
+  age: { level: number; name: string };
+  nextAge: ReturnType<typeof nextAgeStatus>;
+  spells: ReturnType<typeof spellStatus>;
 };
 
 /**

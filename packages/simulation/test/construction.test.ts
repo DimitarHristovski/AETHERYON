@@ -172,6 +172,7 @@ describe("upgrades, demolition and repair", () => {
 
   it("upgrades through tiers, raising stats and charging each tier's cost", () => {
     const g = newGame();
+    g.players[0]!.age = 3; // tiers II and III need the Town and Kingdom ages
     const house = built(g, "house");
     const info = g.upgradeInfo(house);
     expect(info).toMatchObject({ available: true, tier: 2, name: "Established" });

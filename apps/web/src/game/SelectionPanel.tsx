@@ -102,6 +102,26 @@ export function SelectionPanel({
       <p className="text-sm text-parchment-dim">{s.tier?.visual ?? s.description}</p>
       {s.raider && <p className="text-xs text-ember">Raider</p>}
       {s.civ !== session.players[s.player]?.kingdom && <p className="text-xs text-parchment-dim">Built by the people of {s.civ}</p>}
+      {s.creature && (
+        <div className="mt-1 text-sm" aria-label="Creature">
+          <p className="text-xs text-parchment-dim">
+            Wild {s.creature.rarity} {s.creature.diet} · {s.creature.size} · {s.creature.temperament} · lives about {s.creature.lifespanYears} years ·{" "}
+            {s.creature.habitat}
+          </p>
+          <p className="mt-1 text-xs">
+            {s.creature.huntable
+              ? `Workers can hunt it (right-click with workers) for ${s.creature.yields?.amount} ${s.creature.yields?.deposit === "hides" ? "leather" : "food"}.`
+              : s.creature.yields
+                ? `Too dangerous for workers; soldiers can bring it down for ${s.creature.yields.amount} ${s.creature.yields.deposit === "hides" ? "leather" : "food"}.`
+                : "Leaves nothing to gather."}
+            {s.creature.temperament === "predator" && " Attacks anyone who strays close."}
+            {s.creature.temperament === "guardian" && " Defends its lair fiercely."}
+          </p>
+          <p className="mt-1 text-xs text-parchment-dim italic">{s.creature.culturalSignificance}</p>
+          {s.creature.sacredTo && <p className="mt-1 text-xs text-ember">Sacred to the {s.creature.sacredTo}: killing it brings shame.</p>}
+        </div>
+      )}
+      {mine && s.isSeat && <AgePanel run={run} />}
       {s.occupation && (
         <div className="mt-2 text-sm" aria-label="Occupation">
           <p>
@@ -182,6 +202,43 @@ export function SelectionPanel({
         </div>
       )}
 
+      {mine && (s.research || s.researching) && (
+        <div className="mt-2 text-sm" aria-label="Research">
+          {s.researching ? (
+            <div>
+              <p className="text-xs">
+                Researching <span className="text-gold-bright">{s.researching.name}</span> · {Math.round(s.researching.progress * 100)}%
+              </p>
+              <div className="mt-1 h-1.5 w-full bg-stone-950">
+                <div className="h-1.5 bg-[#9b7bd8]" style={{ width: `${Math.round(s.researching.progress * 100)}%` }} />
+              </div>
+              <button type="button" className={`${actionButton} mt-1`} onClick={() => run({ type: "cancel-research", player: 0, building: s.entity }, "Research cancelled — refunded")}>
+                CANCEL RESEARCH
+              </button>
+            </div>
+          ) : (
+            <ul className="flex flex-wrap gap-1.5">
+              {(s.research ?? []).map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    className={`${actionButton} normal-case`}
+                    disabled={!!r.reason}
+                    title={`${r.description}${r.reason ? ` — ${r.reason}` : ""}`}
+                    onClick={() => run({ type: "research", player: 0, building: s.entity, research: r.id }, `Researching ${r.name}`)}
+                  >
+                    <span className="font-display text-[11px] tracking-widest uppercase">{r.name}</span>{" "}
+                    <span className="text-[11px]">
+                      (<Cost cost={r.cost} have={economy?.resources} /> · {r.seconds}s)
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {(s.research ?? []).length === 0 && <li className="text-xs text-parchment-dim">Everything here has been researched.</li>}
+            </ul>
+          )}
+        </div>
+      )}
       {mine && s.training && (
         <div className="mt-2 text-sm" aria-label="Training">
           <div className="flex flex-wrap gap-2">
@@ -318,5 +375,47 @@ export function SelectionPanel({
         </p>
       )}
     </Panel>
+  );
+}
+
+/** The next age: requirements checklist, advance button, or progress. */
+function AgePanel({ run }: { run: (c: Command, success: string) => void }) {
+  const next = useGameUi((st) => st.economy?.nextAge ?? null);
+  if (!next) return <p className="mt-2 text-xs text-parchment-dim">The realm has reached its final age.</p>;
+  const progress = next.inProgress;
+  return (
+    <div className="mt-2 text-sm" aria-label="Next age">
+      <p>
+        Next age: <span className="text-gold-bright">{next.name}</span> <span className="text-xs text-parchment-dim">— {next.description}</span>
+      </p>
+      {progress ? (
+        <div className="mt-1">
+          <div className="h-2 w-full bg-stone-950">
+            <div className="h-2 bg-gold" style={{ width: `${Math.round((progress.work / progress.total) * 100)}%` }} />
+          </div>
+          <button type="button" className={`${actionButton} mt-1`} onClick={() => run({ type: "cancel-age", player: 0 }, "Advancement cancelled — refunded")}>
+            CANCEL ADVANCEMENT
+          </button>
+        </div>
+      ) : (
+        <>
+          <ul className="mt-1 grid grid-cols-2 gap-x-3 text-xs">
+            {next.checks.map((c) => (
+              <li key={c.label} className={c.met ? "text-[#9fe07a]" : "text-parchment-dim"}>
+                {c.met ? "✓" : "○"} {c.label}
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className={`${actionButton} mt-1`}
+            disabled={!next.ready}
+            onClick={() => run({ type: "advance-age", player: 0 }, `Advancing to the ${next.name} age`)}
+          >
+            ADVANCE TO THE {next.name.toUpperCase()} AGE ({next.seconds}s)
+          </button>
+        </>
+      )}
+    </div>
   );
 }

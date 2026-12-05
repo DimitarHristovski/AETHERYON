@@ -2,7 +2,7 @@
 
 > Supersedes the turn-based combat plan in ARCHITECTURE.md §8. World lore, content model, lore secrecy, database and asset pipeline carry over unchanged.
 >
-> Status: Phases 1–5 implemented (core rendering, construction, economy and farming, military, invasion and defence). The first playable loop is complete: found a settlement, gather, build, farm, recruit, defend against an AI kingdom and conquer it. Everything listed under later phases is design, not code.
+> Status: Phases 1–6 implemented (core rendering, construction, economy and farming, military, invasion and defence). The first playable loop is complete: found a settlement, gather, build, farm, recruit, defend against an AI kingdom and conquer it. Everything listed under later phases is design, not code.
 
 ## 1. Core loop
 
@@ -109,6 +109,24 @@ System order per tick: commands → AI → movement/pathfinding → gathering/co
 
   Its known limitation is that it sees the whole map until fog of war exists.
 
+## 4e. Civilization rules (Phase 6)
+
+- **Ages:** advancing is studied at the seat. It needs resources (paid when it starts and refunded if cancelled), population, buildings (with minimum tiers) and a number of completed research. Ages gate building types (`age`), units (`requiresAge`), research (`age`) and building tiers: tier N needs age N.
+- **Research:** each item has one building, a cost, a duration, prerequisites and effects. A building researches one item at a time. Effects are summed into per-player modifiers that systems read: gather rate per resource, carry capacity, crop growth, storage, building health, tower attack, training speed, unit stats per unit or tag, and spell unlocks. Health bonuses also apply to existing units and buildings.
+- **Production:** building tiers may produce resources per minute, accounted exactly and capped by storage. The Town Hall (1) and the Basilica (2–3) produce Royal Influence, and the Basilica and the Collegium Tower produce mana.
+- **Magic:** spells are unlocked by research, cost mana, have cooldowns, and must be cast within range of a source building or unit.
+  - **Blessing:** heals your units in an area.
+  - **Arcane Volley:** magic damage to enemies in an area; magic resistance counters it.
+  - **Ward of the Seven Rivers:** your buildings take 50% less damage for 30 s.
+  - **Golden Harvest:** advances a growing field; it can't hurry dormant crops.
+- **Creatures:** wild creatures belong to no player and are spawned from the homeland's ecosystem at least 16 tiles from any start.
+  - **Temperaments:** passive, skittish (flee), territorial (fight back), predator (hunt nearby units) and guardian (defend a lair). All turn back at their leash range.
+  - **Hunting:** workers hunt huntable game, and the carcass leaves game (food) or hides (leather) to gather.
+  - **Targeting:** soldiers and towers engage predators automatically but leave other wildlife alone unless ordered.
+  - **Sacred griffin:** killing it costs a human kingdom 20 Royal Influence.
+  - **Regrowth:** every 2 minutes, a species below its original numbers breeds one young.
+- **AI:** advances ages when ready, upgrades its seat for the Kingdom age, and researches once a barracks stands, keeping a reserve of 100 of each resource spent.
+
 ## 5. World data
 
 Tiles are stored as parallel typed arrays (`Uint8Array` terrain, `Int16Array` elevation, `Uint8Array` fertility, deposits, owner…) indexed `y * width + x`, so a 512×512 map is a few MB and cache-friendly. Each terrain definition supplies movement cost, buildability, visibility modifier, defence bonus, hazard and water flags. Per-tile values (elevation, fertility, magic, deposits, owner) live in the arrays.
@@ -172,7 +190,7 @@ Server-authoritative: clients send commands with sequence numbers, and the serve
 | 3 Economy & farming | gathering state machine, drop-offs, storage limits, depletion and regrowth, farms with seasons and crops, training, food upkeep, starvation, natural growth, auto-assignment | ✅ (livestock, markets, trade and taxation arrive with Phases 6–7) |
 | 4 Military | 12 Valdorian units, barracks/range/stables/tower recruitment with tiers and rally points, drag-box/double-click/control-group selection, move/attack/attack-move/patrol/hold/guard/follow/stop/retreat, real-time combat (melee, projectiles, splash, healing, counters, crits), flying, separation, 5 formations, scripted raids | ✅ (flow fields, morale and flanking deferred; see 4c) |
 | 5 Invasion & defence | drag-built palisades and stone walls with connecting segments, owner-only gates with locking, arrow towers with ammunition, wall breaching, rams and catapults, settlement capture with territory and buildings, occupation loyalty and rebellion, defeat and victory, AI kingdoms | ✅ (moats, traps, magical barriers and fog of war still to come) |
-| 6 Civilization | ages, research trees, racial resources, exclusive buildings/units, creatures, magic | ⬜ |
+| 6 Civilization | five ages (I–III fully playable), 17-item research tree across six categories with live effects, Royal Influence and mana production, Valdoria-only Basilica and Royal Court, four kingdom spells, eight native creature species with hunting, predators, a lair boss, a sacred griffin and herd regrowth; AI uses ages and research | ✅ (tiers IV–V art and content, livestock and domestication still to come) |
 | 7 Grand strategy | regional maps, diplomacy, trade, wars | ⬜ |
 | 8 Multiplayer | authoritative server, sync, reconnection | ⬜ |
 | 9–10 | remaining civilizations; Aevaryn and Vael'Unar | ⬜ |

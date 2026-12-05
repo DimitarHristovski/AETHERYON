@@ -153,6 +153,7 @@ describe("farming", () => {
 
   it("grows faster on an irrigated tier II farm and slower in a cold climate", () => {
     const g = newGame({ sandbox: true });
+    g.players[0]!.age = 2; // the irrigated tier needs the Town age
     const farm = buildNow(g, "farm");
     const wheat = g.players[0]!.civ.crops[0]!;
     const before = growthPerTick(g, farm, wheat);

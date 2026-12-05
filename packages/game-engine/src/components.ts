@@ -21,7 +21,7 @@ export const Vision = defineComponent<Vision>("Vision");
  * Which definition (from game-config) this entity instantiates, and the civilization that made it.
  * `civ` keeps captured buildings and units culturally intact when ownership changes.
  */
-export type Kind = { category: "building" | "unit"; defId: string; civ?: string };
+export type Kind = { category: "building" | "unit" | "creature"; defId: string; civ?: string };
 export const Kind = defineComponent<Kind>("Kind");
 
 /** Asset to render; placeholder art is drawn when the asset manifest has no entry. */
@@ -56,7 +56,9 @@ export type WorkerTask =
   | { type: "move"; x: number; y: number }
   /** Gather from the deposit at (x, y); `deposit` is the deposit kind id. */
   | { type: "gather"; x: number; y: number; deposit: number; exhausted?: boolean }
-  | { type: "farm"; target: number };
+  | { type: "farm"; target: number }
+  /** Hunt a creature: walk up to it, work `hunt` ticks, then butcher the carcass. */
+  | { type: "hunt"; target: number; work?: number };
 
 export type WorkerState =
   | "idle"
@@ -66,7 +68,8 @@ export type WorkerState =
   | "waiting"
   | "gathering"
   | "delivering"
-  | "farming";
+  | "farming"
+  | "hunting";
 
 /** Worker behaviour: an ordered task queue processed by the worker system. */
 export type Worker = { tasks: WorkerTask[]; state: WorkerState };
@@ -167,3 +170,23 @@ export const LastAttacker = defineComponent<LastAttacker>("LastAttacker");
 /** A captured settlement seat during occupation. Loyalty 0–100; integrated at 100, rebels at 0. */
 export type Occupation = { originalOwner: number; loyalty: number; capturedTick: number };
 export const Occupation = defineComponent<Occupation>("Occupation");
+
+/** Research in progress at a building. */
+export type ResearchState = { id: string; work: number; total: number; paid: Record<string, number> };
+export const ResearchState = defineComponent<ResearchState>("ResearchState");
+
+/** Timed effects on an entity (e.g. a spell ward on a building). */
+export type StatusEffects = { ward?: { percent: number; until: number } };
+export const StatusEffects = defineComponent<StatusEffects>("StatusEffects");
+
+/** Wild creature behaviour. Creatures belong to no player (Ownership.player = NATURE). */
+export type Creature = {
+  homeX: number;
+  homeY: number;
+  state: "idle" | "wander" | "flee" | "fight" | "return";
+  nextDecision: number;
+};
+export const Creature = defineComponent<Creature>("Creature");
+
+/** Ownership index used for wild creatures. */
+export const NATURE = -1;

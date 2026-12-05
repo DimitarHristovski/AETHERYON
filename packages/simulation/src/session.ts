@@ -9,6 +9,7 @@ import {
   Footprint,
   Gate,
   Health,
+  NATURE,
   Occupation,
   Kind,
   Movement,
@@ -19,6 +20,8 @@ import {
   Projectile,
   Raider,
   Renderable,
+  ResearchState,
+  StatusEffects,
   TowerState,
   RepairLedger,
   Rng,
@@ -37,6 +40,9 @@ import type { Command, CommandResult, GameEvent, LoggedCommand } from "./command
 import { canAttackBuildings, combatSystem, deathSystem, projectileSystem, separationSystem, towerSystem, unitCard } from "./combat";
 import { FORMATIONS, orderGroup, raidSystem } from "./military";
 import { occupationSystem } from "./conquest";
+import { ageName, beginAge, beginResearch, buildingMaxHealth, cancelAge, cancelResearch, civilizationSystem, mods, researchOptions, unitMaxHealth } from "./civilization";
+import { castSpell, magicSystem, type SpellFlash } from "./magic";
+import { creatureCard, creatureDef, creatureSystem, huntStep, regrowthSystem, spawnEcosystem } from "./creatures";
 import { aiSystem, createAiState, type AiSetup, type AiState } from "./ai";
 import {
   AUTO_ASSIGN_TICKS,
@@ -81,6 +87,14 @@ export type PlayerState = {
   economy: EconomyState;
   /** No longer holds any settlement seat. */
   defeated: boolean;
+  /** Completed research ids, in completion order. */
+  researched: string[];
+  /** Advancement into the next age, studied at the seat. */
+  ageProgress: { level: number; work: number; total: number; paid: Record<string, number> } | null;
+  /** Fractional production owed per resource (exact accounting). */
+  produceOwed: Record<string, number>;
+  /** Tick at which each spell is ready again. */
+  spellReady: Record<string, number>;
   /** AI controller state (null for human players or when the AI is disabled). */
   ai: AiState | null;
 };
@@ -135,6 +149,10 @@ export class GameSession {
   private events: GameEvent[] = [];
   /** Index of the last player standing, once only one remains. */
   winner: number | null = null;
+  /** Original size of each creature species (for regrowth). */
+  readonly creatureCensus: Record<string, number> = {};
+  /** Recent spell impacts (renderer effects). */
+  spellFlashes: SpellFlash[] = [];
   /** Increments whenever territory ownership changes (renderers redraw borders on change). */
   territoryVersion = 0;
   /** Increments when terrain or deposits change; `dirtyTiles` lists the changed tile indices. */
@@ -180,6 +198,10 @@ export class GameSession {
         capital: 0,
         age: 1,
         defeated: false,
+        researched: [],
+        ageProgress: null,
+        produceOwed: {},
+        spellReady: {},
         ai: p.controller === "ai" && setup.ai?.enabled !== false ? createAiState(setup.ai, index) : null,
         economy: {
           autoAssign: p.controller === "ai" && setup.ai?.enabled !== false,
@@ -196,6 +218,21 @@ export class GameSession {
       this.claimTerritory(index, start.x + footprint / 2, start.y + footprint / 2, def.territoryRadius);
       this.spawnStartingUnits(index, civ, start.x, start.y, footprint);
     });
+    spawnEcosystem(this);
+  }
+
+  /** Current growth per tick of a farm's crop (0 when dormant). */
+  growthNow(farm: Entity): number {
+    const f = this.world.get(farm, Farming);
+    return f ? growthPerTick(this, farm, cropOf(this, farm, f.crop)) : 0;
+  }
+
+  /** Speed and movement mode of anything that walks or flies (units and creatures). */
+  moverStats(e: Entity): { speed: number; movement: "ground" | "flying" } | undefined {
+    const u = this.unitDef(e);
+    if (u) return { speed: u.speed, movement: u.movement };
+    const c = creatureDef(this, e);
+    return c ? { speed: c.speed, movement: c.movement } : undefined;
   }
 
   get map() {
@@ -329,6 +366,38 @@ export class GameSession {
       }
       case "place-line":
         return this.placeLine(c);
+      case "advance-age": {
+        const err = beginAge(this, c.player);
+        return err ? fail(err) : { ok: true };
+      }
+      case "cancel-age": {
+        const err = cancelAge(this, c.player);
+        return err ? fail(err) : { ok: true };
+      }
+      case "research": {
+        if (!this.ownedBy(c.building, c.player)) return fail("not your building");
+        const err = beginResearch(this, c.player, c.building, c.research);
+        return err ? fail(err) : { ok: true };
+      }
+      case "cancel-research": {
+        if (!this.ownedBy(c.building, c.player)) return fail("not your building");
+        const err = cancelResearch(this, c.player, c.building);
+        return err ? fail(err) : { ok: true };
+      }
+      case "cast": {
+        if (this.players[c.player]!.defeated) return fail("your kingdom has fallen");
+        const err = castSpell(this, c.player, c.spell, c.x, c.y);
+        return err ? fail(err) : { ok: true };
+      }
+      case "hunt": {
+        const workers = this.ownWorkers(c.player, c.units);
+        if (workers.length === 0) return fail("select workers to hunt");
+        const def = this.world.isAlive(c.target) ? creatureDef(this, c.target) : undefined;
+        if (!def) return fail("choose an animal to hunt");
+        if (!def.huntable) return fail(`${def.name} cannot be hunted by workers — send soldiers`);
+        for (const w of workers) this.giveTask(w, { type: "hunt", target: c.target }, c.queue);
+        return { ok: true };
+      }
       case "set-gate": {
         if (!this.ownedBy(c.building, c.player)) return fail("not your gate");
         const gate = this.world.get(c.building, Gate);
@@ -425,7 +494,7 @@ export class GameSession {
     this.pay(c.player, tier.cost);
     const e = this.createBuildingEntity(c.player, def, c.x, c.y, check.w, check.h);
     this.world
-      .add(e, Health, { current: Math.max(1, Math.floor(tier.maxHealth / 10)), max: tier.maxHealth })
+      .add(e, Health, { current: Math.max(1, Math.floor(tier.maxHealth / 10)), max: buildingMaxHealth(this, c.player, tier.maxHealth) })
       .add(e, Vision, { radiusTiles: 2 })
       .add(e, BuildingState, { tier: 0, invested: {} })
       .add(e, Construction, { kind: "build", targetTier: 1, work: 0, total: tier.buildSeconds * this.ticksPerSecond, paid: { ...tier.cost } });
@@ -521,6 +590,8 @@ export class GameSession {
     if (this.world.has(b, Construction)) return { available: false, reason: "already upgrading" };
     const next = def.tiers[state.tier];
     if (!next) return { available: false, reason: "highest tier reached" };
+    const p = this.players[owner.player]!;
+    if (state.tier + 1 > p.age) return { available: false, reason: `requires the ${ageName(p.civ, state.tier + 1)} age`, tier: state.tier + 1, name: TIER_NAMES[state.tier], cost: next.cost, visual: next.visual };
     const missing = this.missingResources(owner.player, next.cost);
     return {
       available: !missing,
@@ -589,6 +660,7 @@ export class GameSession {
     this.pathBudget = PATHS_PER_TICK;
     aiSystem(this);
     this.workerSystem();
+    creatureSystem(this);
     combatSystem(this);
     this.movementSystem();
     separationSystem(this);
@@ -601,6 +673,9 @@ export class GameSession {
     populationSystem(this);
     if (this.tick % AUTO_ASSIGN_TICKS === 0) autoAssignSystem(this);
     raidSystem(this);
+    civilizationSystem(this);
+    magicSystem(this);
+    regrowthSystem(this);
     deathSystem(this);
     occupationSystem(this);
   }
@@ -625,6 +700,10 @@ export class GameSession {
       }
       if (task.type === "gather" || task.type === "farm") {
         economyWorker(this, e, w, task);
+        continue;
+      }
+      if (task.type === "hunt") {
+        huntStep(this, e, w, task);
         continue;
       }
       // build / repair
@@ -710,9 +789,10 @@ export class GameSession {
     state.tier = con.targetTier;
     state.invested = add(state.invested, con.paid);
     const hp = this.world.get(b, Health)!;
-    if (con.kind === "build") hp.current = tier.maxHealth;
-    else hp.current = Math.min(tier.maxHealth, hp.current + (tier.maxHealth - hp.max));
-    hp.max = tier.maxHealth;
+    const maxHp = buildingMaxHealth(this, owner, tier.maxHealth);
+    if (con.kind === "build") hp.current = maxHp;
+    else hp.current = Math.min(maxHp, hp.current + (maxHp - hp.max));
+    hp.max = maxHp;
     this.world.get(b, Vision)!.radiusTiles = tier.visionTiles;
     this.world.remove(b, Construction);
     if (con.kind === "build" && def.farming) initFarm(this, b);
@@ -784,6 +864,7 @@ export class GameSession {
     const kind = this.world.get(e, Kind);
     const owner = this.world.get(e, Ownership);
     if (!kind || !owner) return null;
+    if (kind.category === "creature") return this.describeCreature(e);
     const player = this.players[owner.player]!;
     const bdef = kind.category === "building" ? player.civ.buildings.find((b) => b.id === kind.defId) : undefined;
     const udef = kind.category === "unit" ? player.civ.units.find((u) => u.id === kind.defId) : undefined;
@@ -853,8 +934,52 @@ export class GameSession {
         return t ? { attack: t.attack, range: t.range, cooldown: t.cooldownSeconds, ammo: t.ammo ?? null, firing: this.world.get(e, TowerState)?.target != null } : null;
       })(),
       occupation: this.world.get(e, Occupation) ? { ...this.world.get(e, Occupation)! } : null,
+      research: bdef && player.civ.research.some((r) => r.building === bdef.id) && (state?.tier ?? 0) > 0 ? researchOptions(this, e) : null,
+      researching: (() => {
+        const rs = this.world.get(e, ResearchState);
+        return rs ? { id: rs.id, name: player.civ.research.find((r) => r.id === rs.id)?.name ?? rs.id, progress: rs.work / rs.total } : null;
+      })(),
+      isSeat: this.players[owner.player]?.capital === e || (bdef?.id === this.civOf(e)?.start.building),
+      ward: this.world.get(e, StatusEffects)?.ward && this.world.get(e, StatusEffects)!.ward!.until > this.tick ? this.world.get(e, StatusEffects)!.ward!.percent : 0,
+      creature: null as ReturnType<typeof creatureCard>,
       civ: kind.civ ?? player.kingdom,
       raider: this.world.has(e, Raider),
+    };
+  }
+
+  private describeCreature(e: Entity) {
+    const card = creatureCard(this, e)!;
+    const hp = this.world.get(e, Health)!;
+    const pos = this.world.get(e, Position)!;
+    return {
+      entity: e,
+      category: "creature" as const,
+      defId: card.id,
+      name: card.name,
+      description: card.description,
+      player: NATURE,
+      kingdom: "",
+      health: { current: hp.current, max: hp.max },
+      vision: 0,
+      tile: { x: Math.floor(pos.x / 1000), y: Math.floor(pos.y / 1000) },
+      tier: null,
+      construction: null,
+      worker: null,
+      isWorker: false,
+      farm: null,
+      training: null,
+      rally: null,
+      unit: null,
+      raider: false,
+      gate: null,
+      tower: null,
+      occupation: null,
+      civ: this.world.get(e, Kind)!.civ ?? "",
+      research: null,
+      researching: null,
+      isSeat: false,
+      ward: 0,
+      creature: card,
     };
   }
 
@@ -876,8 +1001,12 @@ export class GameSession {
     return { used, capacity };
   }
 
-  /** Storage limit per stored resource (applies once gathering arrives in Phase 3). */
+  /** Storage limit per stored resource, including research bonuses. */
   storageCapacity(player = 0): number {
+    return Math.round((this.baseStorage(player) * (100 + mods(this.players[player]!).storage)) / 100);
+  }
+
+  private baseStorage(player: number): number {
     const civ = this.players[player]!.civ;
     let cap = 0;
     for (const e of this.world.query(Kind, Ownership, BuildingState)) {
@@ -922,6 +1051,9 @@ export class GameSession {
     for (const p of this.players) {
       for (const k of Object.keys(p.resources).sort()) mix(p.resources[k]!);
       mix(p.economy.foodOwed);
+      mix(p.age);
+      mix(p.researched.length);
+      mix(p.ageProgress?.work ?? -1);
       mix(p.economy.starvingTicks);
       mix(p.economy.growthTicks);
     }
@@ -960,7 +1092,7 @@ export class GameSession {
   startPath(e: Entity, goal: Goal, opts: { breach?: boolean } = {}): "moving" | "arrived" | "deferred" | "unreachable" {
     const { x, y } = this.tileOf(e);
     if (goal.reached(x, y)) return "arrived";
-    const def0 = this.unitDef(e);
+    const def0 = this.moverStats(e);
     if (def0?.movement === "flying") {
       // Flying units travel in a straight line over terrain, rivers and walls.
       const gx = Math.max(0, Math.min(this.map.width - 1, Math.round(goal.hx)));
@@ -978,8 +1110,7 @@ export class GameSession {
       this.events.push({ type: "unreachable", tick: this.tick, player: this.world.get(e, Ownership)!.player, unit: e });
       return "unreachable";
     }
-    const def = this.unitDef(e);
-    this.world.add(e, Movement, { path: r.path, next: 1, speed: Math.round((def?.speed ?? 2000) / this.ticksPerSecond) });
+    this.world.add(e, Movement, { path: r.path, next: 1, speed: Math.round((def0?.speed ?? 2000) / this.ticksPerSecond) });
     return "moving";
   }
 
@@ -1127,7 +1258,7 @@ export class GameSession {
       .add(e, Kind, { category: "unit", defId, civ: this.players[player]!.kingdom })
       .add(e, Position, { x: toFixed(x), y: toFixed(y) })
       .add(e, Ownership, { player })
-      .add(e, Health, { current: def.maxHealth, max: def.maxHealth })
+      .add(e, Health, { current: unitMaxHealth(this, player, def), max: unitMaxHealth(this, player, def) })
       .add(e, Vision, { radiusTiles: def.visionTiles })
       .add(e, Renderable, { assetKey: def.assetKey, radiusTiles: 0.35 })
       .add(e, Selectable, true);
@@ -1225,7 +1356,7 @@ export class GameSession {
   }
 }
 
-const DEPOSIT_JOB: Record<string, string> = { wood: "Lumberjack", stone: "Quarrier", iron: "Miner", gold: "Miner", crystals: "Crystal cutter", herbs: "Herbalist", food: "Fisher" };
+const DEPOSIT_JOB: Record<string, string> = { wood: "Lumberjack", stone: "Quarrier", iron: "Miner", gold: "Miner", crystals: "Crystal cutter", herbs: "Herbalist", food: "Hunter or fisher", leather: "Skinner" };
 
 /** Occupation shown for a worker's current task. */
 function jobLabel(t: WorkerTask | undefined): string {
@@ -1241,6 +1372,8 @@ function jobLabel(t: WorkerTask | undefined): string {
       return "Travelling";
     case "gather":
       return DEPOSIT_JOB[DEPOSIT_RESOURCE[t.deposit] ?? ""] ?? "Gatherer";
+    case "hunt":
+      return "Hunter";
   }
 }
 

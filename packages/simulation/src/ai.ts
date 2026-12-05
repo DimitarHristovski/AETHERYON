@@ -7,7 +7,8 @@
  * Known limitation until fog of war exists: the AI can see the whole map.
  */
 import type { BuildingDef } from "@aetheryon/game-config";
-import { BuildingState, Construction, Footprint, Kind, Order, Ownership, Position, Production, Raider, Worker, type Entity } from "@aetheryon/game-engine";
+import { BuildingState, Construction, Footprint, Kind, Order, Ownership, Position, Production, Raider, ResearchState, Worker, type Entity } from "@aetheryon/game-engine";
+import { nextAgeStatus, researchOptions } from "./civilization";
 
 import { DepositId } from "@aetheryon/terrain-engine";
 import { seatsOf } from "./conquest";
@@ -127,6 +128,7 @@ function think(s: GameSession, p: PlayerState) {
   trainWorkers(s, p, v, profile.workers);
   if (v.constructing < profile.parallelBuilds) build(s, p, v);
   trainArmy(s, p, v, profile.armyCap);
+  develop(s, p, v);
   if (ai.phase !== "defending") campaign(s, p, v, profile.peaceSeconds + AGGRESSION[ai.aggression].peaceShift);
 }
 
@@ -233,8 +235,12 @@ function build(s: GameSession, p: PlayerState, v: View) {
     [!has("watchtower") && complete(s, v, "barracks").length > 0, "watchtower"],
     [!has("mine") && near(DepositId.iron!) && has("barracks"), "mine"],
     [full && count(v, "warehouse") < 2, "warehouse"],
-    [!has("stables") && v.army.length >= 6 && p.ai!.difficulty !== "easy", "stables"],
-    [!has("siege-workshop") && enemyHasWalls(s, p) && has("barracks"), "siege-workshop"],
+    [!has("stables") && v.army.length >= 6 && p.ai!.difficulty !== "easy" && p.age >= 2, "stables"],
+    [!has("siege-workshop") && enemyHasWalls(s, p) && has("barracks") && p.age >= 2, "siege-workshop"],
+    [!has("blacksmith") && complete(s, v, "barracks").length > 0, "blacksmith"],
+    [!has("basilica") && p.age >= 2, "basilica"],
+    [!has("mage-tower") && p.age >= 2 && has("basilica"), "mage-tower"],
+    [!has("royal-court") && p.age >= 3, "royal-court"],
   ];
   let cramped = false;
   for (const [wanted, id] of needs) {
@@ -396,4 +402,34 @@ function nearestEnemySeat(s: GameSession, p: PlayerState, v: View): Entity | nul
     }
   }
   return best;
+}
+
+// ───────────────────────── Ages and research ─────────────────────────
+
+const RESEARCH_ORDER = ["agriculture", "craft", "administration", "military", "magic", "religion"];
+
+/** Advance ages when ready, upgrade the seat for the next age, and research what it can afford. */
+function develop(s: GameSession, p: PlayerState, v: View) {
+  if (p.economy.starvingTicks > 0) return;
+  const status = nextAgeStatus(s, p.index);
+  if (status && status.ready && !p.ageProgress) {
+    s.execute({ type: "advance-age", player: p.index });
+    return;
+  }
+  // The Kingdom age needs an Established Town Hall.
+  const seatTier = s.world.get(v.seat, BuildingState)?.tier ?? 1;
+  if (p.age >= 2 && seatTier < 2 && !s.world.has(v.seat, Construction) && s.upgradeInfo(v.seat).available) {
+    s.execute({ type: "upgrade", player: p.index, building: v.seat });
+    return;
+  }
+  // Essentials first: no research until a barracks stands, and keep a reserve after paying.
+  if (complete(s, v, "barracks").length === 0) return;
+  const RESERVE = 100;
+  const leavesReserve = (cost: Record<string, number>) => Object.entries(cost).every(([k, n]) => (p.resources[k] ?? 0) - n >= RESERVE);
+  const buildings = [...v.buildings.values()].flat().filter((b) => (s.world.get(b, BuildingState)?.tier ?? 0) > 0 && !s.world.has(b, ResearchState));
+  const options = buildings
+    .flatMap((b) => researchOptions(s, b).filter((r) => !r.reason && leavesReserve(r.cost)).map((r) => ({ b, r })))
+    .sort((a, b) => RESEARCH_ORDER.indexOf(a.r.category) - RESEARCH_ORDER.indexOf(b.r.category) || a.r.id.localeCompare(b.r.id));
+  const pick = options[0];
+  if (pick) s.execute({ type: "research", player: p.index, building: pick.b, research: pick.r.id });
 }

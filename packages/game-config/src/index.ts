@@ -31,6 +31,25 @@ function loadCivilization(raw: unknown): Civilization {
   for (const u of civ.units) for (const r of Object.keys(u.gatherPerMinute)) if (!resIds.has(r)) throw new Error(`${civ.kingdom} unit ${u.id}: unknown resource ${r}`);
   if (new Set(civ.crops.map((c) => c.id)).size !== civ.crops.length) throw new Error(`${civ.kingdom}: duplicate crop ids`);
   if (civ.buildings.some((b) => b.farming) && civ.crops.length === 0) throw new Error(`${civ.kingdom}: farms need at least one crop`);
+  const buildingIds = new Set(civ.buildings.map((b) => b.id));
+  const researchIds = new Set(civ.research.map((r) => r.id));
+  const spellIds = new Set(civ.spells.map((x) => x.id));
+  for (const r of civ.research) {
+    if (!buildingIds.has(r.building)) throw new Error(`${civ.kingdom} research ${r.id}: unknown building ${r.building}`);
+    check(`research ${r.id}`, r.cost);
+    for (const q of r.requires) if (!researchIds.has(q)) throw new Error(`${civ.kingdom} research ${r.id}: unknown prerequisite ${q}`);
+    for (const e of r.effects) if (e.type === "unlock-spell" && !spellIds.has(e.spell)) throw new Error(`${civ.kingdom} research ${r.id}: unknown spell ${e.spell}`);
+  }
+  for (const a of civ.ages) {
+    check(`age ${a.level}`, a.requires.resources);
+    for (const b of a.requires.buildings) if (!buildingIds.has(b.id)) throw new Error(`${civ.kingdom} age ${a.level}: unknown building ${b.id}`);
+  }
+  if (civ.ages.length > 0 && civ.ages.some((a, i) => a.level !== i + 1)) throw new Error(`${civ.kingdom}: ages must be numbered 1, 2, 3…`);
+  for (const sp of civ.spells) {
+    for (const src of sp.sources) if (!buildingIds.has(src) && !civ.units.some((u) => u.id === src)) throw new Error(`${civ.kingdom} spell ${sp.id}: unknown source ${src}`);
+    if (!civ.research.some((r) => r.effects.some((e) => e.type === "unlock-spell" && e.spell === sp.id))) throw new Error(`${civ.kingdom} spell ${sp.id}: no research unlocks it`);
+  }
+  if (new Set(civ.creatures.map((c) => c.id)).size !== civ.creatures.length) throw new Error(`${civ.kingdom}: duplicate creature ids`);
   if (new Set(civ.buildings.map((b) => b.id)).size !== civ.buildings.length) throw new Error(`${civ.kingdom}: duplicate building ids`);
   if (!resources.some((r) => r.id === civ.racialResource)) throw new Error(`${civ.kingdom}: unknown racial resource`);
   return civ;

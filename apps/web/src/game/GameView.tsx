@@ -3,7 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ownership } from "@aetheryon/game-engine";
 import type { GameRenderer } from "@aetheryon/rendering-engine";
-import { seasonAt, storageLimit, ticksToNextSeason, workforce, type Command, type GameEvent, type GameSession } from "@aetheryon/simulation";
+import {
+  ageName,
+  nextAgeStatus,
+  seasonAt,
+  spellStatus,
+  storageLimit,
+  ticksToNextSeason,
+  workforce,
+  type Command,
+  type GameEvent,
+  type GameSession,
+} from "@aetheryon/simulation";
+import { MagicPanel } from "./MagicPanel";
 import { EconomyPanel } from "./EconomyPanel";
 import { BuildMenu } from "./BuildMenu";
 import { Minimap } from "./Minimap";
@@ -91,6 +103,16 @@ function eventText(e: GameEvent): { text: string; tone: "info" | "good" | "bad" 
       return { text: "Your last settlement has fallen", tone: "bad" };
     case "victory":
       return { text: "Victory! Every rival kingdom has fallen", tone: "good" };
+    case "age-started":
+      return { text: `The realm begins its advance into the ${e.name} age`, tone: "info" };
+    case "age-reached":
+      return { text: `The ${e.name} age has dawned!`, tone: "good" };
+    case "research-complete":
+      return { text: `Research complete: ${e.name}`, tone: "good" };
+    case "creature-slain":
+      return { text: `Your people slew a ${e.name}`, tone: "info" };
+    case "sacred-slain":
+      return { text: `The ${e.name} was sacred: the realm loses ${e.lost} ${resName(e.resource).toLowerCase()} in shame`, tone: "bad" };
     default:
       return null;
   }
@@ -133,6 +155,9 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
           priorities: { ...p.economy.priorities },
           mapVersion: session.mapVersion,
           outcome: session.winner === 0 ? ("victory" as const) : p.defeated ? ("defeat" as const) : null,
+          age: { level: p.age, name: ageName(p.civ, p.age) },
+          nextAge: nextAgeStatus(session, 0),
+          spells: spellStatus(session, 0),
         };
       })(),
     });
@@ -282,6 +307,11 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
               {economy.season}
             </span>
           )}
+          {economy?.age && (
+            <span title="Civilization age" className="font-display text-[11px] tracking-widest text-gold-bright uppercase">
+              Age {["I", "II", "III", "IV", "V"][economy.age.level - 1]} · {economy.age.name}
+            </span>
+          )}
           <span title="Population in use / capacity">
             <span className="font-display text-[10px] tracking-widest text-bronze uppercase">Population</span>{" "}
             <strong className={`tabular-nums ${pop.used >= pop.capacity ? "text-ember" : ""}`}>
@@ -333,6 +363,7 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
       {/* Left: terrain + notifications */}
       <div className="pointer-events-none absolute top-24 left-2 max-h-[calc(100vh-14rem)] w-56 space-y-2 overflow-y-auto sm:top-16">
         <EconomyPanel run={run} />
+        <MagicPanel onCast={(spell) => rendererRef.current?.setCommandMode(spell ? `cast:${spell}` : null)} />
         {tile && (
           <Panel title={hover ? "Terrain" : "Inspected tile"}>
             <TileDetails t={tile} />

@@ -56,6 +56,10 @@ export function drawTile(g: Graphics, map: TileMap, x: number, y: number, px: nu
   } else if (dep === DepositId.herbs) {
     g.circle(cx - 2, cy, 2).fill(0x9ccf5a);
     g.circle(cx + 2, cy + 1, 2).fill(0xb8e07a);
+  } else if (dep === DepositId.game) {
+    g.ellipse(cx, cy + 1, 5, 3).fill(0x9a4a3a).stroke({ width: 1, color: 0x4a2018 });
+  } else if (dep === DepositId.hides) {
+    g.rect(cx - 4, cy - 3, 8, 6).fill(0x8a6a4a).stroke({ width: 1, color: 0x3a2a1a });
   } else if (dep === DepositId.fish) {
     g.ellipse(cx, cy, 4, 2).fill({ color: 0xcfe6f0, alpha: 0.8 });
   }

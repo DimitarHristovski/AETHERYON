@@ -29,6 +29,7 @@ import {
   Production,
   Projectile,
   Renderable,
+  StatusEffects,
   Worker,
   type Entity,
 } from "@aetheryon/game-engine";
@@ -51,7 +52,7 @@ export type RendererSettings = {
 export type PlacementMode = { building: string; rotated: boolean };
 
 /** Orders that need a click on the map after choosing them (button or hotkey). */
-export type CommandMode = "attack-move" | "patrol" | "guard" | "follow" | "rally" | "move";
+export type CommandMode = "attack-move" | "patrol" | "guard" | "follow" | "rally" | "move" | `cast:${string}`;
 export type Formation = "line" | "column" | "square" | "wedge" | "loose";
 
 export type RendererCallbacks = {
@@ -73,6 +74,53 @@ type ChunkEntry = { sprite: Sprite; lastUsed: number };
 type EntityGfx = { root: Container; body: Container; bar: Graphics; signature: string };
 
 /** Placeholder roof colours by building category until approved top-down art exists. */
+const WILD_COLOR = 0x8a7a5a;
+const SCHOOL_COLOR: Record<string, number> = { divine: 0xf2d27a, arcane: 0x9b7bd8, rune: 0x7ad0ff, nature: 0x9fe07a };
+
+/** Placeholder top-down creature tokens, one silhouette per species. */
+function drawCreaturePlaceholder(g: Graphics, id: string, rad: number) {
+  g.circle(0, 0, rad + 1.2).fill({ color: 0x000000, alpha: 0.3 });
+  switch (id) {
+    case "crownhorn-stag":
+      g.ellipse(0, 0, rad * 0.7, rad * 1.2).fill(0x8a4a2a);
+      g.moveTo(-rad * 0.3, -rad).lineTo(-rad, -rad * 1.8).moveTo(rad * 0.3, -rad).lineTo(rad, -rad * 1.8).stroke({ width: 1.2, color: 0xe0d0b0 });
+      break;
+    case "vaelmont-horse":
+      g.ellipse(0, 0, rad * 0.6, rad * 1.3).fill(0x9a9a92).stroke({ width: 1, color: 0x4a4a44 });
+      break;
+    case "riverglass-swan":
+      g.ellipse(0, 0, rad * 0.8, rad * 1.1).fill(0xf6f6f2);
+      g.circle(0, -rad * 0.9, rad * 0.35).fill(0xf6f6f2).stroke({ width: 0.8, color: 0xd9a520 });
+      break;
+    case "river-boar":
+      g.ellipse(0, 0, rad * 0.8, rad * 1.1).fill(0x4a3a2a).stroke({ width: 1, color: 0x1a1512 });
+      g.rect(-rad * 0.5, -rad * 1.1, rad * 0.2, rad * 0.4).fill(0xf2efe6).rect(rad * 0.3, -rad * 1.1, rad * 0.2, rad * 0.4).fill(0xf2efe6);
+      break;
+    case "ashpelt-wolf":
+      g.ellipse(0, 0, rad * 0.6, rad * 1.2).fill(0x4a4a4a).stroke({ width: 1, color: 0xc0392b });
+      g.poly([-rad * 0.4, -rad, 0, -rad * 1.6, rad * 0.4, -rad]).fill(0x3a3a3a);
+      break;
+    case "basilica-owl":
+      g.circle(0, 0, rad).fill(0xd9d4c7);
+      g.circle(-rad * 0.35, -rad * 0.2, rad * 0.25).fill(0xd9a520).circle(rad * 0.35, -rad * 0.2, rad * 0.25).fill(0xd9a520);
+      break;
+    case "golden-griffin":
+      g.poly([-rad * 2, -rad * 0.2, -rad * 0.5, -rad * 0.6, -rad * 0.5, rad * 0.4]).fill(0xe2b93b);
+      g.poly([rad * 2, -rad * 0.2, rad * 0.5, -rad * 0.6, rad * 0.5, rad * 0.4]).fill(0xe2b93b);
+      g.circle(0, 0, rad * 0.8).fill(0xd9a520).stroke({ width: 1.5, color: 0xfff2c0 });
+      break;
+    case "sevenfold-serpent":
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        g.circle(Math.cos(a) * rad * 0.7, Math.sin(a) * rad * 0.7, rad * 0.35).fill(0x2f6a5a);
+      }
+      g.circle(0, 0, rad * 0.45).fill(0x3a8a6a).stroke({ width: 1.5, color: 0xe0c04a });
+      break;
+    default:
+      g.circle(0, 0, rad).fill(WILD_COLOR);
+  }
+}
+
 const CARRY_COLOR: Record<string, number> = {
   wood: 0x8a5a2a,
   stone: 0xb8b2a6,
@@ -387,6 +435,14 @@ export class GameRenderer {
 
   private completeCommand(wx: number, wy: number) {
     const mode = this.commandMode!;
+    if (mode.startsWith("cast:")) {
+      const spell = mode.slice(5);
+      const r = this.session.execute({ type: "cast", player: this.player, spell, x: Math.floor(wx), y: Math.floor(wy) });
+      const name = this.session.players[this.player]!.civ.spells.find((x) => x.id === spell)?.name ?? "Spell";
+      this.callbacks.onCommand?.(r.ok, r.ok ? `${name} cast` : r.reason);
+      if (r.ok || !this.shiftHeld) this.setCommandMode(null);
+      return;
+    }
     const units = this.getSelection().filter((e) => !this.session.world.has(e, Footprint));
     const x = Math.floor(wx);
     const y = Math.floor(wy);
@@ -401,8 +457,9 @@ export class GameRenderer {
       r = target === undefined ? { ok: false, reason: `click a unit or building to ${mode}` } : this.session.execute({ type: "order", player: this.player, units, order: mode, target });
       msg = mode === "guard" ? "Guarding" : "Following";
     } else {
-      r = this.session.execute({ type: "order", player: this.player, units, order: mode, x, y, formation: this.formation });
-      msg = mode === "attack-move" ? "Attack-moving" : mode === "patrol" ? "Patrolling" : "Moving";
+      const order = mode as "move" | "attack-move" | "patrol"; // spell modes returned earlier
+      r = this.session.execute({ type: "order", player: this.player, units, order, x, y, formation: this.formation });
+      msg = order === "attack-move" ? "Attack-moving" : order === "patrol" ? "Patrolling" : "Moving";
     }
     this.callbacks.onCommand?.(r.ok, r.ok ? msg : (r.reason ?? "cannot do that"));
     if (!this.shiftHeld) this.setCommandMode(null);
@@ -502,6 +559,7 @@ export class GameRenderer {
     this.drawProjectiles();
     this.drawOverlay();
     this.drawSelectionExtras();
+    this.drawSpellFlashes();
   }
 
   private snapshotPositions() {
@@ -699,7 +757,7 @@ export class GameRenderer {
     const w = this.session.world;
     const r = w.get(e, Renderable)!;
     const owner = w.get(e, Ownership)!.player;
-    const color = PLAYER_COLORS[owner % PLAYER_COLORS.length]!;
+    const color = owner < 0 ? WILD_COLOR : PLAYER_COLORS[owner % PLAYER_COLORS.length]!;
     const root = new Container();
     const body = new Container();
     const bar = new Graphics();
@@ -777,6 +835,11 @@ export class GameRenderer {
       }
     } else {
       const kind = w.get(e, Kind)!;
+      if (kind.category === "creature") {
+        drawCreaturePlaceholder(g, kind.defId, r.radiusTiles * TILE_PX);
+        body.addChild(g);
+        return { root, body, bar, signature };
+      }
       const role = this.session.unitDef(e)?.role ?? kind.defId;
       drawUnitPlaceholder(g, role === "siege" ? kind.defId : role, r.radiusTiles * TILE_PX, color);
     }
@@ -814,6 +877,10 @@ export class GameRenderer {
     }
     const carry = w.get(e, Carrying);
     if (carry && carry.amount > 0) bar.rect(-7, -2, 4, 4).fill(CARRY_COLOR[carry.resource] ?? 0xd8c690).stroke({ width: 0.5, color: 0x1a1512 });
+    const ward = fp ? this.session.world.get(e, StatusEffects)?.ward : undefined;
+    if (fp && ward && ward.until > this.session.tick) {
+      bar.rect((-fp.w * TILE_PX) / 2 - 2, (-fp.h * TILE_PX) / 2 - 2, fp.w * TILE_PX + 4, fp.h * TILE_PX + 4).stroke({ width: 1.5, color: 0x7ad0ff, alpha: 0.8 });
+    }
     // Hit flash: a brief outline when the unit strikes or is struck.
     const cs = w.get(e, CombatState);
     if (cs && this.session.tick - cs.lastHit < 3 && !fp) bar.circle(0, 0, 7).stroke({ width: 1, color: 0xfff2c0, alpha: 0.8 });
@@ -886,6 +953,18 @@ export class GameRenderer {
           g.stroke({ width: 1, color: 0xecc94b, alpha: 0.5 });
         }
       }
+    }
+  }
+
+  /** Expanding, fading rings where spells landed. */
+  private drawSpellFlashes() {
+    const g = this.overlay;
+    const tps = this.session.ticksPerSecond;
+    for (const f of this.session.spellFlashes) {
+      const age = (this.session.tick - f.tick) / (2 * tps);
+      if (age < 0 || age > 1) continue;
+      const color = SCHOOL_COLOR[f.school] ?? 0xecc94b;
+      g.circle(f.x * TILE_PX, f.y * TILE_PX, f.radius * TILE_PX * (0.6 + age * 0.4)).fill({ color, alpha: 0.25 * (1 - age) }).stroke({ width: 2, color, alpha: 1 - age });
     }
   }
 
@@ -1018,6 +1097,12 @@ export class GameRenderer {
     const target = this.session.pick(wx, wy);
     const soldiers = units.filter((u) => w.has(u, Order));
     const targetOwner = target === undefined ? undefined : w.get(target, Ownership)?.player;
+    const workers = units.filter((u) => w.has(u, Worker));
+    if (target !== undefined && w.get(target, Kind)?.category === "creature" && workers.length > 0 && soldiers.length === 0) {
+      const r = this.session.execute({ type: "hunt", player: this.player, units: workers, target, queue: this.shiftHeld });
+      this.callbacks.onCommand?.(r.ok, r.ok ? "Hunting" : r.reason);
+      return;
+    }
     if (target !== undefined && targetOwner !== undefined && targetOwner !== this.player && soldiers.length > 0) {
       const r = this.session.execute({ type: "order", player: this.player, units: soldiers, order: "attack", target });
       this.callbacks.onCommand?.(r.ok, r.ok ? "Attacking" : r.reason);

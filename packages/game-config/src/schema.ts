@@ -30,6 +30,8 @@ export const BuildingTier = z.object({
   visual: z.string().min(10),
   /** Percent bonus to crop growth on this farm (irrigation, hedgerows…). */
   cropGrowthBonus: z.number().int().min(0).max(200).default(0),
+  /** Resources produced per minute while complete (racial resources, mana). */
+  produces: z.record(z.string(), z.number().int().positive()).default({}),
   /** Towers: automatic ranged attacks at this tier. */
   defense: z
     .object({
@@ -142,6 +144,8 @@ export const UnitDef = z.object({
   movement: z.enum(["ground", "flying"]).default("ground"),
   /** Minimum tier of the training building. */
   requiresTier: z.number().int().min(1).max(5).default(1),
+  /** Civilization age required to train. */
+  requiresAge: z.number().int().min(1).max(5).default(1),
   combat: Combat.optional(),
   populationCost: z.number().int().nonnegative(),
   cost: Cost,
@@ -173,8 +177,124 @@ export const CropDef = z.object({
 });
 export type CropDef = z.infer<typeof CropDef>;
 
+export const ResearchEffect = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("gather"), resource: z.string(), percent: z.number().int() }),
+  z.object({ type: z.literal("crop-growth"), percent: z.number().int() }),
+  z.object({
+    type: z.literal("unit-stat"),
+    /** Applies to units with any of these tags, or these unit ids. */
+    tags: z.array(z.string()).default([]),
+    units: z.array(z.string()).default([]),
+    stat: z.enum(["attack", "armor", "magicResist", "maxHealth", "range"]),
+    amount: z.number(),
+  }),
+  z.object({ type: z.literal("building-health"), percent: z.number().int() }),
+  z.object({ type: z.literal("storage"), percent: z.number().int() }),
+  z.object({ type: z.literal("tower-attack"), amount: z.number().int() }),
+  z.object({ type: z.literal("train-speed"), percent: z.number().int() }),
+  z.object({ type: z.literal("carry"), amount: z.number().int() }),
+  z.object({ type: z.literal("unlock-spell"), spell: id }),
+]);
+export type ResearchEffect = z.infer<typeof ResearchEffect>;
+
+export const ResearchDef = z.object({
+  id,
+  name: z.string(),
+  category: z.enum(["agriculture", "craft", "military", "magic", "religion", "administration"]),
+  age: z.number().int().min(1).max(5),
+  /** Building where it is researched. */
+  building: id,
+  cost: Cost,
+  seconds: z.number().int().min(5),
+  requires: z.array(id).default([]),
+  effects: z.array(ResearchEffect).min(1),
+  description: z.string().min(10),
+});
+export type ResearchDef = z.infer<typeof ResearchDef>;
+
+export const AgeDef = z.object({
+  level: z.number().int().min(1).max(5),
+  name: z.string(),
+  description: z.string().min(10),
+  /** Requirements to begin advancing into this age (level 1 has none). */
+  requires: z.object({
+    resources: Cost.default({}),
+    population: z.number().int().min(0).default(0),
+    buildings: z.array(z.object({ id, count: z.number().int().min(1).default(1), tier: z.number().int().min(1).max(5).default(1) })).default([]),
+    research: z.number().int().min(0).default(0),
+  }),
+  /** Seconds of study at the seat once begun. */
+  seconds: z.number().int().min(0),
+});
+export type AgeDef = z.infer<typeof AgeDef>;
+
+export const SpellEffect = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("heal"), amount: z.number().int().positive() }),
+  z.object({ type: z.literal("damage"), amount: z.number().int().positive(), damageType: z.enum(["slash", "pierce", "crush", "magic"]) }),
+  z.object({ type: z.literal("ward"), percent: z.number().int().min(1).max(90) }),
+  z.object({ type: z.literal("growth"), percent: z.number().int().min(1).max(100) }),
+]);
+
+export const SpellDef = z.object({
+  id,
+  name: z.string(),
+  school: z.string(),
+  description: z.string().min(10),
+  mana: z.number().int().positive(),
+  cooldownSeconds: z.number().int().min(1),
+  /** 0 for instant effects. */
+  durationSeconds: z.number().int().min(0).default(0),
+  radius: z.number().min(0).max(12),
+  /** Must be cast within this many tiles of one of `sources` (own, complete buildings or units). */
+  range: z.number().min(1).max(30),
+  sources: z.array(id).min(1),
+  target: z.enum(["point", "own-farm"]),
+  effect: SpellEffect,
+  /** How the spell can be answered or where it falls short. */
+  limits: z.string().min(10),
+});
+export type SpellDef = z.infer<typeof SpellDef>;
+
+export const CreatureDef = z.object({
+  id,
+  name: z.string(),
+  description: z.string().min(10),
+  habitat: z.string(),
+  diet: z.enum(["herbivore", "carnivore", "omnivore"]),
+  size: z.enum(["small", "medium", "large", "huge"]),
+  lifespanYears: z.number().int().positive(),
+  /** passive: ignores everyone; skittish: flees; territorial: fights back and drives off intruders;
+   *  predator: hunts nearby units; guardian: defends its lair. */
+  temperament: z.enum(["passive", "skittish", "territorial", "predator", "guardian"]),
+  rarity: z.enum(["common", "uncommon", "rare", "legendary"]),
+  maxHealth: z.number().int().positive(),
+  speed: z.number().int().positive(),
+  movement: z.enum(["ground", "flying"]).default("ground"),
+  tags: z.array(z.string()).default([]),
+  combat: Combat.optional(),
+  /** What a carcass leaves behind for gatherers. */
+  yields: z.object({ deposit: z.enum(["game", "hides"]), amount: z.number().int().positive() }).optional(),
+  /** Workers may hunt it (passive and skittish game only). */
+  huntable: z.boolean().default(false),
+  herd: z.object({ min: z.number().int().min(1), max: z.number().int().min(1) }),
+  /** Herds per 128×128 map (scaled by map area). */
+  herdsPer128: z.number().min(0),
+  terrain: z.array(z.string()).min(1),
+  /** Spawns beside a deposit of this kind (lairs). */
+  lairDeposit: z.string().optional(),
+  aggroRange: z.number().min(0).max(12).default(0),
+  /** How far it strays from its home before turning back. */
+  leash: z.number().min(2).max(30).default(8),
+  /** Killing it shames this race (loses racial resource). */
+  sacredTo: z.string().optional(),
+  culturalSignificance: z.string(),
+});
+export type CreatureDef = z.infer<typeof CreatureDef>;
+
 export const Civilization = z.object({
   kingdom: id,
+  /** Lore race slug (humans, elves, …). */
+  race: id,
   racialResource: id,
   startingResources: Cost,
   start: z.object({
@@ -184,6 +304,11 @@ export const Civilization = z.object({
   buildings: z.array(BuildingDef).min(1),
   units: z.array(UnitDef).min(1),
   crops: z.array(CropDef).default([]),
+  ages: z.array(AgeDef).default([]),
+  research: z.array(ResearchDef).default([]),
+  spells: z.array(SpellDef).default([]),
+  /** Native ecosystem of the homeland. */
+  creatures: z.array(CreatureDef).default([]),
   /** Population rules. */
   population: z
     .object({

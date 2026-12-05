@@ -1,5 +1,6 @@
 {
   "kingdom": "valdoria",
+  "race": "humans",
   "racialResource": "royal-influence",
   "startingResources": {
     "gold": 200,
@@ -51,7 +52,10 @@
           "visionTiles": 10,
           "populationCapacity": 10,
           "storage": 500,
-          "visual": "Limestone hall with a violet slate roof and a single bell turret"
+          "visual": "Limestone hall with a violet slate roof and a single bell turret",
+          "produces": {
+            "royal-influence": 1
+          }
         },
         {
           "cost": {
@@ -635,7 +639,7 @@
         "h": 3
       },
       "rotatable": true,
-      "age": 1,
+      "age": 2,
       "maxBuilders": 4,
       "trains": [
         "knight",
@@ -694,7 +698,7 @@
         "w": 2,
         "h": 2
       },
-      "age": 1,
+      "age": 2,
       "maxBuilders": 2,
       "trains": [
         "battle-mage",
@@ -714,7 +718,10 @@
           "visionTiles": 8,
           "populationCapacity": 0,
           "storage": 0,
-          "visual": "Slender limestone tower with a violet slate cap and a glowing oculus"
+          "visual": "Slender limestone tower with a violet slate cap and a glowing oculus",
+          "produces": {
+            "mana": 3
+          }
         },
         {
           "cost": {
@@ -727,7 +734,10 @@
           "visionTiles": 10,
           "populationCapacity": 0,
           "storage": 0,
-          "visual": "Adds a floating ring of arcane glyphs around the spire"
+          "visual": "Adds a floating ring of arcane glyphs around the spire",
+          "produces": {
+            "mana": 5
+          }
         }
       ]
     },
@@ -770,7 +780,7 @@
         "w": 1,
         "h": 1
       },
-      "age": 1,
+      "age": 2,
       "maxBuilders": 1,
       "wall": true,
       "armor": 15,
@@ -845,7 +855,7 @@
         "w": 2,
         "h": 2
       },
-      "age": 1,
+      "age": 2,
       "maxBuilders": 2,
       "armor": 15,
       "placement": {
@@ -912,7 +922,7 @@
         "w": 3,
         "h": 3
       },
-      "age": 1,
+      "age": 2,
       "maxBuilders": 3,
       "trains": [
         "battering-ram",
@@ -933,6 +943,128 @@
           "populationCapacity": 0,
           "storage": 0,
           "visual": "Open timber yard with a sawpit, rope walk and half-built engines"
+        }
+      ]
+    },
+    {
+      "id": "blacksmith",
+      "name": "Royal Smithy",
+      "category": "economic",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "age": 1,
+      "maxBuilders": 2,
+      "assetKey": "humans/imperial-humans/buildings/blacksmith",
+      "description": "Forge where arms and armour are improved; researches weapon and armour techniques.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 100,
+            "stone": 40
+          },
+          "buildSeconds": 30,
+          "maxHealth": 700,
+          "visionTiles": 3,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Stone forge under a slate roof with an open-sided quench yard"
+        },
+        {
+          "cost": {
+            "wood": 80,
+            "stone": 120,
+            "gold": 60
+          },
+          "buildSeconds": 35,
+          "maxHealth": 950,
+          "visionTiles": 3,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Two-hearth smithy with a covered armoury and violet-tiled roof"
+        }
+      ]
+    },
+    {
+      "id": "basilica",
+      "name": "Basilica of the Twelve",
+      "category": "religious",
+      "footprint": {
+        "w": 3,
+        "h": 3
+      },
+      "age": 2,
+      "maxBuilders": 3,
+      "unique": true,
+      "assetKey": "humans/imperial-humans/buildings/basilica",
+      "description": "Valdoria's own temple of the Twelve Divine Patrons; gathers Royal Influence and mana and teaches the Patron rites. Unique to Valdoria.",
+      "tiers": [
+        {
+          "cost": {
+            "stone": 200,
+            "gold": 120,
+            "wood": 60
+          },
+          "buildSeconds": 60,
+          "maxHealth": 1600,
+          "visionTiles": 6,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Domed limestone basilica with a twelve-pointed rosette window",
+          "produces": {
+            "royal-influence": 2,
+            "mana": 1
+          }
+        },
+        {
+          "cost": {
+            "stone": 250,
+            "gold": 200,
+            "royal-influence": 15
+          },
+          "buildSeconds": 70,
+          "maxHealth": 2100,
+          "visionTiles": 7,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Adds a gilded dome, a cloister and a bell campanile",
+          "produces": {
+            "royal-influence": 3,
+            "mana": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "royal-court",
+      "name": "Royal Court",
+      "category": "government",
+      "footprint": {
+        "w": 3,
+        "h": 3
+      },
+      "age": 3,
+      "maxBuilders": 4,
+      "unique": true,
+      "assetKey": "humans/imperial-humans/buildings/royal-court",
+      "description": "Hall of the Valdorian crown's envoys and heralds; a fount of Royal Influence and royal charters. Unique to Valdoria.",
+      "tiers": [
+        {
+          "cost": {
+            "stone": 300,
+            "gold": 300,
+            "royal-influence": 30
+          },
+          "buildSeconds": 90,
+          "maxHealth": 2400,
+          "visionTiles": 7,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Colonnaded audience hall with a violet canopy and griffin statues",
+          "produces": {
+            "royal-influence": 4
+          }
         }
       ]
     }
@@ -960,7 +1092,8 @@
         "gold": 15,
         "crystals": 10,
         "herbs": 20,
-        "food": 30
+        "food": 30,
+        "leather": 25
       },
       "foodPerMinute": 2,
       "tags": [
@@ -977,7 +1110,8 @@
         "resist": {},
         "bonus": {},
         "splash": 0
-      }
+      },
+      "requiresAge": 1
     },
     {
       "id": "scout",
@@ -1010,7 +1144,8 @@
         "resist": {},
         "bonus": {},
         "splash": 0
-      }
+      },
+      "requiresAge": 1
     },
     {
       "id": "militia",
@@ -1045,7 +1180,8 @@
         "resist": {},
         "bonus": {},
         "splash": 0
-      }
+      },
+      "requiresAge": 1
     },
     {
       "id": "man-at-arms",
@@ -1082,7 +1218,8 @@
         "resist": {},
         "bonus": {},
         "splash": 0
-      }
+      },
+      "requiresAge": 1
     },
     {
       "id": "pikeman",
@@ -1119,7 +1256,8 @@
           "cavalry": 200
         },
         "splash": 0
-      }
+      },
+      "requiresAge": 1
     },
     {
       "id": "shieldbearer",
@@ -1158,7 +1296,8 @@
         },
         "bonus": {},
         "splash": 0
-      }
+      },
+      "requiresAge": 2
     },
     {
       "id": "longbowman",
@@ -1197,7 +1336,8 @@
         },
         "splash": 0,
         "projectileSpeed": 14
-      }
+      },
+      "requiresAge": 1
     },
     {
       "id": "knight",
@@ -1237,7 +1377,8 @@
           "caster": 50
         },
         "splash": 0
-      }
+      },
+      "requiresAge": 2
     },
     {
       "id": "crownshadow",
@@ -1276,7 +1417,8 @@
           "ranged": 50
         },
         "splash": 0
-      }
+      },
+      "requiresAge": 2
     },
     {
       "id": "battle-mage",
@@ -1315,7 +1457,8 @@
         },
         "splash": 1.2,
         "projectileSpeed": 10
-      }
+      },
+      "requiresAge": 2
     },
     {
       "id": "healer",
@@ -1355,7 +1498,8 @@
           "range": 4,
           "cooldownSeconds": 2
         }
-      }
+      },
+      "requiresAge": 2
     },
     {
       "id": "amethyst-guard",
@@ -1395,7 +1539,8 @@
         },
         "bonus": {},
         "splash": 0
-      }
+      },
+      "requiresAge": 3
     },
     {
       "id": "griffin-knight",
@@ -1433,7 +1578,8 @@
         "resist": {},
         "bonus": {},
         "splash": 0
-      }
+      },
+      "requiresAge": 3
     },
     {
       "id": "battering-ram",
@@ -1475,7 +1621,8 @@
         "splash": 0,
         "targets": "buildings",
         "minRange": 0
-      }
+      },
+      "requiresAge": 2
     },
     {
       "id": "catapult",
@@ -1516,7 +1663,8 @@
         "targets": "all",
         "minRange": 3,
         "projectileSpeed": 8
-      }
+      },
+      "requiresAge": 2
     }
   ],
   "crops": [
@@ -1556,5 +1704,934 @@
     "growthSeconds": 60,
     "growthFoodThreshold": 150,
     "starvationLeaveSeconds": 60
-  }
+  },
+  "research": [
+    {
+      "id": "heavy-plough",
+      "name": "Heavy Plough",
+      "category": "agriculture",
+      "age": 1,
+      "building": "town-hall",
+      "cost": {
+        "wood": 80,
+        "gold": 30
+      },
+      "seconds": 40,
+      "requires": [],
+      "effects": [
+        {
+          "type": "crop-growth",
+          "percent": 20
+        }
+      ],
+      "description": "Iron-shod ploughs turn the heavy river soils deeper."
+    },
+    {
+      "id": "felling-axes",
+      "name": "Felling Axes",
+      "category": "craft",
+      "age": 1,
+      "building": "town-hall",
+      "cost": {
+        "wood": 60,
+        "gold": 20
+      },
+      "seconds": 30,
+      "requires": [],
+      "effects": [
+        {
+          "type": "gather",
+          "resource": "wood",
+          "percent": 20
+        }
+      ],
+      "description": "Better axes and saws for the woodcutters."
+    },
+    {
+      "id": "stonecutters-guild",
+      "name": "Stonecutters' Guild",
+      "category": "craft",
+      "age": 1,
+      "building": "town-hall",
+      "cost": {
+        "wood": 80,
+        "gold": 40
+      },
+      "seconds": 35,
+      "requires": [],
+      "effects": [
+        {
+          "type": "gather",
+          "resource": "stone",
+          "percent": 20
+        },
+        {
+          "type": "gather",
+          "resource": "iron",
+          "percent": 10
+        }
+      ],
+      "description": "A chartered guild of quarrymen and miners."
+    },
+    {
+      "id": "forged-blades",
+      "name": "Forged Blades",
+      "category": "military",
+      "age": 1,
+      "building": "blacksmith",
+      "cost": {
+        "iron": 40,
+        "gold": 40
+      },
+      "seconds": 45,
+      "requires": [],
+      "effects": [
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry",
+            "cavalry"
+          ],
+          "stat": "attack",
+          "amount": 2
+        }
+      ],
+      "description": "Tempered steel edges for every blade in the levy."
+    },
+    {
+      "id": "padded-gambesons",
+      "name": "Padded Gambesons",
+      "category": "military",
+      "age": 1,
+      "building": "blacksmith",
+      "cost": {
+        "iron": 30,
+        "food": 60
+      },
+      "seconds": 40,
+      "requires": [],
+      "effects": [
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry"
+          ],
+          "stat": "armor",
+          "amount": 1
+        }
+      ],
+      "description": "Quilted coats beneath the mail."
+    },
+    {
+      "id": "crop-rotation",
+      "name": "Three-Field Rotation",
+      "category": "agriculture",
+      "age": 2,
+      "building": "town-hall",
+      "cost": {
+        "food": 120,
+        "gold": 80
+      },
+      "seconds": 50,
+      "requires": [
+        "heavy-plough"
+      ],
+      "effects": [
+        {
+          "type": "crop-growth",
+          "percent": 25
+        }
+      ],
+      "description": "Fields rest in turn and recover their strength."
+    },
+    {
+      "id": "hand-carts",
+      "name": "Hand Carts",
+      "category": "administration",
+      "age": 2,
+      "building": "town-hall",
+      "cost": {
+        "wood": 120,
+        "gold": 60
+      },
+      "seconds": 45,
+      "requires": [],
+      "effects": [
+        {
+          "type": "carry",
+          "amount": 5
+        }
+      ],
+      "description": "Workers haul more with every trip."
+    },
+    {
+      "id": "fletchers-guild",
+      "name": "Fletchers' Guild",
+      "category": "military",
+      "age": 2,
+      "building": "archery-range",
+      "cost": {
+        "wood": 120,
+        "gold": 80
+      },
+      "seconds": 50,
+      "requires": [],
+      "effects": [
+        {
+          "type": "unit-stat",
+          "units": [
+            "longbowman"
+          ],
+          "stat": "range",
+          "amount": 1
+        },
+        {
+          "type": "unit-stat",
+          "units": [
+            "longbowman"
+          ],
+          "stat": "attack",
+          "amount": 2
+        }
+      ],
+      "description": "Matched yew staves and bodkin points."
+    },
+    {
+      "id": "mail-and-plate",
+      "name": "Mail and Plate",
+      "category": "military",
+      "age": 2,
+      "building": "blacksmith",
+      "cost": {
+        "iron": 120,
+        "gold": 100
+      },
+      "seconds": 60,
+      "requires": [
+        "padded-gambesons"
+      ],
+      "effects": [
+        {
+          "type": "unit-stat",
+          "tags": [
+            "infantry",
+            "cavalry"
+          ],
+          "stat": "armor",
+          "amount": 2
+        }
+      ],
+      "description": "Riveted mail and plate for soldier and horse."
+    },
+    {
+      "id": "masonry",
+      "name": "Masonry",
+      "category": "administration",
+      "age": 2,
+      "building": "town-hall",
+      "cost": {
+        "stone": 150,
+        "gold": 50
+      },
+      "seconds": 50,
+      "requires": [],
+      "effects": [
+        {
+          "type": "building-health",
+          "percent": 20
+        },
+        {
+          "type": "storage",
+          "percent": 20
+        }
+      ],
+      "description": "Coursed stone and mortar strengthen every building."
+    },
+    {
+      "id": "patron-rites",
+      "name": "Rites of the Patrons",
+      "category": "religion",
+      "age": 2,
+      "building": "basilica",
+      "cost": {
+        "gold": 100,
+        "royal-influence": 10
+      },
+      "seconds": 40,
+      "requires": [],
+      "effects": [
+        {
+          "type": "unlock-spell",
+          "spell": "blessing"
+        }
+      ],
+      "description": "The priesthood learns the Blessing of the Patrons."
+    },
+    {
+      "id": "arcane-studies",
+      "name": "Arcane Studies",
+      "category": "magic",
+      "age": 2,
+      "building": "mage-tower",
+      "cost": {
+        "gold": 120,
+        "mana": 40
+      },
+      "seconds": 50,
+      "requires": [],
+      "effects": [
+        {
+          "type": "unlock-spell",
+          "spell": "arcane-volley"
+        },
+        {
+          "type": "unit-stat",
+          "tags": [
+            "caster"
+          ],
+          "stat": "attack",
+          "amount": 3
+        }
+      ],
+      "description": "Collegium theory sharpens battle magic and unlocks the Arcane Volley."
+    },
+    {
+      "id": "royal-charters",
+      "name": "Royal Charters",
+      "category": "administration",
+      "age": 3,
+      "building": "royal-court",
+      "cost": {
+        "gold": 200,
+        "royal-influence": 30
+      },
+      "seconds": 60,
+      "requires": [],
+      "effects": [
+        {
+          "type": "train-speed",
+          "percent": 25
+        }
+      ],
+      "description": "Crown charters speed the mustering of soldiers and workers."
+    },
+    {
+      "id": "seven-rivers-ward",
+      "name": "Ward of the Seven Rivers",
+      "category": "religion",
+      "age": 3,
+      "building": "basilica",
+      "cost": {
+        "gold": 150,
+        "mana": 60,
+        "royal-influence": 20
+      },
+      "seconds": 60,
+      "requires": [
+        "patron-rites"
+      ],
+      "effects": [
+        {
+          "type": "unlock-spell",
+          "spell": "ward"
+        }
+      ],
+      "description": "The founding oath, renewed, shields the realm's buildings."
+    },
+    {
+      "id": "harvest-rite",
+      "name": "Rite of the Golden Harvest",
+      "category": "religion",
+      "age": 3,
+      "building": "basilica",
+      "cost": {
+        "food": 200,
+        "mana": 40
+      },
+      "seconds": 45,
+      "requires": [],
+      "effects": [
+        {
+          "type": "unlock-spell",
+          "spell": "golden-harvest"
+        }
+      ],
+      "description": "Patron blessings ripen the fields."
+    },
+    {
+      "id": "chivalric-orders",
+      "name": "Chivalric Orders",
+      "category": "military",
+      "age": 3,
+      "building": "stables",
+      "cost": {
+        "gold": 250,
+        "iron": 100,
+        "royal-influence": 20
+      },
+      "seconds": 70,
+      "requires": [],
+      "effects": [
+        {
+          "type": "unit-stat",
+          "tags": [
+            "cavalry",
+            "flying"
+          ],
+          "stat": "attack",
+          "amount": 3
+        },
+        {
+          "type": "unit-stat",
+          "tags": [
+            "cavalry",
+            "flying"
+          ],
+          "stat": "maxHealth",
+          "amount": 30
+        }
+      ],
+      "description": "The Order of the Sevenfold Crown trains its knights in the old disciplines."
+    },
+    {
+      "id": "arrow-slits",
+      "name": "Arrow Slits and Hoardings",
+      "category": "military",
+      "age": 2,
+      "building": "town-hall",
+      "cost": {
+        "stone": 150,
+        "gold": 100
+      },
+      "seconds": 50,
+      "requires": [],
+      "effects": [
+        {
+          "type": "tower-attack",
+          "amount": 4
+        }
+      ],
+      "description": "Towers gain arrow slits and timber hoardings."
+    }
+  ],
+  "ages": [
+    {
+      "level": 1,
+      "name": "Settlement",
+      "description": "Houses, fields and a militia around a reeve's hall.",
+      "requires": {},
+      "seconds": 0
+    },
+    {
+      "level": 2,
+      "name": "Town",
+      "description": "Markets, smithies, temples and professional soldiers.",
+      "requires": {
+        "resources": {
+          "food": 400,
+          "wood": 200,
+          "gold": 200
+        },
+        "population": 15,
+        "buildings": [
+          {
+            "id": "house",
+            "count": 2
+          },
+          {
+            "id": "farm",
+            "count": 1
+          },
+          {
+            "id": "barracks",
+            "count": 1
+          }
+        ],
+        "research": 2
+      },
+      "seconds": 60
+    },
+    {
+      "level": 3,
+      "name": "Kingdom",
+      "description": "Castles, cavalry, battle magic and the Royal Court.",
+      "requires": {
+        "resources": {
+          "food": 800,
+          "gold": 500,
+          "stone": 400,
+          "royal-influence": 40
+        },
+        "population": 30,
+        "buildings": [
+          {
+            "id": "town-hall",
+            "count": 1,
+            "tier": 2
+          },
+          {
+            "id": "basilica",
+            "count": 1
+          },
+          {
+            "id": "archery-range",
+            "count": 1
+          },
+          {
+            "id": "blacksmith",
+            "count": 1
+          }
+        ],
+        "research": 6
+      },
+      "seconds": 90
+    },
+    {
+      "level": 4,
+      "name": "Empire",
+      "description": "Elite armies, powerful enchantments and imperial administration.",
+      "requires": {
+        "resources": {
+          "food": 1500,
+          "gold": 1000,
+          "stone": 800,
+          "royal-influence": 120
+        },
+        "population": 60,
+        "buildings": [
+          {
+            "id": "royal-court",
+            "count": 1
+          },
+          {
+            "id": "town-hall",
+            "count": 1,
+            "tier": 3
+          },
+          {
+            "id": "stables",
+            "count": 1,
+            "tier": 2
+          }
+        ],
+        "research": 12
+      },
+      "seconds": 120
+    },
+    {
+      "level": 5,
+      "name": "Mythic",
+      "description": "Ancient artifacts, monumental architecture and legendary rituals.",
+      "requires": {
+        "resources": {
+          "food": 3000,
+          "gold": 2500,
+          "crystals": 200,
+          "royal-influence": 300
+        },
+        "population": 100,
+        "buildings": [
+          {
+            "id": "royal-court",
+            "count": 1
+          },
+          {
+            "id": "basilica",
+            "count": 1,
+            "tier": 2
+          }
+        ],
+        "research": 16
+      },
+      "seconds": 180
+    }
+  ],
+  "spells": [
+    {
+      "id": "blessing",
+      "name": "Blessing of the Patrons",
+      "school": "divine",
+      "description": "Golden light mends the wounds of your soldiers and workers in the area.",
+      "mana": 60,
+      "cooldownSeconds": 60,
+      "durationSeconds": 0,
+      "radius": 4,
+      "range": 10,
+      "sources": [
+        "basilica",
+        "healer",
+        "mage-tower"
+      ],
+      "target": "point",
+      "effect": {
+        "type": "heal",
+        "amount": 50
+      },
+      "limits": "Heals only your own living units; cannot raise the fallen or mend buildings."
+    },
+    {
+      "id": "arcane-volley",
+      "name": "Arcane Volley",
+      "school": "arcane",
+      "description": "Violet bolts rain on an area, striking every enemy within.",
+      "mana": 70,
+      "cooldownSeconds": 45,
+      "durationSeconds": 0,
+      "radius": 2,
+      "range": 10,
+      "sources": [
+        "mage-tower",
+        "battle-mage"
+      ],
+      "target": "point",
+      "effect": {
+        "type": "damage",
+        "amount": 45,
+        "damageType": "magic"
+      },
+      "limits": "Magic resistance reduces it; spread-out armies and buildings suffer little."
+    },
+    {
+      "id": "ward",
+      "name": "Ward of the Seven Rivers",
+      "school": "rune",
+      "description": "Glowing river-sigils halve the damage your buildings take for a time.",
+      "mana": 90,
+      "cooldownSeconds": 120,
+      "durationSeconds": 30,
+      "radius": 6,
+      "range": 12,
+      "sources": [
+        "basilica"
+      ],
+      "target": "point",
+      "effect": {
+        "type": "ward",
+        "percent": 50
+      },
+      "limits": "Protects buildings only, and only for 30 seconds; determined siege still breaks through."
+    },
+    {
+      "id": "golden-harvest",
+      "name": "Golden Harvest",
+      "school": "nature",
+      "description": "Ripens a growing field by half its season in an instant.",
+      "mana": 50,
+      "cooldownSeconds": 90,
+      "durationSeconds": 0,
+      "radius": 0,
+      "range": 12,
+      "sources": [
+        "basilica"
+      ],
+      "target": "own-farm",
+      "effect": {
+        "type": "growth",
+        "percent": 50
+      },
+      "limits": "Only a field that is already growing; dormant winter crops cannot be hurried."
+    }
+  ],
+  "creatures": [
+    {
+      "id": "crownhorn-stag",
+      "name": "Crownhorn Stag",
+      "description": "Tall red deer whose antlers branch into seven tines like the imperial crown.",
+      "habitat": "River meadows and forest edges",
+      "diet": "herbivore",
+      "size": "large",
+      "lifespanYears": 14,
+      "temperament": "skittish",
+      "rarity": "common",
+      "maxHealth": 80,
+      "speed": 3600,
+      "herd": {
+        "min": 3,
+        "max": 5
+      },
+      "herdsPer128": 4,
+      "terrain": [
+        "grassland",
+        "forest"
+      ],
+      "culturalSignificance": "Its seven-tined antlers hang in every Valdorian hall; hunting it is a noble's right.",
+      "tags": [
+        "creature"
+      ],
+      "yields": {
+        "deposit": "game",
+        "amount": 120
+      },
+      "huntable": true,
+      "leash": 10
+    },
+    {
+      "id": "vaelmont-horse",
+      "name": "Vaelmont Wild Horse",
+      "description": "Hardy grey horses of the Vaelmont downs, ancestors of the royal destriers.",
+      "habitat": "Open grassland and downs",
+      "diet": "herbivore",
+      "size": "large",
+      "lifespanYears": 25,
+      "temperament": "skittish",
+      "rarity": "uncommon",
+      "maxHealth": 120,
+      "speed": 4800,
+      "herd": {
+        "min": 2,
+        "max": 4
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "grassland"
+      ],
+      "culturalSignificance": "Wild herds are protected by custom; their hides and the destrier bloodline both trace back here.",
+      "tags": [
+        "creature"
+      ],
+      "yields": {
+        "deposit": "hides",
+        "amount": 40
+      },
+      "huntable": true,
+      "leash": 12
+    },
+    {
+      "id": "riverglass-swan",
+      "name": "Riverglass Swan",
+      "description": "White swans with glass-clear eyes that nest along the Seven Rivers.",
+      "habitat": "Lakeshores and riverbanks",
+      "diet": "herbivore",
+      "size": "small",
+      "lifespanYears": 20,
+      "temperament": "passive",
+      "rarity": "common",
+      "maxHealth": 30,
+      "speed": 2000,
+      "herd": {
+        "min": 2,
+        "max": 3
+      },
+      "herdsPer128": 2,
+      "terrain": [
+        "beach",
+        "grassland"
+      ],
+      "culturalSignificance": "Floated in effigy down the rivers on the Night of Seven Rivers.",
+      "tags": [
+        "creature"
+      ],
+      "yields": {
+        "deposit": "game",
+        "amount": 40
+      },
+      "huntable": true,
+      "leash": 6
+    },
+    {
+      "id": "river-boar",
+      "name": "River Boar",
+      "description": "Bristled boars that root in the river forests and gore anything that corners them.",
+      "habitat": "Riverside forests",
+      "diet": "omnivore",
+      "size": "medium",
+      "lifespanYears": 12,
+      "temperament": "territorial",
+      "rarity": "common",
+      "maxHealth": 140,
+      "speed": 3000,
+      "herd": {
+        "min": 1,
+        "max": 3
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "forest"
+      ],
+      "culturalSignificance": "A boar's head is the centrepiece of the Crownwake feast.",
+      "tags": [
+        "creature"
+      ],
+      "combat": {
+        "attack": 9,
+        "damageType": "pierce",
+        "range": 1.1,
+        "cooldownSeconds": 1.5,
+        "armor": 2,
+        "magicResist": 0,
+        "resist": {},
+        "bonus": {},
+        "splash": 0,
+        "targets": "all",
+        "minRange": 0
+      },
+      "yields": {
+        "deposit": "game",
+        "amount": 150
+      },
+      "aggroRange": 2,
+      "leash": 6
+    },
+    {
+      "id": "ashpelt-wolf",
+      "name": "Ashpelt Wolf",
+      "description": "Grey-black wolves that hunt in silent packs and raid the outlying farms.",
+      "habitat": "Forests and hills",
+      "diet": "carnivore",
+      "size": "medium",
+      "lifespanYears": 10,
+      "temperament": "predator",
+      "rarity": "uncommon",
+      "maxHealth": 90,
+      "speed": 4200,
+      "herd": {
+        "min": 3,
+        "max": 4
+      },
+      "herdsPer128": 2,
+      "terrain": [
+        "forest",
+        "hills"
+      ],
+      "culturalSignificance": "Ashpelt cloaks mark veterans of the border levies.",
+      "tags": [
+        "creature"
+      ],
+      "combat": {
+        "attack": 10,
+        "damageType": "slash",
+        "range": 1.1,
+        "cooldownSeconds": 1.2,
+        "armor": 1,
+        "magicResist": 0,
+        "resist": {},
+        "bonus": {},
+        "splash": 0,
+        "targets": "all",
+        "minRange": 0
+      },
+      "yields": {
+        "deposit": "hides",
+        "amount": 25
+      },
+      "aggroRange": 5,
+      "leash": 12
+    },
+    {
+      "id": "basilica-owl",
+      "name": "Basilica Owl",
+      "description": "Pale owls that roost in temple towers; omens of wisdom.",
+      "habitat": "Old forests and temple eaves",
+      "diet": "carnivore",
+      "size": "small",
+      "lifespanYears": 18,
+      "temperament": "passive",
+      "rarity": "common",
+      "maxHealth": 20,
+      "speed": 2600,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 3,
+      "terrain": [
+        "forest",
+        "grassland"
+      ],
+      "culturalSignificance": "Killing one is considered ill luck; scholars keep them as familiars.",
+      "tags": [
+        "creature",
+        "flying"
+      ],
+      "movement": "flying",
+      "leash": 8
+    },
+    {
+      "id": "golden-griffin",
+      "name": "Golden Griffin",
+      "description": "A lion-bodied, eagle-winged griffin with feathers of beaten gold; the sacred creature of Arathorn.",
+      "habitat": "Crags and high hills",
+      "diet": "carnivore",
+      "size": "huge",
+      "lifespanYears": 300,
+      "temperament": "guardian",
+      "rarity": "legendary",
+      "maxHealth": 600,
+      "speed": 4000,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 1,
+      "terrain": [
+        "hills",
+        "grassland"
+      ],
+      "culturalSignificance": "The emblem of Valdoria's crown. Harming one shames any human kingdom.",
+      "tags": [
+        "creature",
+        "flying"
+      ],
+      "movement": "flying",
+      "combat": {
+        "attack": 30,
+        "damageType": "slash",
+        "range": 1.3,
+        "cooldownSeconds": 1.6,
+        "armor": 6,
+        "magicResist": 20,
+        "resist": {},
+        "bonus": {},
+        "splash": 0,
+        "targets": "all",
+        "minRange": 0
+      },
+      "aggroRange": 3,
+      "leash": 10,
+      "sacredTo": "humans"
+    },
+    {
+      "id": "sevenfold-serpent",
+      "name": "Sevenfold Serpent of the Confluence",
+      "description": "An ancient river serpent coiled seven times around a hoard where the rivers meet; a boss few dare.",
+      "habitat": "Lairs beside gold and crystal veins",
+      "diet": "carnivore",
+      "size": "huge",
+      "lifespanYears": 900,
+      "temperament": "guardian",
+      "rarity": "legendary",
+      "maxHealth": 1500,
+      "speed": 1500,
+      "herd": {
+        "min": 1,
+        "max": 1
+      },
+      "herdsPer128": 1,
+      "terrain": [
+        "grassland",
+        "hills",
+        "beach"
+      ],
+      "culturalSignificance": "Legend says the founding oath was sworn to keep it sleeping.",
+      "tags": [
+        "creature"
+      ],
+      "combat": {
+        "attack": 40,
+        "damageType": "crush",
+        "range": 1.6,
+        "cooldownSeconds": 2,
+        "armor": 8,
+        "magicResist": 30,
+        "resist": {},
+        "bonus": {},
+        "splash": 1.0,
+        "targets": "all",
+        "minRange": 0
+      },
+      "aggroRange": 5,
+      "leash": 6,
+      "lairDeposit": "gold"
+    }
+  ]
 }
