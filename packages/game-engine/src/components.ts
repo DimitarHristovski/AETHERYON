@@ -69,8 +69,8 @@ export type WorkerState =
 export type Worker = { tasks: WorkerTask[]; state: WorkerState };
 export const Worker = defineComponent<Worker>("Worker");
 
-/** Active path in tiles; `next` indexes the waypoint being walked to. */
-export type Movement = { path: [number, number][]; next: number; speed: number };
+/** Active path in tiles; `next` indexes the waypoint being walked to. Flying units ignore terrain. */
+export type Movement = { path: [number, number][]; next: number; speed: number; flying?: boolean };
 export const Movement = defineComponent<Movement>("Movement");
 
 /** Fractional repair costs carried between ticks (thousandths of a resource unit). */
@@ -102,5 +102,49 @@ export type Farming = {
 export const Farming = defineComponent<Farming>("Farming");
 
 /** Unit training queue of a building. */
-export type Production = { queue: string[]; work: number; blocked: "population" | null };
+export type Production = { queue: string[]; work: number; blocked: "population" | null; rally?: { x: number; y: number } };
 export const Production = defineComponent<Production>("Production");
+
+export type OrderType = "idle" | "move" | "attack" | "attack-move" | "patrol" | "hold" | "guard" | "follow" | "retreat";
+
+/**
+ * Standing order of a military unit. `x/y` is the destination tile; `px/py` the patrol origin;
+ * `target` the entity to attack, guard or follow.
+ */
+export type Order = { type: OrderType; x?: number; y?: number; px?: number; py?: number; target?: number };
+export const Order = defineComponent<Order>("Order");
+
+/** Per-unit combat bookkeeping (stats come from the unit definition). */
+export type CombatState = {
+  cooldown: number;
+  healCooldown: number;
+  target: number | null;
+  /** Tile the current chase path leads to; repath when the target strays from it. */
+  chaseX: number;
+  chaseY: number;
+  /** Ticks since this unit last dealt or took damage (for UI flashes). */
+  lastHit: number;
+};
+export const CombatState = defineComponent<CombatState>("CombatState");
+
+/** A projectile in flight. Positions are fixed-point (thousandths of a tile). */
+export type Projectile = {
+  owner: number;
+  source: number;
+  target: number;
+  x: number;
+  y: number;
+  /** Last known target position, used if the target dies before impact. */
+  tx: number;
+  ty: number;
+  speed: number;
+  damage: number;
+  damageType: string;
+  splash: number;
+  bonus: Record<string, number>;
+  kind: "arrow" | "bolt";
+};
+export const Projectile = defineComponent<Projectile>("Projectile");
+
+/** Units of a scripted raid: exempt from their owner's upkeep and housing until real AI (Phase 5). */
+export const Raider = defineComponent<true>("Raider");

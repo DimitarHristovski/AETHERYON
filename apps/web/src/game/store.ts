@@ -57,6 +57,9 @@ type GameUiState = {
   notices: Notice[];
   economy: EconomySnapshot | null;
   camera: CameraState | null;
+  /** Targeted command waiting for a map click (attack-move, patrol, guard, rally…). */
+  commandMode: string | null;
+  formation: "line" | "column" | "square" | "wedge" | "loose";
   cameraSpeed: number;
   edgeScroll: boolean;
   set: (partial: Partial<Omit<GameUiState, "set" | "notify">>) => void;
@@ -73,6 +76,8 @@ export const useGameUi = create<GameUiState>((set) => ({
   notices: [],
   economy: null,
   camera: null,
+  commandMode: null,
+  formation: "line",
   cameraSpeed: 900,
   edgeScroll: true,
   set: (partial) => set(partial),

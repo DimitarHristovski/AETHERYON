@@ -69,6 +69,14 @@ function eventText(e: GameEvent): { text: string; tone: "info" | "good" | "bad" 
       return { text: "A family has settled in your town", tone: "good" };
     case "inhabitant-left":
       return { text: "Hunger drove an inhabitant away", tone: "bad" };
+    case "unit-killed":
+      return { text: `${e.name} has fallen`, tone: "bad" };
+    case "building-destroyed":
+      return { text: `${e.name} destroyed`, tone: "bad" };
+    case "capital-under-siege":
+      return { text: "The Town Hall is under siege!", tone: "bad" };
+    case "raid":
+      return { text: `Raiders approach! Wave ${e.wave}: ${e.size} soldiers`, tone: "bad" };
     default:
       return null;
   }
@@ -113,6 +121,10 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
       })(),
     });
     for (const e of session.drainEvents()) {
+      if (e.type === "unit-killed" && e.player !== 0) {
+        ui.notify(`Enemy ${e.name} slain`, "good");
+        continue;
+      }
       if (e.player !== 0) continue;
       const msg = eventText(e);
       if (msg) ui.notify(msg.text, msg.tone);
@@ -157,6 +169,7 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
               useGameUi.getState().notify(message, ok ? "info" : "bad");
               refresh();
             },
+            onCommandMode: (mode) => useGameUi.getState().set({ commandMode: mode }),
           },
         );
         await renderer.mount(hostRef.current);
@@ -171,12 +184,14 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
       }
     })();
     const poll = window.setInterval(refresh, 200);
+    // Development aid: inspect the live simulation from the browser console. Never in production.
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __aetheryon?: GameSession }).__aetheryon = session;
     return () => {
       cancelled = true;
       window.clearInterval(poll);
       renderer?.destroy();
       rendererRef.current = null;
-      useGameUi.getState().set({ hover: null, inspected: null, selection: [], placement: null, notices: [], economy: null, camera: null });
+      useGameUi.getState().set({ hover: null, inspected: null, selection: [], placement: null, notices: [], economy: null, camera: null, commandMode: null });
     };
   }, [session, describeTile, refresh]);
 
@@ -234,7 +249,7 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
         </div>
         <div className="pointer-events-auto flex flex-wrap justify-end gap-1.5">
           <button type="button" disabled={!ready} onClick={() => rendererRef.current?.jumpToCapital()} className={`${actionButton} bg-stone-900/90`}>
-            CAPITAL (H)
+            CAPITAL (C)
           </button>
           <button type="button" disabled={!ready || selection.length === 0} onClick={() => rendererRef.current?.focusSelected()} className={`${actionButton} bg-stone-900/90`}>
             FOCUS (F)
@@ -257,7 +272,9 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
                 Edge scrolling
               </label>
               <p className="mt-2 text-xs leading-relaxed text-parchment-dim">
-                WASD / arrows pan · wheel or pinch zooms · middle-drag or Space+drag pans · click selects · Shift-click adds · right-click orders
+                WASD / arrows pan · wheel or pinch zooms · middle-drag or Space+drag pans · click or drag-box selects · double-click selects
+                all of a kind · Ctrl+1–9 sets a group, 1–9 recalls it · right-click orders · Q attack-move · E patrol · G guard · H hold · X
+                stop · Z retreat · C capital · F focus
               </p>
             </div>
           </details>
@@ -294,7 +311,18 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
 
       {/* Bottom: selection + minimap */}
       <div className="pointer-events-none absolute inset-x-2 bottom-2 flex items-end justify-between gap-2">
-        <SelectionPanel session={session} run={run} />
+        <SelectionPanel
+          session={session}
+          run={run}
+          actions={{
+            setMode: (m) => rendererRef.current?.setCommandMode(m),
+            order: (o) => rendererRef.current?.orderSelected(o),
+            setFormation: (f) => {
+              set({ formation: f });
+              rendererRef.current?.setFormation(f);
+            },
+          }}
+        />
         <Panel title="Minimap" className="w-52 shrink-0">
           <Minimap session={session} mapVersion={economy?.mapVersion ?? 0} onNavigate={(x, y) => rendererRef.current?.centerOn(x, y)} />
         </Panel>

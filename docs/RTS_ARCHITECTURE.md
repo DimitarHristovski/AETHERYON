@@ -2,7 +2,7 @@
 
 > Supersedes the turn-based combat plan in ARCHITECTURE.md §8. World lore, content model, lore secrecy, database and asset pipeline carry over unchanged.
 >
-> Status: Phases 1 (core rendering), 2 (construction) and 3 (economy and farming) implemented. Everything listed under later phases is design, not code.
+> Status: Phases 1–4 implemented (core rendering, construction, economy and farming, military). Everything listed under later phases is design, not code.
 
 ## 1. Core loop
 
@@ -77,6 +77,19 @@ System order per tick: commands → AI → movement/pathfinding → gathering/co
 - **Population:** each unit eats food per minute. Unpaid upkeep starts a starvation timer, and every 60 seconds of starvation one inhabitant leaves (idle workers first). Natural growth adds a worker every 60 seconds while food ≥ 150, housing is free and no one is starving. The Town Hall trains workers through a queue of up to 5, paid when queued and paused while housing is full.
 - **Automation:** every 2 seconds, idle workers of players with auto-assign on take the job with the highest priority ÷ (workers already on it + 1). Farms need a free slot, and gathering needs a reachable deposit plus a drop-off.
 
+## 4c. Combat rules (Phase 4)
+
+- **Damage:** physical = attack × (100 + best tag bonus)% × (100 − resist[type])% − armor, at least 1. Magic = attack × (100 + bonus)% × (100 − magicResist)%, at least 1. Critical strikes (5%, ×1.5) use the seeded RNG. Buildings have armor 10, magic resist 20%, and resist 75% of piercing and 30% of slashing damage.
+- **Counters:** pikemen +200% vs cavalry, knights and Crownshadows strong vs ranged units and casters, longbowmen +100% vs flying, shieldwalls resist 60% of piercing damage. Battle mages splash half damage within 1.2 tiles, and healers mend the most injured ally in range.
+- **Orders:** idle, hold and guard units acquire enemies automatically (within vision; hold within reach only, guard within 6 tiles of the ward). Attack-move and patrol fight anything on the way, while move and retreat ignore enemies. Units chase their targets, re-planning only when a target strays more than one tile from the current path goal.
+- **Projectiles:** homing, fixed speed, and they hit the target's last known position if it dies first.
+- **Flying:** straight-line movement over any terrain or building; formations place flyers on any tile.
+- **Formations:** line, column, square, wedge and loose. Slots face the direction of travel (snapped to 8 directions), front ranks are filled by role (shields, heavy infantry, pikes, …, archers, mages, healers), and blocked slots snap to the nearest free tile.
+- **Separation:** overlapping ground units are pushed apart a little each tick, never into blocked tiles.
+- **Capital:** in this phase the capital holds at 1 HP with a "under siege" warning. Its fall and the defeat rules arrive with conquest in Phase 5.
+- **Raids:** optional and scripted. The first rival sends waves from minute 4, every 3 minutes, each larger than the last. Raiders don't count toward the rival's upkeep or housing. They stand in until AI kingdoms arrive in Phase 5.
+- **Deferred:** flow fields for very large armies (path searches are budgeted per tick instead), morale and flanking, which belong with the invasion and defence systems.
+
 ## 5. World data
 
 Tiles are stored as parallel typed arrays (`Uint8Array` terrain, `Int16Array` elevation, `Uint8Array` fertility, deposits, owner…) indexed `y * width + x`, so a 512×512 map is a few MB and cache-friendly. Each terrain definition supplies movement cost, buildability, visibility modifier, defence bonus, hazard and water flags. Per-tile values (elevation, fertility, magic, deposits, owner) live in the arrays.
@@ -100,13 +113,19 @@ Autotiling uses 4-neighbour bitmasks (same-terrain neighbours) so renderers can 
 
 | Input                 | Action                                                     |
 | --------------------- | ---------------------------------------------------------- |
+| Left-drag             | Box-select own units (soldiers preferred over workers)     |
+| Double-click unit     | Select all own units of that kind on screen                |
+| Ctrl/Cmd+1–9, 1–9     | Store / recall control group (press twice to jump there)   |
+| Right-click           | Contextual: attack enemy, follow/guard own, gather, build, move; sets rally with a training building selected |
+| Q / E / G             | Attack-move / patrol / guard (then click)                  |
+| H / X / Z             | Hold position / stop / retreat to capital                  |
 | Mouse wheel           | Zoom toward cursor (point under cursor stays fixed)        |
 | W A S D / arrows      | Pan (speed configurable)                                   |
 | Middle-drag, Space+drag | Pan                                                      |
 | Screen edges          | Edge scrolling (toggleable)                                |
 | Left-click            | Select entity, otherwise inspect tile                      |
 | F                     | Focus selected entity                                      |
-| H / Home              | Jump to capital                                            |
+| C / Home              | Jump to capital                                            |
 | Minimap click/drag    | Move camera                                                |
 | Touch: one finger     | Pan; tap selects                                           |
 | Touch: pinch          | Zoom                                                       |
@@ -132,7 +151,7 @@ Server-authoritative: clients send commands with sequence numbers, and the serve
 | 1 Core rendering | Pixi canvas, top-down camera, terrain grid, zoom/pan/edge/keys/touch, seeded map gen, tile + building selection, minimap, Valdoria start | ✅ |
 | 2 Construction | placement preview/validation, footprints, rotation, costs, timers, builders, queued sites, A* walking, upgrades, cancel, demolish, repair | ✅ (relocate and capture deferred to Phase 5) |
 | 3 Economy & farming | gathering state machine, drop-offs, storage limits, depletion and regrowth, farms with seasons and crops, training, food upkeep, starvation, natural growth, auto-assignment | ✅ (livestock, markets, trade and taxation arrive with Phases 6–7) |
-| 4 Military | barracks, recruitment, RTS selection/commands, A* + flow fields, real-time combat, formations | ⬜ |
+| 4 Military | 12 Valdorian units, barracks/range/stables/tower recruitment with tiers and rally points, drag-box/double-click/control-group selection, move/attack/attack-move/patrol/hold/guard/follow/stop/retreat, real-time combat (melee, projectiles, splash, healing, counters, crits), flying, separation, 5 formations, scripted raids | ✅ (flow fields, morale and flanking deferred; see 4c) |
 | 5 Invasion & defence | walls (drag-build, autoconnect), gates, towers, siege, AI settlement, raids, capture | ⬜ |
 | 6 Civilization | ages, research trees, racial resources, exclusive buildings/units, creatures, magic | ⬜ |
 | 7 Grand strategy | regional maps, diplomacy, trade, wars | ⬜ |

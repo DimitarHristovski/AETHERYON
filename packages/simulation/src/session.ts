@@ -2,6 +2,7 @@ import { getCivilization, TIER_NAMES, type BuildingDef, type Civilization } from
 import {
   BuildingState,
   Carrying,
+  CombatState,
   Construction,
   Farming,
   FixedClock,
@@ -9,9 +10,12 @@ import {
   Health,
   Kind,
   Movement,
+  Order,
   Ownership,
   Position,
   Production,
+  Projectile,
+  Raider,
   Renderable,
   RepairLedger,
   Rng,
@@ -27,6 +31,8 @@ import { generateMap, type GeneratedMap, type MapConfig } from "@aetheryon/map-e
 import { adjacentToRect, atTile, Pathfinder, type Goal } from "@aetheryon/pathfinding-engine";
 import { DepositId, terrainDef } from "@aetheryon/terrain-engine";
 import type { Command, CommandResult, GameEvent, LoggedCommand } from "./commands";
+import { combatSystem, deathSystem, projectileSystem, separationSystem, unitCard } from "./combat";
+import { FORMATIONS, orderGroup, raidSystem } from "./military";
 import {
   AUTO_ASSIGN_TICKS,
   autoAssignSystem,
@@ -52,6 +58,8 @@ export type GameSetup = {
   ticksPerSecond?: number;
   /** Sandbox: large starting stockpiles for testing construction before gathering exists. */
   sandbox?: boolean;
+  /** Scripted raids by the first rival until AI kingdoms arrive (Phase 5). */
+  raids?: boolean;
 };
 
 export type PlayerState = {
@@ -231,10 +239,7 @@ export class GameSession {
         const workers = this.ownUnits(c.player, c.units);
         if (workers.length === 0) return fail("select units to move");
         if (!this.map.inBounds(c.x, c.y) || this.moveCost(c.x, c.y) === 0) return fail("cannot move there");
-        for (const u of workers) {
-          if (this.world.has(u, Worker)) this.giveTask(u, { type: "move", x: c.x, y: c.y }, c.queue);
-          else this.startPath(u, atTile(c.x, c.y));
-        }
+        orderGroup(this, workers, "move", c.x, c.y, undefined, "line");
         return { ok: true };
       }
       case "stop": {
@@ -281,6 +286,36 @@ export class GameSession {
         if (!f) return fail("not a working farm");
         if (!this.players[c.player]!.civ.crops.some((x) => x.id === c.crop)) return fail("unknown crop");
         f.nextCrop = c.crop;
+        return { ok: true };
+      }
+      case "order": {
+        const units = this.ownUnits(c.player, c.units);
+        if (units.length === 0) return fail("select units to command");
+        if (!units.some((u) => this.world.has(u, Order)) && c.order !== "move") return fail("only soldiers can take that order");
+        const needsPoint = c.order === "move" || c.order === "attack-move" || c.order === "patrol";
+        if (needsPoint && (c.x === undefined || c.y === undefined || !this.map.inBounds(c.x, c.y))) return fail("choose a point on the map");
+        if (c.order === "attack") {
+          if (c.target === undefined || !this.world.isAlive(c.target)) return fail("choose a target");
+          if (this.world.get(c.target, Ownership)?.player === c.player) return fail("cannot attack your own forces");
+        }
+        if ((c.order === "guard" || c.order === "follow") && (c.target === undefined || !this.ownedBy(c.target, c.player))) {
+          return fail(`choose one of your own units or buildings to ${c.order}`);
+        }
+        if (c.formation && !(FORMATIONS as readonly string[]).includes(c.formation)) return fail("unknown formation");
+        if (c.order === "retreat") {
+          const home = this.capitalCentre(c.player);
+          orderGroup(this, units, "retreat", Math.floor(home.x), Math.floor(home.y), undefined, c.formation ?? "loose");
+        } else orderGroup(this, units, c.order, c.x, c.y, c.target, c.formation ?? "line");
+        return { ok: true };
+      }
+      case "set-rally": {
+        if (!this.ownedBy(c.building, c.player)) return fail("not your building");
+        if (!this.map.inBounds(c.x, c.y)) return fail("outside the map");
+        const def = this.defOf(c.building);
+        if (!def || def.trains.length === 0) return fail("this building does not train units");
+        let prod = this.world.get(c.building, Production);
+        if (!prod) this.world.add(c.building, Production, (prod = { queue: [], work: 0, blocked: null }));
+        prod.rally = { x: c.x, y: c.y };
         return { ok: true };
       }
       case "set-economy": {
@@ -464,13 +499,18 @@ export class GameSession {
   step(): void {
     this.pathBudget = PATHS_PER_TICK;
     this.workerSystem();
+    combatSystem(this);
     this.movementSystem();
+    separationSystem(this);
+    projectileSystem(this);
     this.constructionSystem();
     this.repairSystem();
     farmingSystem(this);
     productionSystem(this);
     populationSystem(this);
     if (this.tick % AUTO_ASSIGN_TICKS === 0) autoAssignSystem(this);
+    raidSystem(this);
+    deathSystem(this);
   }
 
   private workerSystem() {
@@ -520,14 +560,14 @@ export class GameSession {
       let budget = m.speed;
       while (budget > 0 && m.next < m.path.length) {
         const [tx, ty] = m.path[m.next]!;
-        if (m.next > 0 && this.moveCost(tx, ty) === 0) {
+        if (!m.flying && m.next > 0 && this.moveCost(tx, ty) === 0) {
           // A building appeared on the path: re-plan from here next tick.
           this.world.remove(e, Movement);
           break;
         }
         const cx = Math.floor(p.x / 1000);
         const cy = Math.floor(p.y / 1000);
-        const terrain = Math.max(10, this.moveCost(cx, cy) || 10);
+        const terrain = m.flying ? 10 : Math.max(10, this.moveCost(cx, cy) || 10);
         const goalX = tx * 1000 + 500;
         const goalY = ty * 1000 + 500;
         const dx = goalX - p.x;
@@ -706,6 +746,9 @@ export class GameSession {
         };
       })(),
       training: bdef && bdef.trains.length > 0 && (state?.tier ?? 0) > 0 ? trainingInfo(this, e) : null,
+      rally: this.world.get(e, Production)?.rally ?? null,
+      unit: kind.category === "unit" ? unitCard(this, e) : null,
+      raider: this.world.has(e, Raider),
     };
   }
 
@@ -717,8 +760,9 @@ export class GameSession {
     for (const e of this.world.query(Kind, Ownership)) {
       if (this.world.get(e, Ownership)!.player !== player) continue;
       const k = this.world.get(e, Kind)!;
-      if (k.category === "unit") used += civ.units.find((u) => u.id === k.defId)?.populationCost ?? 0;
-      else {
+      if (k.category === "unit") {
+        if (!this.world.has(e, Raider)) used += civ.units.find((u) => u.id === k.defId)?.populationCost ?? 0;
+      } else {
         const tier = this.world.get(e, BuildingState)?.tier ?? 0;
         if (tier > 0) capacity += civ.buildings.find((b) => b.id === k.defId)?.tiers[tier - 1]?.populationCapacity ?? 0;
       }
@@ -796,6 +840,14 @@ export class GameSession {
   startPath(e: Entity, goal: Goal): "moving" | "arrived" | "deferred" | "unreachable" {
     const { x, y } = this.tileOf(e);
     if (goal.reached(x, y)) return "arrived";
+    const def0 = this.unitDef(e);
+    if (def0?.movement === "flying") {
+      // Flying units travel in a straight line over terrain, rivers and walls.
+      const gx = Math.max(0, Math.min(this.map.width - 1, Math.round(goal.hx)));
+      const gy = Math.max(0, Math.min(this.map.height - 1, Math.round(goal.hy)));
+      this.world.add(e, Movement, { path: [[x, y], [gx, gy]], next: 1, speed: Math.round(def0.speed / this.ticksPerSecond), flying: true });
+      return "moving";
+    }
     if (this.pathBudget <= 0) return "deferred";
     this.pathBudget--;
     const r = this.pathfinder.find(x, y, goal);
@@ -956,6 +1008,10 @@ export class GameSession {
       .add(e, Renderable, { assetKey: def.assetKey, radiusTiles: 0.35 })
       .add(e, Selectable, true);
     if (def.role === "worker") this.world.add(e, Worker, { tasks: [], state: "idle" });
+    else if (def.combat) {
+      this.world.add(e, Order, { type: "idle" });
+      this.world.add(e, CombatState, { cooldown: 0, healCooldown: 0, target: null, chaseX: -1, chaseY: -1, lastHit: -1000 });
+    }
     return e;
   }
 

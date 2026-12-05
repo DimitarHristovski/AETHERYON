@@ -30,7 +30,19 @@ export type Command =
   | { type: "train"; player: number; building: Entity; unit: string }
   | { type: "cancel-training"; player: number; building: Entity; index: number }
   | { type: "set-crop"; player: number; farm: Entity; crop: string }
-  | { type: "set-economy"; player: number; autoAssign?: boolean; priorities?: Partial<Record<"food" | "wood" | "stone" | "iron" | "gold", number>> };
+  | { type: "set-economy"; player: number; autoAssign?: boolean; priorities?: Partial<Record<"food" | "wood" | "stone" | "iron" | "gold", number>> }
+  /** Military orders; movement orders spread the group into `formation`. */
+  | {
+      type: "order";
+      player: number;
+      units: Entity[];
+      order: "move" | "attack" | "attack-move" | "patrol" | "hold" | "guard" | "follow" | "retreat" | "stop";
+      x?: number;
+      y?: number;
+      target?: Entity;
+      formation?: "line" | "column" | "square" | "wedge" | "loose";
+    }
+  | { type: "set-rally"; player: number; building: Entity; x: number; y: number };
 
 export type CommandResult = { ok: true; entity?: Entity } | { ok: false; reason: string };
 
@@ -50,6 +62,11 @@ export type GameEvent =
   | { type: "unit-trained"; tick: number; player: number; unit: Entity; name: string }
   | { type: "housing-needed"; tick: number; player: number }
   | { type: "newcomer"; tick: number; player: number; unit: Entity }
-  | { type: "inhabitant-left"; tick: number; player: number };
+  | { type: "inhabitant-left"; tick: number; player: number }
+  | { type: "unit-killed"; tick: number; player: number; name: string }
+  | { type: "building-destroyed"; tick: number; player: number; name: string }
+  | { type: "capital-under-siege"; tick: number; player: number; attacker: number }
+  | { type: "healed"; tick: number; player: number; unit: Entity; amount: number }
+  | { type: "raid"; tick: number; player: number; raider: number; wave: number; size: number };
 
 export type LoggedCommand = { tick: number; command: Command };

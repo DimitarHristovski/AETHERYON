@@ -34,3 +34,18 @@ describe("Valdoria buildings", () => {
     expect(th.buildable).toBe(false);
   });
 });
+
+describe("Valdoria military", () => {
+  const v = civilizations.valdoria!;
+  it("covers the twelve foundational military roles", () => {
+    const roles = new Set(v.units.map((u) => u.role));
+    for (const r of ["light-infantry", "heavy-infantry", "shield-guardian", "spearman", "archer", "cavalry", "scout", "assassin", "battle-mage", "healer", "royal-guard", "legendary"]) {
+      expect(roles).toContain(r);
+    }
+  });
+
+  it("trains every military unit somewhere", () => {
+    const trained = new Set(v.buildings.flatMap((b) => b.trains));
+    for (const u of v.units) if (u.role !== "scout") expect(trained).toContain(u.id);
+  });
+});

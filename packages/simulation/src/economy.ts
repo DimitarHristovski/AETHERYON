@@ -14,12 +14,14 @@ import {
   Ownership,
   Position,
   Production,
+  Raider,
   Worker,
   type Entity,
   type WorkerTask,
 } from "@aetheryon/game-engine";
 import { adjacentToRect } from "@aetheryon/pathfinding-engine";
 import { DEPOSITS, DepositId, TerrainId } from "@aetheryon/terrain-engine";
+import { applyRally } from "./military";
 import type { GameSession } from "./session";
 
 export const AUTO_ASSIGN_TICKS = 40;
@@ -359,8 +361,10 @@ export function trainingInfo(s: GameSession, b: Entity) {
   return {
     options: (def?.trains ?? []).map((id) => {
       const u = civ.units.find((x) => x.id === id)!;
+      const tier = s.world.get(b, BuildingState)?.tier ?? 0;
       const missing = s.missingResources(owner, u.cost);
-      return { id, name: u.name, cost: u.cost, seconds: u.trainSeconds, available: !missing, reason: missing ? `not enough ${missing}` : undefined };
+      const reason = tier < u.requiresTier ? `requires ${def!.name} tier ${u.requiresTier}` : missing ? `not enough ${missing}` : undefined;
+      return { id, name: u.name, cost: u.cost, seconds: u.trainSeconds, available: !reason, reason, populationCost: u.populationCost };
     }),
     queue: (prod?.queue ?? []).map((id) => civ.units.find((x) => x.id === id)?.name ?? id),
     progress: prod && prod.queue.length > 0 ? prod.work / (civ.units.find((x) => x.id === prod.queue[0])!.trainSeconds * s.ticksPerSecond) : 0,
@@ -373,6 +377,7 @@ export function enqueueTraining(s: GameSession, player: number, b: Entity, unit:
   if (!def || !def.trains.includes(unit)) return "this building cannot train that unit";
   if ((s.world.get(b, BuildingState)?.tier ?? 0) === 0) return "finish construction first";
   const u = s.players[player]!.civ.units.find((x) => x.id === unit)!;
+  if ((s.world.get(b, BuildingState)?.tier ?? 0) < u.requiresTier) return `requires ${def.name} tier ${u.requiresTier}`;
   let prod = s.world.get(b, Production);
   if (!prod) s.world.add(b, Production, (prod = { queue: [], work: 0, blocked: null }));
   if (prod.queue.length >= MAX_TRAINING_QUEUE) return `the queue is full (${MAX_TRAINING_QUEUE})`;
@@ -411,13 +416,14 @@ export function productionSystem(s: GameSession) {
       prod.queue.shift();
       prod.work = 0;
       const spawned = spawnBeside(s, owner, u.id, b);
+      applyRally(s, b, spawned);
       s.emit({ type: "unit-trained", tick: s.tick, player: owner, unit: spawned, name: u.name });
     }
   }
 }
 
 /** Spawns a unit on the first free walkable tile around a building (clockwise from the top-left). */
-function spawnBeside(s: GameSession, player: number, unit: string, b: Entity): Entity {
+export function spawnBeside(s: GameSession, player: number, unit: string, b: Entity): Entity {
   const f = s.world.get(b, Footprint)!;
   for (let ring = 1; ring < 6; ring++)
     for (let y = f.y - ring; y < f.y + f.h + ring; y++)
@@ -438,7 +444,7 @@ export function populationSystem(s: GameSession) {
     let perMinute = 0;
     let workers: Entity[] = [];
     for (const e of s.world.query(Kind, Ownership)) {
-      if (s.world.get(e, Ownership)!.player !== p.index || s.world.get(e, Kind)!.category !== "unit") continue;
+      if (s.world.get(e, Ownership)!.player !== p.index || s.world.get(e, Kind)!.category !== "unit" || s.world.has(e, Raider)) continue;
       perMinute += s.unitDef(e)?.foodPerMinute ?? 0;
       if (s.world.has(e, Worker)) workers.push(e);
     }

@@ -14,15 +14,18 @@ import {
 import {
   BuildingState,
   Carrying,
+  CombatState,
   Construction,
   Farming,
   Footprint,
   Health,
   Kind,
   Movement,
+  Order,
   Ownership,
   Position,
   Production,
+  Projectile,
   Renderable,
   Worker,
   type Entity,
@@ -45,6 +48,10 @@ export type RendererSettings = {
 
 export type PlacementMode = { building: string; rotated: boolean };
 
+/** Orders that need a click on the map after choosing them (button or hotkey). */
+export type CommandMode = "attack-move" | "patrol" | "guard" | "follow" | "rally" | "move";
+export type Formation = "line" | "column" | "square" | "wedge" | "loose";
+
 export type RendererCallbacks = {
   onHover?: (tile: { x: number; y: number } | null) => void;
   onSelect?: (entities: Entity[], tile: { x: number; y: number } | null) => void;
@@ -53,6 +60,8 @@ export type RendererCallbacks = {
   onPlacement?: (mode: PlacementMode | null, check: PlacementCheck | null) => void;
   /** Result of a command the renderer issued (placement, right-click orders). */
   onCommand?: (ok: boolean, message: string) => void;
+  /** Targeted-command mode changed (null when cleared). */
+  onCommandMode?: (mode: CommandMode | null) => void;
 };
 
 /** Optional approved art. Keys come from definitions' `assetKey`; missing keys draw placeholders. */
@@ -94,6 +103,65 @@ function drawFields(g: Graphics, W: number, H: number, stage: string, growth: nu
   g.rect(W / 2 - 7, -H / 2 + 1, 6, 5).fill(0x7a3a2a).stroke({ width: 0.5, color: 0x1a1512 });
 }
 
+/**
+ * Placeholder top-down unit tokens, one silhouette per military role so armies read at a glance.
+ * Replaced by approved sprites through the asset manifest.
+ */
+function drawUnitPlaceholder(g: Graphics, role: string, rad: number, color: number) {
+  const rim = 0xf2efe6;
+  g.circle(0, 0, rad + 1.5).fill({ color: 0x000000, alpha: 0.35 });
+  switch (role) {
+    case "scout":
+      g.poly([0, -rad - 1, rad + 1, 0, 0, rad + 1, -rad - 1, 0]).fill(color).stroke({ width: 1, color: rim });
+      break;
+    case "light-infantry":
+      g.rect(-rad * 0.8, -rad * 0.8, rad * 1.6, rad * 1.6).fill(color).stroke({ width: 1, color: rim });
+      break;
+    case "heavy-infantry":
+      g.rect(-rad, -rad, rad * 2, rad * 2).fill(color).stroke({ width: 1.8, color: 0xb8bcc2 });
+      break;
+    case "royal-guard":
+      g.rect(-rad, -rad, rad * 2, rad * 2).fill(color).stroke({ width: 1.8, color: 0xecc94b });
+      g.circle(0, 0, rad * 0.35).fill(0xecc94b);
+      break;
+    case "shield-guardian":
+      g.rect(-rad, -rad * 0.7, rad * 2, rad * 1.7).fill(color).stroke({ width: 1, color: rim });
+      g.rect(-rad - 1, -rad - 1, rad * 2 + 2, 2.5).fill(0xb8bcc2);
+      break;
+    case "spearman":
+      g.circle(0, 0, rad * 0.85).fill(color).stroke({ width: 1, color: rim });
+      g.moveTo(0, rad).lineTo(0, -rad * 2).stroke({ width: 1.2, color: 0xd8c690 });
+      break;
+    case "archer":
+      g.poly([0, -rad - 1, rad + 1, rad, -rad - 1, rad]).fill(color).stroke({ width: 1, color: rim });
+      break;
+    case "cavalry":
+      g.ellipse(0, 0, rad * 0.8, rad * 1.5).fill(color).stroke({ width: 1.5, color: 0xb8bcc2 });
+      break;
+    case "assassin":
+      g.poly([0, -rad, rad * 0.7, 0, 0, rad, -rad * 0.7, 0]).fill(0x2a2228).stroke({ width: 1, color });
+      break;
+    case "battle-mage":
+      g.circle(0, 0, rad).fill(color).stroke({ width: 1, color: rim });
+      g.circle(0, 0, rad * 0.45).fill(0x9b7bd8);
+      break;
+    case "healer":
+      g.circle(0, 0, rad).fill(0xf2efe6).stroke({ width: 1, color });
+      g.rect(-rad * 0.15, -rad * 0.6, rad * 0.3, rad * 1.2).fill(color);
+      g.rect(-rad * 0.6, -rad * 0.15, rad * 1.2, rad * 0.3).fill(color);
+      break;
+    case "legendary":
+      g.poly([-rad * 2.4, -rad * 0.2, -rad * 0.6, -rad * 0.6, -rad * 0.6, rad * 0.4]).fill(0xd9b44a);
+      g.poly([rad * 2.4, -rad * 0.2, rad * 0.6, -rad * 0.6, rad * 0.6, rad * 0.4]).fill(0xd9b44a);
+      g.circle(0, 0, rad * 1.1).fill(color).stroke({ width: 1.5, color: 0xecc94b });
+      break;
+    default:
+      // Workers and anything unrecognised.
+      g.circle(0, 0, rad).fill(color).stroke({ width: 1, color: rim });
+      g.circle(0, 0, rad * 0.35).fill(0xd8c690);
+  }
+}
+
 const ROOF: Record<string, number> = {
   government: 0x8a8f9a,
   residential: 0x9a6a4a,
@@ -124,7 +192,14 @@ export class GameRenderer {
   private camera!: CameraState;
   private keys = new Set<string>();
   private pointer: { x: number; y: number } | null = null;
-  private dragging: { id: number; x: number; y: number; moved: boolean; pan: boolean } | null = null;
+  private dragging: { id: number; x: number; y: number; sx: number; sy: number; moved: boolean; pan: boolean } | null = null;
+  private box: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  private commandMode: CommandMode | null = null;
+  private formation: Formation = "line";
+  private groups = new Map<string, Entity[]>();
+  private lastGroupKey: { key: string; at: number } | null = null;
+  private lastClick: { entity: Entity; at: number } | null = null;
+  private projectiles = new Graphics();
   private touches = new Map<number, { x: number; y: number }>();
   private pinchDist = 0;
   private spaceHeld = false;
@@ -166,7 +241,7 @@ export class GameRenderer {
     this.app.canvas.tabIndex = 0;
     this.app.canvas.setAttribute("aria-label", "Game map");
 
-    this.world.addChild(this.terrainLayer, this.territory, this.entityLayer, this.overlay);
+    this.world.addChild(this.terrainLayer, this.territory, this.entityLayer, this.projectiles, this.overlay);
     this.app.stage.addChild(this.world);
 
     const map = this.session.map;
@@ -243,6 +318,92 @@ export class GameRenderer {
     this.setPlacement({ ...this.placement, rotated: !this.placement.rotated });
   }
 
+  setFormation(f: Formation) {
+    this.formation = f;
+  }
+
+  /** Enter a targeted-command mode; the next left-click on the map completes it. */
+  setCommandMode(mode: CommandMode | null) {
+    this.commandMode = mode;
+    this.app.canvas.style.cursor = mode ? "crosshair" : "";
+    this.callbacks.onCommandMode?.(mode);
+  }
+
+  /** Issue an untargeted order to the selected units (hold, stop, retreat). */
+  orderSelected(order: "hold" | "stop" | "retreat") {
+    const units = this.getSelection().filter((e) => !this.session.world.has(e, Footprint));
+    const r = this.session.execute({ type: "order", player: this.player, units, order, formation: this.formation });
+    const label = order === "hold" ? "Holding position" : order === "stop" ? "Stopped" : "Retreating to the capital";
+    this.callbacks.onCommand?.(r.ok, r.ok ? label : r.reason);
+  }
+
+  private completeCommand(wx: number, wy: number) {
+    const mode = this.commandMode!;
+    const units = this.getSelection().filter((e) => !this.session.world.has(e, Footprint));
+    const x = Math.floor(wx);
+    const y = Math.floor(wy);
+    const target = this.session.pick(wx, wy);
+    let r: { ok: boolean; reason?: string };
+    let msg = "";
+    if (mode === "rally") {
+      const b = this.getSelection().find((e) => this.session.world.has(e, Footprint));
+      r = b === undefined ? { ok: false, reason: "select a building" } : this.session.execute({ type: "set-rally", player: this.player, building: b, x, y });
+      msg = "Rally point set";
+    } else if (mode === "guard" || mode === "follow") {
+      r = target === undefined ? { ok: false, reason: `click a unit or building to ${mode}` } : this.session.execute({ type: "order", player: this.player, units, order: mode, target });
+      msg = mode === "guard" ? "Guarding" : "Following";
+    } else {
+      r = this.session.execute({ type: "order", player: this.player, units, order: mode, x, y, formation: this.formation });
+      msg = mode === "attack-move" ? "Attack-moving" : mode === "patrol" ? "Patrolling" : "Moving";
+    }
+    this.callbacks.onCommand?.(r.ok, r.ok ? msg : (r.reason ?? "cannot do that"));
+    if (!this.shiftHeld) this.setCommandMode(null);
+  }
+
+  /** All own units of the same kind that are on screen. */
+  private selectSameType(e: Entity) {
+    const w = this.session.world;
+    const kind = w.get(e, Kind)?.defId;
+    const v = visibleTiles(this.camera, 0);
+    const same = w.query(Kind, Ownership, Position).filter((u) => {
+      if (w.get(u, Ownership)!.player !== this.player || w.get(u, Kind)!.defId !== kind || w.has(u, Footprint)) return false;
+      const p = w.get(u, Position)!;
+      return p.x / 1000 >= v.x0 && p.x / 1000 <= v.x1 + 1 && p.y / 1000 >= v.y0 && p.y / 1000 <= v.y1 + 1;
+    });
+    this.selected = new Set(same);
+  }
+
+  private selectBox(x0: number, y0: number, x1: number, y1: number, add: boolean) {
+    const w = this.session.world;
+    const a = screenToWorld(this.camera, Math.min(x0, x1), Math.min(y0, y1));
+    const b = screenToWorld(this.camera, Math.max(x0, x1), Math.max(y0, y1));
+    const inside = w.query(Ownership, Position, Renderable).filter((e) => {
+      if (w.get(e, Ownership)!.player !== this.player || w.has(e, Footprint)) return false;
+      const p = w.get(e, Position)!;
+      return p.x / 1000 >= a.x && p.x / 1000 <= b.x && p.y / 1000 >= a.y && p.y / 1000 <= b.y;
+    });
+    // Prefer soldiers: a box over an army and a few workers selects the army.
+    const soldiers = inside.filter((e) => w.has(e, Order));
+    const picked = soldiers.length > 0 ? soldiers : inside;
+    this.selected = add ? new Set([...this.selected, ...picked]) : new Set(picked);
+  }
+
+  /** Ctrl/Cmd+digit stores the selection; digit recalls it; pressing it twice jumps the camera there. */
+  private controlGroup(digit: string, store: boolean) {
+    if (store) {
+      this.groups.set(digit, this.getSelection());
+      this.callbacks.onCommand?.(true, `Control group ${digit} set`);
+      return;
+    }
+    const g = (this.groups.get(digit) ?? []).filter((e) => this.session.world.isAlive(e));
+    if (g.length === 0) return;
+    this.selected = new Set(g);
+    this.emitSelection(null);
+    const now = performance.now();
+    if (this.lastGroupKey?.key === digit && now - this.lastGroupKey.at < 400) this.focusSelected();
+    this.lastGroupKey = { key: digit, at: now };
+  }
+
   // ───────────── Frame loop ─────────────
 
   private tick(dtMs: number) {
@@ -290,7 +451,9 @@ export class GameRenderer {
     this.applyCamera();
     this.cullChunks();
     this.drawEntities();
+    this.drawProjectiles();
     this.drawOverlay();
+    this.drawSelectionExtras();
   }
 
   private snapshotPositions() {
@@ -516,14 +679,8 @@ export class GameRenderer {
       }
     } else {
       const kind = w.get(e, Kind)!;
-      const rad = r.radiusTiles * TILE_PX;
-      g.circle(0, 0, rad + 1.5).fill({ color: 0x000000, alpha: 0.35 });
-      if (kind.defId === "scout") {
-        g.poly([0, -rad - 1, rad + 1, 0, 0, rad + 1, -rad - 1, 0]).fill(color).stroke({ width: 1, color: 0xf2efe6 });
-      } else {
-        g.circle(0, 0, rad).fill(color).stroke({ width: 1, color: 0xf2efe6 });
-        g.circle(0, 0, rad * 0.35).fill(0xd8c690);
-      }
+      const role = this.session.unitDef(e)?.role ?? kind.defId;
+      drawUnitPlaceholder(g, role, r.radiusTiles * TILE_PX, color);
     }
     body.addChild(g);
     return { root, body, bar, signature };
@@ -559,11 +716,33 @@ export class GameRenderer {
     }
     const carry = w.get(e, Carrying);
     if (carry && carry.amount > 0) bar.rect(-7, -2, 4, 4).fill(CARRY_COLOR[carry.resource] ?? 0xd8c690).stroke({ width: 0.5, color: 0x1a1512 });
+    // Hit flash: a brief outline when the unit strikes or is struck.
+    const cs = w.get(e, CombatState);
+    if (cs && this.session.tick - cs.lastHit < 3 && !fp) bar.circle(0, 0, 7).stroke({ width: 1, color: 0xfff2c0, alpha: 0.8 });
     // Worker activity hint: a small hammer mark while building or repairing.
     const wk = w.get(e, Worker);
     if (wk && (wk.state === "building" || wk.state === "repairing")) {
       bar.rect(3, -7, 4, 2).fill(0xd8c690);
       bar.rect(4.5, -7, 1, 5).fill(0x8a6a3a);
+    }
+  }
+
+  private drawProjectiles() {
+    const g = this.projectiles;
+    g.clear();
+    for (const pe of this.session.world.query(Projectile)) {
+      const p = this.session.world.get(pe, Projectile)!;
+      const x = (p.x / 1000) * TILE_PX;
+      const y = (p.y / 1000) * TILE_PX;
+      if (p.kind === "bolt") {
+        g.circle(x, y, 2.6).fill({ color: 0x9b7bd8, alpha: 0.9 });
+        g.circle(x, y, 1.2).fill(0xf0e6ff);
+      } else {
+        const dx = p.tx - p.x;
+        const dy = p.ty - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        g.moveTo(x, y).lineTo(x - (dx / d) * 5, y - (dy / d) * 5).stroke({ width: 1, color: 0xf2efe6 });
+      }
     }
   }
 
@@ -599,6 +778,28 @@ export class GameRenderer {
           g.stroke({ width: 1, color: 0xecc94b, alpha: 0.5 });
         }
       }
+    }
+  }
+
+  /** Screen-space selection box and the rally flags of selected buildings (drawn in world space). */
+  private drawSelectionExtras() {
+    const g = this.overlay;
+    if (this.box) {
+      const a = screenToWorld(this.camera, Math.min(this.box.x0, this.box.x1), Math.min(this.box.y0, this.box.y1));
+      const b = screenToWorld(this.camera, Math.max(this.box.x0, this.box.x1), Math.max(this.box.y0, this.box.y1));
+      g.rect(a.x * TILE_PX, a.y * TILE_PX, (b.x - a.x) * TILE_PX, (b.y - a.y) * TILE_PX)
+        .fill({ color: 0xecc94b, alpha: 0.08 })
+        .stroke({ width: 1, color: 0xecc94b, alpha: 0.9 });
+    }
+    for (const e of this.selected) {
+      const rally = this.session.world.get(e, Production)?.rally;
+      const pos = this.session.world.get(e, Position);
+      if (!rally || !pos) continue;
+      const rx = (rally.x + 0.5) * TILE_PX;
+      const ry = (rally.y + 0.5) * TILE_PX;
+      g.moveTo((pos.x / 1000) * TILE_PX, (pos.y / 1000) * TILE_PX).lineTo(rx, ry).stroke({ width: 1, color: 0xecc94b, alpha: 0.4 });
+      g.moveTo(rx, ry).lineTo(rx, ry - 9).stroke({ width: 1.2, color: 0x3a2a1a });
+      g.poly([rx, ry - 9, rx + 6, ry - 7, rx, ry - 5]).fill(0xecc94b);
     }
   }
 
@@ -655,10 +856,31 @@ export class GameRenderer {
 
   /** Right-click: contextual order for the selected units. */
   private contextOrder(wx: number, wy: number) {
-    const units = this.getSelection().filter((e) => !this.session.world.has(e, Footprint));
-    if (units.length === 0) return;
-    const target = this.session.pick(wx, wy);
     const w = this.session.world;
+    const selection = this.getSelection();
+    const units = selection.filter((e) => !w.has(e, Footprint));
+    // A selected training building: right-click sets its rally point.
+    if (units.length === 0) {
+      const b = selection.find((e) => w.has(e, Footprint) && (this.session.defOf(e)?.trains.length ?? 0) > 0);
+      if (b === undefined) return;
+      const r = this.session.execute({ type: "set-rally", player: this.player, building: b, x: Math.floor(wx), y: Math.floor(wy) });
+      this.callbacks.onCommand?.(r.ok, r.ok ? "Rally point set" : r.reason);
+      return;
+    }
+    const target = this.session.pick(wx, wy);
+    const soldiers = units.filter((u) => w.has(u, Order));
+    const targetOwner = target === undefined ? undefined : w.get(target, Ownership)?.player;
+    if (target !== undefined && targetOwner !== undefined && targetOwner !== this.player && soldiers.length > 0) {
+      const r = this.session.execute({ type: "order", player: this.player, units: soldiers, order: "attack", target });
+      this.callbacks.onCommand?.(r.ok, r.ok ? "Attacking" : r.reason);
+      return;
+    }
+    if (target !== undefined && targetOwner === this.player && soldiers.length > 0 && soldiers.length === units.length && !selection.includes(target)) {
+      const order = w.has(target, Footprint) ? "guard" : "follow";
+      const r = this.session.execute({ type: "order", player: this.player, units: soldiers, order, target });
+      this.callbacks.onCommand?.(r.ok, r.ok ? (order === "guard" ? "Guarding" : "Following") : r.reason);
+      return;
+    }
     if (target !== undefined && w.has(target, Footprint) && w.get(target, Ownership)?.player === this.player) {
       const r = this.session.execute({ type: "assign", player: this.player, units, target, queue: this.shiftHeld });
       this.callbacks.onCommand?.(r.ok, r.ok ? "Workers assigned" : r.reason);
@@ -672,7 +894,10 @@ export class GameRenderer {
       this.callbacks.onCommand?.(r.ok, r.ok ? `Gathering ${DEPOSIT_RESOURCE[map.deposit[map.idx(tx, ty)]!]}` : r.reason);
       return;
     }
-    const r = this.session.execute({ type: "move", player: this.player, units, x: tx, y: ty, queue: this.shiftHeld });
+    const r =
+      soldiers.length > 0
+        ? this.session.execute({ type: "order", player: this.player, units, order: "move", x: tx, y: ty, formation: this.formation })
+        : this.session.execute({ type: "move", player: this.player, units, x: tx, y: ty, queue: this.shiftHeld });
     this.callbacks.onCommand?.(r.ok, r.ok ? "Moving" : r.reason);
   }
 
@@ -731,6 +956,7 @@ export class GameRenderer {
       }
       if (e.button === 2) {
         if (this.placement) this.setPlacement(null);
+        else if (this.commandMode) this.setCommandMode(null);
         else {
           const t = this.tileAt(p.x, p.y);
           this.contextOrder(t.wx, t.wy);
@@ -739,7 +965,7 @@ export class GameRenderer {
       }
       const pan = e.button === 1 || (e.button === 0 && this.spaceHeld) || (e.pointerType === "touch" && !this.placement);
       if (e.button !== 0 && e.button !== 1) return;
-      this.dragging = { id: e.pointerId, x: p.x, y: p.y, moved: false, pan };
+      this.dragging = { id: e.pointerId, x: p.x, y: p.y, sx: p.x, sy: p.y, moved: false, pan };
       canvas.setPointerCapture(e.pointerId);
     });
 
@@ -772,6 +998,8 @@ export class GameRenderer {
           d.x = p.x;
           d.y = p.y;
           this.emitCamera(false);
+        } else if (d.moved && !this.placement && !this.commandMode) {
+          this.box = { x0: d.sx, y0: d.sy, x1: p.x, y1: p.y };
         }
       }
     });
@@ -783,6 +1011,12 @@ export class GameRenderer {
       if (!d || d.id !== e.pointerId) return;
       this.dragging = null;
       if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      if (this.box && e.type === "pointerup") {
+        this.selectBox(this.box.x0, this.box.y0, this.box.x1, this.box.y1, e.shiftKey);
+        this.box = null;
+        this.emitSelection(null);
+      }
+      this.box = null;
       if (!d.moved && !this.spaceHeld && (e.button === 0 || e.pointerType === "touch") && e.type === "pointerup") {
         const p = this.local(e);
         const t = this.tileAt(p.x, p.y);
@@ -790,9 +1024,16 @@ export class GameRenderer {
         if (this.placement) {
           this.setHover(t.x, t.y);
           this.confirmPlacement();
+        } else if (this.commandMode) {
+          this.completeCommand(t.wx, t.wy);
         } else {
           const hit = this.session.pick(t.wx, t.wy);
-          if (e.shiftKey && hit !== undefined && this.session.world.get(hit, Ownership)?.player === this.player) {
+          const now = performance.now();
+          const doubleClick = hit !== undefined && this.lastClick?.entity === hit && now - this.lastClick.at < 350;
+          this.lastClick = hit === undefined ? null : { entity: hit, at: now };
+          if (doubleClick && this.session.world.get(hit, Ownership)?.player === this.player && !this.session.world.has(hit, Footprint)) {
+            this.selectSameType(hit);
+          } else if (e.shiftKey && hit !== undefined && this.session.world.get(hit, Ownership)?.player === this.player) {
             // Shift-click toggles units in a multi-selection.
             if (this.selected.has(hit)) this.selected.delete(hit);
             else this.selected.add(hit);
@@ -823,11 +1064,28 @@ export class GameRenderer {
       }
       if (e.code === "Escape") {
         if (this.placement) this.setPlacement(null);
+        else if (this.commandMode) this.setCommandMode(null);
         else this.setSelection([]);
       }
+      const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
+      if (digit) {
+        e.preventDefault();
+        this.controlGroup(digit, e.ctrlKey || e.metaKey);
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === "KeyR") this.rotatePlacement();
       if (e.code === "KeyF") this.focusSelected();
-      if (e.code === "KeyH" || e.code === "Home") this.jumpToCapital();
+      if (e.code === "KeyC" || e.code === "Home") this.jumpToCapital();
+      const hasSoldiers = this.getSelection().some((u) => this.session.world.has(u, Order));
+      if (hasSoldiers) {
+        if (e.code === "KeyQ") this.setCommandMode("attack-move");
+        if (e.code === "KeyE") this.setCommandMode("patrol");
+        if (e.code === "KeyG") this.setCommandMode("guard");
+        if (e.code === "KeyH") this.orderSelected("hold");
+        if (e.code === "KeyX") this.orderSelected("stop");
+        if (e.code === "KeyZ") this.orderSelected("retreat");
+      }
       if (e.code === "Equal" || e.code === "NumpadAdd") this.zoomBy(1.25);
       if (e.code === "Minus" || e.code === "NumpadSubtract") this.zoomBy(0.8);
     });

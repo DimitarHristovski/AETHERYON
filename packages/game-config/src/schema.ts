@@ -74,6 +74,33 @@ export const BuildingDef = z.object({
 });
 export type BuildingDef = z.infer<typeof BuildingDef>;
 
+export const DamageType = z.enum(["slash", "pierce", "crush", "magic"]);
+export type DamageType = z.infer<typeof DamageType>;
+
+export const Combat = z.object({
+  /** Damage per hit before modifiers (0 for pure healers). */
+  attack: z.number().int().min(0),
+  damageType: DamageType,
+  /** Reach in tiles (≈1 melee, more for ranged). */
+  range: z.number().min(0.5).max(12),
+  cooldownSeconds: z.number().min(0.3).max(10),
+  /** Flat reduction of physical damage. */
+  armor: z.number().int().min(0).max(40),
+  /** Percent reduction of magic damage. */
+  magicResist: z.number().int().min(0).max(90),
+  /** Percent reduction per physical damage type (e.g. shields vs pierce). */
+  resist: z.record(z.string(), z.number().int().min(0).max(90)).default({}),
+  /** Percent bonus damage against targets carrying these tags. */
+  bonus: z.record(z.string(), z.number().int().min(0).max(400)).default({}),
+  /** Ranged attacks fire a projectile with this speed (tiles/second). */
+  projectileSpeed: z.number().min(2).max(40).optional(),
+  /** Splash radius in tiles (area damage around the impact). */
+  splash: z.number().min(0).max(4).default(0),
+  /** Healing ability: restores HP to the most injured ally in range. */
+  heal: z.object({ amount: z.number().int().positive(), range: z.number().min(1).max(10), cooldownSeconds: z.number().min(0.5) }).optional(),
+});
+export type Combat = z.infer<typeof Combat>;
+
 export const UnitDef = z.object({
   id,
   name: z.string(),
@@ -87,6 +114,12 @@ export const UnitDef = z.object({
   gatherPerMinute: z.record(z.string(), z.number().int().positive()).default({}),
   /** Food eaten per minute (upkeep). */
   foodPerMinute: z.number().int().nonnegative().default(1),
+  /** Unit tags used by counters: infantry, cavalry, ranged, caster, flying, civilian, … */
+  tags: z.array(z.string()).default([]),
+  movement: z.enum(["ground", "flying"]).default("ground"),
+  /** Minimum tier of the training building. */
+  requiresTier: z.number().int().min(1).max(5).default(1),
+  combat: Combat.optional(),
   populationCost: z.number().int().nonnegative(),
   cost: Cost,
   trainSeconds: z.number().int().nonnegative(),

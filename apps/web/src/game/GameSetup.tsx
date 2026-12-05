@@ -27,6 +27,7 @@ export function GameSetup() {
   const [abundance, setAbundance] = useState<Abundance>("normal");
   const [opponents, setOpponents] = useState(1);
   const [sandbox, setSandbox] = useState(true);
+  const [raids, setRaids] = useState(true);
   const [session, setSession] = useState<GameSession | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,6 +40,7 @@ export function GameSetup() {
         new GameSession({
           map: { seed: seed.trim() || "aetheryon", size, climate, abundance },
           sandbox,
+          raids: raids && opponents > 0,
           players: [
             { kingdom, controller: "human" },
             ...Array.from({ length: opponents }, () => ({ kingdom, controller: "ai" as const })),
@@ -129,6 +131,16 @@ export function GameSetup() {
           <span className="font-display text-xs tracking-widest text-bronze uppercase">Sandbox stockpile</span>
           <span className="block text-sm text-parchment-dim">
             Start with 5,000 of each resource. Gathering arrives in Phase 3, so without this you can only afford a few buildings.
+          </span>
+        </span>
+      </label>
+      <label className="flex items-start gap-3">
+        <input type="checkbox" checked={raids} disabled={opponents === 0} onChange={(e) => setRaids(e.target.checked)} className="mt-1.5 accent-[#c9a227]" />
+        <span>
+          <span className="font-display text-xs tracking-widest text-bronze uppercase">Enemy raids</span>
+          <span className="block text-sm text-parchment-dim">
+            The first rival sends a raiding party after 4 minutes and every 3 minutes after that, each larger than the last.
+            These scripted raids stand in until rival kingdoms play for themselves in Phase 5.
           </span>
         </span>
       </label>

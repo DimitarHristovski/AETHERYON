@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Ownership, Position, Worker } from "@aetheryon/game-engine";
 import type { Command, GameSession } from "@aetheryon/simulation";
 import { useGameUi, type SelectionInfo } from "./store";
+import { CommandPanel, UnitStats, type CommandActions } from "./CommandPanel";
 import { actionButton, Cost, Panel, resName } from "./ui";
 
 /** Idle workers of player 0, nearest to the given entity first. */
@@ -33,7 +34,15 @@ const STATE_LABEL: Record<string, string> = {
 
 const STAGE_LABEL: Record<string, string> = { fallow: "Fallow — waiting to be planted", growing: "Growing", ripe: "Ripe — ready to harvest" };
 
-export function SelectionPanel({ session, run }: { session: GameSession; run: (c: Command, success: string) => void }) {
+export function SelectionPanel({
+  session,
+  run,
+  actions,
+}: {
+  session: GameSession;
+  run: (c: Command, success: string) => void;
+  actions: CommandActions;
+}) {
   const selection = useGameUi((s) => s.selection);
   const economy = useGameUi((s) => s.economy);
   const [confirmDemolish, setConfirmDemolish] = useState<number | null>(null);
@@ -59,11 +68,15 @@ export function SelectionPanel({ session, run }: { session: GameSession; run: (c
         <p className="mt-1 text-xs text-parchment-dim">
           {selection.filter((s) => s.worker).map((s) => STATE_LABEL[s.worker!.state]).join(" · ")}
         </p>
-        <div className="mt-2 flex gap-2">
-          <button type="button" className={actionButton} disabled={units.length === 0} onClick={() => run({ type: "stop", player: 0, units }, "Stopped")}>
-            STOP
-          </button>
-        </div>
+        {selection.some((x) => x.unit?.military) ? (
+          <CommandPanel selection={selection} actions={actions} />
+        ) : (
+          <div className="mt-2 flex gap-2">
+            <button type="button" className={actionButton} disabled={units.length === 0} onClick={() => run({ type: "stop", player: 0, units }, "Stopped")}>
+              STOP
+            </button>
+          </div>
+        )}
       </Panel>
     );
   }
@@ -87,6 +100,9 @@ export function SelectionPanel({ session, run }: { session: GameSession; run: (c
         </p>
       </div>
       <p className="text-sm text-parchment-dim">{s.tier?.visual ?? s.description}</p>
+      {s.raider && <p className="text-xs text-ember">Raider</p>}
+      {s.unit?.military && <UnitStats s={s} />}
+      {mine && s.unit?.military && <CommandPanel selection={selection} actions={actions} />}
 
       {s.construction && (
         <div className="mt-2" aria-label="Construction progress">
@@ -157,7 +173,7 @@ export function SelectionPanel({ session, run }: { session: GameSession; run: (c
                 title={o.reason ?? `${o.seconds}s`}
                 onClick={() => run({ type: "train", player: 0, building: s.entity, unit: o.id }, `${o.name} queued`)}
               >
-                TRAIN {o.name.toUpperCase()} <span className="normal-case">(<Cost cost={o.cost} have={economy?.resources} />)</span>
+                {o.name.toUpperCase()} <span className="normal-case">(<Cost cost={o.cost} have={economy?.resources} />)</span>
               </button>
             ))}
           </div>
@@ -178,6 +194,14 @@ export function SelectionPanel({ session, run }: { session: GameSession; run: (c
             </ol>
           )}
           {s.training.blocked === "population" && <p className="mt-1 text-xs text-ember">Paused: build more houses.</p>}
+          <div className="mt-1.5 flex items-center gap-2 text-xs">
+            <button type="button" className={actionButton} onClick={() => actions.setMode("rally")}>
+              SET RALLY POINT
+            </button>
+            <span className="text-parchment-dim">
+              {s.rally ? `Rally at ${s.rally.x}, ${s.rally.y}` : "No rally point"} · or right-click the map
+            </span>
+          </div>
         </div>
       )}
 
