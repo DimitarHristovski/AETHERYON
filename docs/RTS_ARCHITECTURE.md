@@ -2,7 +2,7 @@
 
 > Supersedes the turn-based combat plan in ARCHITECTURE.md §8. World lore, content model, lore secrecy, database and asset pipeline carry over unchanged.
 >
-> Status: Phases 1–4 implemented (core rendering, construction, economy and farming, military). Everything listed under later phases is design, not code.
+> Status: Phases 1–5 implemented (core rendering, construction, economy and farming, military, invasion and defence). The first playable loop is complete: found a settlement, gather, build, farm, recruit, defend against an AI kingdom and conquer it. Everything listed under later phases is design, not code.
 
 ## 1. Core loop
 
@@ -90,6 +90,25 @@ System order per tick: commands → AI → movement/pathfinding → gathering/co
 - **Raids:** optional and scripted. The first rival sends waves from minute 4, every 3 minutes, each larger than the last. Raiders don't count toward the rival's upkeep or housing. They stand in until AI kingdoms arrive in Phase 5.
 - **Deferred:** flow fields for very large armies (path searches are budgeted per tick instead), morale and flanking, which belong with the invasion and defence systems.
 
+## 4d. Defence, conquest and AI (Phase 5)
+
+- **Walls:** 1×1 segments placed as an L-shaped line by dragging, each paid and built separately. Segments connect visually to neighbouring walls and gates of the same owner. Palisades are cheap; limestone walls are tougher and upgradable.
+- **Gates:** a gate tile is walkable for its owner's units unless locked, and closed to everyone else. Pathfinding is owner-aware.
+- **Breaching:** soldiers on attack or attack-move orders plan routes treating enemy structures as passable at a high cost (120). When the next step is blocked by an enemy structure, they attack it. A detour around the wall is preferred when one exists.
+- **Towers:** completed watchtowers and guard towers shoot the nearest enemy unit in range. Each unit of ammunition (wood) pays for several arrows, and towers fall silent, with a warning, when it runs out.
+- **Siege:** battering rams attack only buildings (+300%) and resist arrows. Catapults have range 9, a minimum range of 3, and splash, and outrange towers. Buildings have their own armor (palisade 6, stone 15).
+- **Capture:** a Town Hall reduced to 0 HP is captured, not destroyed, by the last attacker. It restarts at 25% HP, and the defender's territory and buildings within territory radius + 3 change hands. Buildings remember the civilization that built them.
+- **Occupation:** loyalty starts at 30. Every 5 s it rises by 4 with 3 or more soldiers within 8 tiles and falls by 4 with none. At 100 the town is integrated. At 0 it rebels back to its former ruler with 3 militia, which can revive a defeated player.
+- **Defeat and victory:** a player with no Town Hall is defeated. The last player standing wins.
+- **AI kingdoms:** a utility-driven controller that thinks every 1–4 s by difficulty and acts only through validated commands, with no extra resources.
+  - **Economy:** tunes gathering priorities and trains workers only while food allows.
+  - **Construction:** staffs its own sites with builders, follows a build order, and expands with watchtowers when cramped.
+  - **Army:** trains a mixed army.
+  - **Defence:** answers intruders with its whole army.
+  - **Attack:** after a peace period it attacks the nearest rival seat, retreats when the wave falls below 35%, and waits for a stronger army before the next one.
+
+  Its known limitation is that it sees the whole map until fog of war exists.
+
 ## 5. World data
 
 Tiles are stored as parallel typed arrays (`Uint8Array` terrain, `Int16Array` elevation, `Uint8Array` fertility, deposits, owner…) indexed `y * width + x`, so a 512×512 map is a few MB and cache-friendly. Each terrain definition supplies movement cost, buildability, visibility modifier, defence bonus, hazard and water flags. Per-tile values (elevation, fertility, magic, deposits, owner) live in the arrays.
@@ -152,7 +171,7 @@ Server-authoritative: clients send commands with sequence numbers, and the serve
 | 2 Construction | placement preview/validation, footprints, rotation, costs, timers, builders, queued sites, A* walking, upgrades, cancel, demolish, repair | ✅ (relocate and capture deferred to Phase 5) |
 | 3 Economy & farming | gathering state machine, drop-offs, storage limits, depletion and regrowth, farms with seasons and crops, training, food upkeep, starvation, natural growth, auto-assignment | ✅ (livestock, markets, trade and taxation arrive with Phases 6–7) |
 | 4 Military | 12 Valdorian units, barracks/range/stables/tower recruitment with tiers and rally points, drag-box/double-click/control-group selection, move/attack/attack-move/patrol/hold/guard/follow/stop/retreat, real-time combat (melee, projectiles, splash, healing, counters, crits), flying, separation, 5 formations, scripted raids | ✅ (flow fields, morale and flanking deferred; see 4c) |
-| 5 Invasion & defence | walls (drag-build, autoconnect), gates, towers, siege, AI settlement, raids, capture | ⬜ |
+| 5 Invasion & defence | drag-built palisades and stone walls with connecting segments, owner-only gates with locking, arrow towers with ammunition, wall breaching, rams and catapults, settlement capture with territory and buildings, occupation loyalty and rebellion, defeat and victory, AI kingdoms | ✅ (moats, traps, magical barriers and fog of war still to come) |
 | 6 Civilization | ages, research trees, racial resources, exclusive buildings/units, creatures, magic | ⬜ |
 | 7 Grand strategy | regional maps, diplomacy, trade, wars | ⬜ |
 | 8 Multiplayer | authoritative server, sync, reconnection | ⬜ |

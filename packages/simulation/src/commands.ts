@@ -42,9 +42,12 @@ export type Command =
       target?: Entity;
       formation?: "line" | "column" | "square" | "wedge" | "loose";
     }
-  | { type: "set-rally"; player: number; building: Entity; x: number; y: number };
+  | { type: "set-rally"; player: number; building: Entity; x: number; y: number }
+  /** Build a wall line (drag-to-build). */
+  | { type: "place-line"; player: number; building: string; x1: number; y1: number; x2: number; y2: number; builders?: Entity[]; queue?: boolean }
+  | { type: "set-gate"; player: number; building: Entity; locked: boolean };
 
-export type CommandResult = { ok: true; entity?: Entity } | { ok: false; reason: string };
+export type CommandResult = { ok: true; entity?: Entity; count?: number } | { ok: false; reason: string };
 
 export type GameEvent =
   | { type: "construction-started"; tick: number; player: number; entity: Entity; name: string }
@@ -67,6 +70,14 @@ export type GameEvent =
   | { type: "building-destroyed"; tick: number; player: number; name: string }
   | { type: "capital-under-siege"; tick: number; player: number; attacker: number }
   | { type: "healed"; tick: number; player: number; unit: Entity; amount: number }
-  | { type: "raid"; tick: number; player: number; raider: number; wave: number; size: number };
+  | { type: "raid"; tick: number; player: number; raider: number; wave: number; size: number }
+  | { type: "tower-no-ammo"; tick: number; player: number; entity: Entity; resource: string }
+  | { type: "settlement-captured"; tick: number; player: number; from: number; name: string; cause: "conquest" | "rebellion" }
+  | { type: "settlement-integrated"; tick: number; player: number; name: string }
+  | { type: "rebellion"; tick: number; player: number; to: number; name: string }
+  | { type: "player-defeated"; tick: number; player: number }
+  | { type: "player-restored"; tick: number; player: number }
+  | { type: "victory"; tick: number; player: number }
+  | { type: "ai-attack"; tick: number; player: number; attacker: number; size: number };
 
 export type LoggedCommand = { tick: number; command: Command };

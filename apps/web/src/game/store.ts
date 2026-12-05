@@ -43,6 +43,8 @@ export type EconomySnapshot = {
   autoAssign: boolean;
   priorities: Record<"food" | "wood" | "stone" | "iron" | "gold", number>;
   mapVersion: number;
+  /** Set once the war is decided for the local player. */
+  outcome: "victory" | "defeat" | null;
 };
 
 /**

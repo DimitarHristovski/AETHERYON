@@ -506,7 +506,7 @@
         "ownTerritory": false
       },
       "assetKey": "humans/imperial-humans/buildings/watchtower",
-      "description": "Wooden lookout that extends vision and claims a little territory; may stand on unclaimed land.",
+      "description": "Lookout that extends vision, claims a little territory and looses arrows at raiders (uses wood as arrows); may stand on unclaimed land.",
       "tiers": [
         {
           "cost": {
@@ -518,7 +518,19 @@
           "visionTiles": 12,
           "populationCapacity": 0,
           "storage": 0,
-          "visual": "Square timber tower with a thatched lookout platform"
+          "visual": "Square timber tower with a thatched lookout platform",
+          "defense": {
+            "attack": 6,
+            "damageType": "pierce",
+            "range": 6,
+            "cooldownSeconds": 2.0,
+            "projectileSpeed": 14,
+            "bonus": {},
+            "ammo": {
+              "resource": "wood",
+              "shotsPerUnit": 4
+            }
+          }
         },
         {
           "cost": {
@@ -530,7 +542,19 @@
           "visionTiles": 14,
           "populationCapacity": 0,
           "storage": 0,
-          "visual": "Stone tower with a crenellated top and signal brazier"
+          "visual": "Stone tower with a crenellated top and signal brazier",
+          "defense": {
+            "attack": 9,
+            "damageType": "pierce",
+            "range": 7,
+            "cooldownSeconds": 2.0,
+            "projectileSpeed": 14,
+            "bonus": {},
+            "ammo": {
+              "resource": "wood",
+              "shotsPerUnit": 4
+            }
+          }
         },
         {
           "cost": {
@@ -543,7 +567,19 @@
           "visionTiles": 16,
           "populationCapacity": 0,
           "storage": 0,
-          "visual": "Tall limestone tower with a slate cap and arrow slits"
+          "visual": "Tall limestone tower with a slate cap and arrow slits",
+          "defense": {
+            "attack": 12,
+            "damageType": "pierce",
+            "range": 8,
+            "cooldownSeconds": 2.0,
+            "projectileSpeed": 14,
+            "bonus": {},
+            "ammo": {
+              "resource": "wood",
+              "shotsPerUnit": 4
+            }
+          }
         }
       ]
     },
@@ -692,6 +728,211 @@
           "populationCapacity": 0,
           "storage": 0,
           "visual": "Adds a floating ring of arcane glyphs around the spire"
+        }
+      ]
+    },
+    {
+      "id": "palisade",
+      "name": "Wooden Palisade",
+      "category": "defensive",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "age": 1,
+      "maxBuilders": 1,
+      "wall": true,
+      "armor": 6,
+      "placement": {
+        "ownTerritory": false
+      },
+      "assetKey": "humans/imperial-humans/buildings/palisade",
+      "description": "Sharpened oak stakes; drag to build a line. Cheap but burns and breaks easily.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 8
+          },
+          "buildSeconds": 4,
+          "maxHealth": 300,
+          "visionTiles": 1,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Sharpened oak stakes lashed together with a walkway of planks"
+        }
+      ]
+    },
+    {
+      "id": "stone-wall",
+      "name": "Limestone Wall",
+      "category": "defensive",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "age": 1,
+      "maxBuilders": 1,
+      "wall": true,
+      "armor": 15,
+      "placement": {
+        "ownTerritory": false
+      },
+      "assetKey": "humans/imperial-humans/buildings/stone-wall",
+      "description": "Dressed limestone curtain wall; drag to build a line. Stops all but siege engines.",
+      "tiers": [
+        {
+          "cost": {
+            "stone": 12
+          },
+          "buildSeconds": 8,
+          "maxHealth": 900,
+          "visionTiles": 1,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Coursed limestone curtain wall with a crenellated wall-walk"
+        },
+        {
+          "cost": {
+            "stone": 10,
+            "gold": 2
+          },
+          "buildSeconds": 8,
+          "maxHealth": 1400,
+          "visionTiles": 1,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Thickened wall with machicolations and violet-capped merlons"
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "name": "Gatehouse",
+      "category": "defensive",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "age": 1,
+      "maxBuilders": 2,
+      "gate": true,
+      "armor": 15,
+      "placement": {
+        "ownTerritory": false
+      },
+      "assetKey": "humans/imperial-humans/buildings/gate",
+      "description": "Oak-and-iron gate set into a wall; opens for your people and can be locked against everyone.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 30,
+            "stone": 20
+          },
+          "buildSeconds": 15,
+          "maxHealth": 1000,
+          "visionTiles": 2,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Iron-studded oak doors between two squat limestone towers"
+        }
+      ]
+    },
+    {
+      "id": "guard-tower",
+      "name": "Guard Tower",
+      "category": "defensive",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "age": 1,
+      "maxBuilders": 2,
+      "armor": 15,
+      "placement": {
+        "ownTerritory": true
+      },
+      "assetKey": "humans/imperial-humans/buildings/guard-tower",
+      "description": "Stone tower garrisoned by crossbowmen; strong arrows at long range (uses wood as bolts).",
+      "tiers": [
+        {
+          "cost": {
+            "stone": 120,
+            "wood": 40
+          },
+          "buildSeconds": 40,
+          "maxHealth": 1600,
+          "visionTiles": 9,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Round limestone tower with arrow slits and a timber hoarding",
+          "defense": {
+            "attack": 14,
+            "damageType": "pierce",
+            "range": 8,
+            "cooldownSeconds": 1.8,
+            "projectileSpeed": 14,
+            "bonus": {},
+            "ammo": {
+              "resource": "wood",
+              "shotsPerUnit": 4
+            }
+          }
+        },
+        {
+          "cost": {
+            "stone": 160,
+            "gold": 40
+          },
+          "buildSeconds": 45,
+          "maxHealth": 2200,
+          "visionTiles": 10,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Taller tower with a slate cap, a second fighting platform and a signal brazier",
+          "defense": {
+            "attack": 19,
+            "damageType": "pierce",
+            "range": 9,
+            "cooldownSeconds": 1.6,
+            "projectileSpeed": 14,
+            "bonus": {},
+            "ammo": {
+              "resource": "wood",
+              "shotsPerUnit": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "siege-workshop",
+      "name": "Siege Workshop",
+      "category": "military",
+      "footprint": {
+        "w": 3,
+        "h": 3
+      },
+      "age": 1,
+      "maxBuilders": 3,
+      "trains": [
+        "battering-ram",
+        "catapult"
+      ],
+      "assetKey": "humans/imperial-humans/buildings/siege-workshop",
+      "description": "Carpenters' yard where rams and catapults are built from timber, rope and iron.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 200,
+            "stone": 40,
+            "gold": 60
+          },
+          "buildSeconds": 50,
+          "maxHealth": 1100,
+          "visionTiles": 5,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Open timber yard with a sawpit, rope walk and half-built engines"
         }
       ]
     }
@@ -1192,6 +1433,89 @@
         "resist": {},
         "bonus": {},
         "splash": 0
+      }
+    },
+    {
+      "id": "battering-ram",
+      "name": "Battering Ram",
+      "role": "siege",
+      "maxHealth": 350,
+      "speed": 1000,
+      "visionTiles": 4,
+      "carryCapacity": 0,
+      "populationCost": 2,
+      "cost": {
+        "wood": 160,
+        "iron": 40
+      },
+      "trainSeconds": 35,
+      "assetKey": "humans/imperial-humans/units/battering-ram",
+      "description": "An iron-shod oak ram under a hide-covered roof; smashes gates and walls but cannot fight soldiers.",
+      "gatherPerMinute": {},
+      "foodPerMinute": 2,
+      "tags": [
+        "siege"
+      ],
+      "movement": "ground",
+      "requiresTier": 1,
+      "combat": {
+        "attack": 60,
+        "damageType": "crush",
+        "range": 1.1,
+        "cooldownSeconds": 3,
+        "armor": 10,
+        "magicResist": 0,
+        "resist": {
+          "pierce": 80,
+          "slash": 30
+        },
+        "bonus": {
+          "building": 300
+        },
+        "splash": 0,
+        "targets": "buildings",
+        "minRange": 0
+      }
+    },
+    {
+      "id": "catapult",
+      "name": "Mangonel",
+      "role": "siege",
+      "maxHealth": 180,
+      "speed": 1100,
+      "visionTiles": 9,
+      "carryCapacity": 0,
+      "populationCost": 3,
+      "cost": {
+        "wood": 200,
+        "stone": 40,
+        "gold": 60
+      },
+      "trainSeconds": 45,
+      "assetKey": "humans/imperial-humans/units/catapult",
+      "description": "Torsion catapult that hurls dressed stones over walls; deadly to buildings, clumsy against close foes.",
+      "gatherPerMinute": {},
+      "foodPerMinute": 2,
+      "tags": [
+        "siege"
+      ],
+      "movement": "ground",
+      "requiresTier": 1,
+      "combat": {
+        "attack": 40,
+        "damageType": "crush",
+        "range": 9,
+        "cooldownSeconds": 5,
+        "armor": 2,
+        "magicResist": 0,
+        "resist": {},
+        "bonus": {
+          "building": 200
+        },
+        "splash": 1.5,
+        "targets": "all",
+        "minRange": 3,
+        "projectileSpeed": 8
       }
     }
   ],

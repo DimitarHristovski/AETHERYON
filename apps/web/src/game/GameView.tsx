@@ -77,6 +77,20 @@ function eventText(e: GameEvent): { text: string; tone: "info" | "good" | "bad" 
       return { text: "The Town Hall is under siege!", tone: "bad" };
     case "raid":
       return { text: `Raiders approach! Wave ${e.wave}: ${e.size} soldiers`, tone: "bad" };
+    case "tower-no-ammo":
+      return { text: `A tower is out of ${resName(e.resource).toLowerCase()} for arrows`, tone: "bad" };
+    case "settlement-captured":
+      return { text: e.cause === "rebellion" ? `${e.name} rose up and returned to you` : `You captured a ${e.name}!`, tone: "good" };
+    case "settlement-integrated":
+      return { text: `The occupied ${e.name} now accepts your rule`, tone: "good" };
+    case "rebellion":
+      return { text: `Rebellion! The occupied ${e.name} has thrown off your rule`, tone: "bad" };
+    case "ai-attack":
+      return { text: `A hostile army of ${e.size} marches on your town!`, tone: "bad" };
+    case "player-defeated":
+      return { text: "Your last settlement has fallen", tone: "bad" };
+    case "victory":
+      return { text: "Victory! Every rival kingdom has fallen", tone: "good" };
     default:
       return null;
   }
@@ -87,6 +101,7 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
   const rendererRef = useRef<GameRenderer | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dismissedOutcome, setDismissedOutcome] = useState(false);
   const { hover, inspected, cameraSpeed, edgeScroll, economy, notices, selection, set, notify } = useGameUi();
   const player = session.players[0]!;
 
@@ -117,12 +132,21 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
           autoAssign: p.economy.autoAssign,
           priorities: { ...p.economy.priorities },
           mapVersion: session.mapVersion,
+          outcome: session.winner === 0 ? ("victory" as const) : p.defeated ? ("defeat" as const) : null,
         };
       })(),
     });
     for (const e of session.drainEvents()) {
       if (e.type === "unit-killed" && e.player !== 0) {
         ui.notify(`Enemy ${e.name} slain`, "good");
+        continue;
+      }
+      if (e.type === "settlement-captured" && e.from === 0) {
+        ui.notify(`Your ${e.name} has been captured!`, "bad");
+        continue;
+      }
+      if (e.type === "player-defeated" && e.player !== 0) {
+        ui.notify(`Rival kingdom ${e.player} has fallen`, "good");
         continue;
       }
       if (e.player !== 0) continue;
@@ -211,6 +235,28 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
         <p role="alert" className="absolute inset-x-0 top-1/2 text-center text-ember">
           Could not start the renderer: {error}
         </p>
+      )}
+
+      {economy?.outcome && !dismissedOutcome && (
+        <div role="dialog" aria-modal="true" aria-label={economy.outcome === "victory" ? "Victory" : "Defeat"} className="absolute inset-0 z-20 flex items-center justify-center bg-stone-950/70">
+          <div className="frame max-w-md bg-stone-900 p-8 text-center">
+            <p className="font-display text-xs tracking-[0.4em] text-bronze">{economy.outcome === "victory" ? "THE WAR IS WON" : "THE WAR IS LOST"}</p>
+            <h2 className="title-gilded mt-2 text-4xl font-bold">{economy.outcome === "victory" ? "Victory" : "Defeat"}</h2>
+            <p className="mt-3 text-parchment-dim">
+              {economy.outcome === "victory"
+                ? "Every rival seat now flies your banner. Hold your conquests until their people accept your rule."
+                : "Your last Town Hall has fallen. Recapture it, or let a rebellion restore it, to rise again."}
+            </p>
+            <div className="mt-6 flex justify-center gap-3">
+              <button type="button" onClick={onExit} className={`${actionButton} px-4 py-2 text-gold-bright`}>
+                NEW GAME
+              </button>
+              <button type="button" onClick={() => setDismissedOutcome(true)} className={`${actionButton} px-4 py-2`}>
+                KEEP WATCHING
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Top bar: resources and camera */}

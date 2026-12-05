@@ -17,8 +17,11 @@ export const Health = defineComponent<Health>("Health");
 export type Vision = { radiusTiles: number };
 export const Vision = defineComponent<Vision>("Vision");
 
-/** Which definition (from game-config) this entity instantiates. */
-export type Kind = { category: "building" | "unit"; defId: string };
+/**
+ * Which definition (from game-config) this entity instantiates, and the civilization that made it.
+ * `civ` keeps captured buildings and units culturally intact when ownership changes.
+ */
+export type Kind = { category: "building" | "unit"; defId: string; civ?: string };
 export const Kind = defineComponent<Kind>("Kind");
 
 /** Asset to render; placeholder art is drawn when the asset manifest has no entry. */
@@ -148,3 +151,19 @@ export const Projectile = defineComponent<Projectile>("Projectile");
 
 /** Units of a scripted raid: exempt from their owner's upkeep and housing until real AI (Phase 5). */
 export const Raider = defineComponent<true>("Raider");
+
+/** Gate state: open gates let their owner's units through; locked gates stop everyone. */
+export type Gate = { locked: boolean };
+export const Gate = defineComponent<Gate>("Gate");
+
+/** Tower bookkeeping: attack cooldown and shots paid for by the last unit of ammunition. */
+export type TowerState = { cooldown: number; shotsLeft: number; target: number | null; warnedTick: number };
+export const TowerState = defineComponent<TowerState>("TowerState");
+
+/** The player whose attack most recently damaged this entity (captures go to them). */
+export type LastAttacker = { player: number; tick: number };
+export const LastAttacker = defineComponent<LastAttacker>("LastAttacker");
+
+/** A captured settlement seat during occupation. Loyalty 0–100; integrated at 100, rebels at 0. */
+export type Occupation = { originalOwner: number; loyalty: number; capturedTick: number };
+export const Occupation = defineComponent<Occupation>("Occupation");

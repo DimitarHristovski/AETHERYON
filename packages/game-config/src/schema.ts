@@ -30,6 +30,19 @@ export const BuildingTier = z.object({
   visual: z.string().min(10),
   /** Percent bonus to crop growth on this farm (irrigation, hedgerows…). */
   cropGrowthBonus: z.number().int().min(0).max(200).default(0),
+  /** Towers: automatic ranged attacks at this tier. */
+  defense: z
+    .object({
+      attack: z.number().int().positive(),
+      damageType: z.enum(["slash", "pierce", "crush", "magic"]),
+      range: z.number().min(2).max(14),
+      cooldownSeconds: z.number().min(0.5).max(10),
+      projectileSpeed: z.number().min(2).max(40),
+      bonus: z.record(z.string(), z.number().int().min(0).max(400)).default({}),
+      /** Shots fired per unit of `resource` consumed (arrows, bolts, mana). */
+      ammo: z.object({ resource: z.string(), shotsPerUnit: z.number().int().min(1) }).optional(),
+    })
+    .optional(),
 });
 export type BuildingTier = z.infer<typeof BuildingTier>;
 
@@ -68,6 +81,12 @@ export const BuildingDef = z.object({
   farming: z.object({ maxFarmers: z.number().int().min(1).max(6) }).optional(),
   /** Units this building can train. */
   trains: z.array(id).default([]),
+  /** Wall segment: placed by dragging a line; connects visually to neighbouring walls and gates. */
+  wall: z.boolean().default(false),
+  /** Gate: lets its owner's units pass unless locked. */
+  gate: z.boolean().default(false),
+  /** Physical protection of the structure (defaults suit ordinary buildings). */
+  armor: z.number().int().min(0).max(60).optional(),
   tiers: z.array(BuildingTier).min(1).max(5),
   assetKey: z.string(),
   description: z.string().min(10),
@@ -96,6 +115,10 @@ export const Combat = z.object({
   projectileSpeed: z.number().min(2).max(40).optional(),
   /** Splash radius in tiles (area damage around the impact). */
   splash: z.number().min(0).max(4).default(0),
+  /** "buildings": may only attack structures (battering rams). */
+  targets: z.enum(["all", "buildings"]).default("all"),
+  /** Cannot fire at targets closer than this (catapults). */
+  minRange: z.number().min(0).max(6).default(0),
   /** Healing ability: restores HP to the most injured ally in range. */
   heal: z.object({ amount: z.number().int().positive(), range: z.number().min(1).max(10), cooldownSeconds: z.number().min(0.5) }).optional(),
 });
@@ -104,7 +127,7 @@ export type Combat = z.infer<typeof Combat>;
 export const UnitDef = z.object({
   id,
   name: z.string(),
-  role: z.enum(["worker", "scout", "light-infantry", "heavy-infantry", "shield-guardian", "spearman", "archer", "cavalry", "assassin", "battle-mage", "healer", "royal-guard", "legendary"]),
+  role: z.enum(["worker", "scout", "light-infantry", "heavy-infantry", "shield-guardian", "spearman", "archer", "cavalry", "assassin", "battle-mage", "healer", "royal-guard", "legendary", "siege"]),
   maxHealth: z.number().int().positive(),
   /** Tiles per second ×1000. */
   speed: z.number().int().positive(),

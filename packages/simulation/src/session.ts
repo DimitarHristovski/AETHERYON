@@ -7,7 +7,9 @@ import {
   Farming,
   FixedClock,
   Footprint,
+  Gate,
   Health,
+  Occupation,
   Kind,
   Movement,
   Order,
@@ -17,6 +19,7 @@ import {
   Projectile,
   Raider,
   Renderable,
+  TowerState,
   RepairLedger,
   Rng,
   Selectable,
@@ -31,8 +34,10 @@ import { generateMap, type GeneratedMap, type MapConfig } from "@aetheryon/map-e
 import { adjacentToRect, atTile, Pathfinder, type Goal } from "@aetheryon/pathfinding-engine";
 import { DepositId, terrainDef } from "@aetheryon/terrain-engine";
 import type { Command, CommandResult, GameEvent, LoggedCommand } from "./commands";
-import { combatSystem, deathSystem, projectileSystem, separationSystem, unitCard } from "./combat";
+import { canAttackBuildings, combatSystem, deathSystem, projectileSystem, separationSystem, towerSystem, unitCard } from "./combat";
 import { FORMATIONS, orderGroup, raidSystem } from "./military";
+import { occupationSystem } from "./conquest";
+import { aiSystem, createAiState, type AiSetup, type AiState } from "./ai";
 import {
   AUTO_ASSIGN_TICKS,
   autoAssignSystem,
@@ -58,8 +63,10 @@ export type GameSetup = {
   ticksPerSecond?: number;
   /** Sandbox: large starting stockpiles for testing construction before gathering exists. */
   sandbox?: boolean;
-  /** Scripted raids by the first rival until AI kingdoms arrive (Phase 5). */
+  /** Extra scripted raid waves from the first rival (in addition to its AI). */
   raids?: boolean;
+  /** AI kingdoms: personality and difficulty; `enabled: false` leaves rivals passive (tests). */
+  ai?: AiSetup;
 };
 
 export type PlayerState = {
@@ -72,6 +79,10 @@ export type PlayerState = {
   /** Civilization age (1 = Settlement). Advancement arrives in Phase 6. */
   age: number;
   economy: EconomyState;
+  /** No longer holds any settlement seat. */
+  defeated: boolean;
+  /** AI controller state (null for human players or when the AI is disabled). */
+  ai: AiState | null;
 };
 
 export type EconomyPriorities = { food: number; wood: number; stone: number; iron: number; gold: number };
@@ -101,6 +112,10 @@ export type PlacementCheck = {
 const PATHS_PER_TICK = 12;
 const REPAIR_COST_SHARE = 0.5; // full repair of a building costs half of its tier I cost
 const DEMOLISH_REFUND = 0.2;
+/** Planning cost of pushing through an enemy structure (forces a detour when one exists). */
+const BREACH_COST = 120;
+/** Longest wall line placed by one command. */
+const MAX_LINE = 40;
 const SANDBOX_STOCK = 5000;
 
 /**
@@ -118,6 +133,8 @@ export class GameSession {
   /** Occupancy: 0 = free, otherwise the building entity covering the tile. */
   readonly occupancy: Int32Array;
   private events: GameEvent[] = [];
+  /** Index of the last player standing, once only one remains. */
+  winner: number | null = null;
   /** Increments whenever territory ownership changes (renderers redraw borders on change). */
   territoryVersion = 0;
   /** Increments when terrain or deposits change; `dirtyTiles` lists the changed tile indices. */
@@ -143,7 +160,7 @@ export class GameSession {
     this.pathfinder = new Pathfinder({
       width: this.map.width,
       height: this.map.height,
-      cost: (x, y) => this.moveCost(x, y),
+      cost: (x, y) => this.moveCost(x, y, this.pathPlayer, this.pathBreach),
     });
 
     setup.players.forEach((p, index) => {
@@ -162,8 +179,10 @@ export class GameSession {
         resources,
         capital: 0,
         age: 1,
+        defeated: false,
+        ai: p.controller === "ai" && setup.ai?.enabled !== false ? createAiState(setup.ai, index) : null,
         economy: {
-          autoAssign: p.controller === "ai",
+          autoAssign: p.controller === "ai" && setup.ai?.enabled !== false,
           priorities: { food: 3, wood: 3, stone: 2, iron: 1, gold: 1 },
           foodOwed: 0,
           starvingTicks: 0,
@@ -308,6 +327,15 @@ export class GameSession {
         } else orderGroup(this, units, c.order, c.x, c.y, c.target, c.formation ?? "line");
         return { ok: true };
       }
+      case "place-line":
+        return this.placeLine(c);
+      case "set-gate": {
+        if (!this.ownedBy(c.building, c.player)) return fail("not your gate");
+        const gate = this.world.get(c.building, Gate);
+        if (!gate) return fail("not a gate");
+        gate.locked = c.locked;
+        return { ok: true };
+      }
       case "set-rally": {
         if (!this.ownedBy(c.building, c.player)) return fail("not your building");
         if (!this.map.inBounds(c.x, c.y)) return fail("outside the map");
@@ -336,6 +364,7 @@ export class GameSession {
     const def = p?.civ.buildings.find((b) => b.id === defId);
     if (!p || !def) return { ok: false, reasons: ["unknown building"], tiles: [], w: 0, h: 0 };
     const rot = rotated && def.rotatable;
+    if (this.players[player]!.defeated) return { ok: false, reasons: ["your kingdom has fallen"], tiles: [], w: 0, h: 0 };
     const w = rot ? def.footprint.h : def.footprint.w;
     const h = rot ? def.footprint.w : def.footprint.h;
     const reasons = new Set<string>();
@@ -403,6 +432,66 @@ export class GameSession {
     this.events.push({ type: "construction-started", tick: this.tick, player: c.player, entity: e, name: def.name });
     this.sendBuilders(c.player, e, c.builders, c.queue);
     return { ok: true, entity: e };
+  }
+
+  /** Tiles of a wall line from (x1, y1) to (x2, y2): along the longer axis first, then the other (an L). */
+  static lineTiles(x1: number, y1: number, x2: number, y2: number): [number, number][] {
+    const out: [number, number][] = [];
+    const horizontalFirst = Math.abs(x2 - x1) >= Math.abs(y2 - y1);
+    const sx = Math.sign(x2 - x1);
+    const sy = Math.sign(y2 - y1);
+    let x = x1;
+    let y = y1;
+    out.push([x, y]);
+    const stepX = () => {
+      while (x !== x2) out.push([(x += sx), y]);
+    };
+    const stepY = () => {
+      while (y !== y2) out.push([x, (y += sy)]);
+    };
+    if (horizontalFirst) (stepX(), stepY());
+    else (stepY(), stepX());
+    return out;
+  }
+
+  /** Validates every tile of a wall line (preview). */
+  checkLine(player: number, defId: string, x1: number, y1: number, x2: number, y2: number) {
+    const def = this.players[player]?.civ.buildings.find((b) => b.id === defId);
+    const tiles = GameSession.lineTiles(x1, y1, x2, y2).slice(0, MAX_LINE);
+    const cost = def?.tiers[0]!.cost ?? {};
+    const res = { ...this.players[player]!.resources };
+    return tiles.map(([x, y]) => {
+      const check = this.checkPlacement(player, defId, x, y);
+      // Affordability across the whole line: later segments may run out.
+      const reasons = check.reasons.filter((r) => !r.startsWith("not enough"));
+      let affordable = true;
+      for (const [k, v] of Object.entries(cost)) if ((res[k] ?? 0) < v) affordable = false;
+      if (affordable && reasons.length === 0) for (const [k, v] of Object.entries(cost)) res[k] = (res[k] ?? 0) - v;
+      if (!affordable) reasons.push("not enough resources");
+      return { x, y, ok: reasons.length === 0, reasons };
+    });
+  }
+
+  private placeLine(c: Extract<Command, { type: "place-line" }>): CommandResult {
+    const def = this.players[c.player]!.civ.buildings.find((b) => b.id === c.building);
+    if (!def || !def.wall) return fail("only walls can be built as a line");
+    const plan = this.checkLine(c.player, c.building, c.x1, c.y1, c.x2, c.y2).filter((t) => t.ok);
+    if (plan.length === 0) return fail("no segment of that line can be built");
+    let first: Entity | undefined;
+    let builders = c.builders && c.builders.length > 0 ? this.ownWorkers(c.player, c.builders) : undefined;
+    for (const t of plan) {
+      const r = this.place({ type: "place", player: c.player, building: c.building, x: t.x, y: t.y, builders: builders ?? [], queue: first !== undefined || c.queue });
+      if (!r.ok) continue;
+      first ??= r.entity;
+      // Without chosen builders, the worker sent to the first segment builds the whole line.
+      if (!builders) {
+        const w = this.world
+          .query(Worker)
+          .find((e) => this.world.get(e, Worker)!.tasks.some((task) => task.type === "build" && task.target === r.entity));
+        builders = w === undefined ? undefined : [w];
+      }
+    }
+    return { ok: true, entity: first, count: plan.length };
   }
 
   private cancel(player: number, b: Entity): CommandResult {
@@ -498,10 +587,12 @@ export class GameSession {
   /** Advance one tick. System order is fixed for determinism. */
   step(): void {
     this.pathBudget = PATHS_PER_TICK;
+    aiSystem(this);
     this.workerSystem();
     combatSystem(this);
     this.movementSystem();
     separationSystem(this);
+    towerSystem(this);
     projectileSystem(this);
     this.constructionSystem();
     this.repairSystem();
@@ -511,6 +602,7 @@ export class GameSession {
     if (this.tick % AUTO_ASSIGN_TICKS === 0) autoAssignSystem(this);
     raidSystem(this);
     deathSystem(this);
+    occupationSystem(this);
   }
 
   private workerSystem() {
@@ -557,17 +649,24 @@ export class GameSession {
     for (const e of this.world.query(Movement, Position)) {
       const m = this.world.get(e, Movement)!;
       const p = this.world.get(e, Position)!;
+      const owner = this.world.get(e, Ownership)?.player ?? -1;
       let budget = m.speed;
       while (budget > 0 && m.next < m.path.length) {
         const [tx, ty] = m.path[m.next]!;
-        if (!m.flying && m.next > 0 && this.moveCost(tx, ty) === 0) {
-          // A building appeared on the path: re-plan from here next tick.
+        if (!m.flying && m.next > 0 && this.moveCost(tx, ty, owner) === 0) {
+          // Something blocks the next step. Soldiers attack an enemy structure in the way (a breach);
+          // everyone else re-plans from here next tick.
+          const blocker = this.occupancy[this.map.idx(tx, ty)]!;
+          const cs = this.world.get(e, CombatState);
+          if (cs && blocker !== 0 && this.world.get(blocker, Ownership)?.player !== owner && canAttackBuildings(this, e)) {
+            cs.target = blocker;
+          }
           this.world.remove(e, Movement);
           break;
         }
         const cx = Math.floor(p.x / 1000);
         const cy = Math.floor(p.y / 1000);
-        const terrain = m.flying ? 10 : Math.max(10, this.moveCost(cx, cy) || 10);
+        const terrain = m.flying ? 10 : Math.max(10, this.moveCost(cx, cy, owner) || 10);
         const goalX = tx * 1000 + 500;
         const goalY = ty * 1000 + 500;
         const dx = goalX - p.x;
@@ -748,6 +847,13 @@ export class GameSession {
       training: bdef && bdef.trains.length > 0 && (state?.tier ?? 0) > 0 ? trainingInfo(this, e) : null,
       rally: this.world.get(e, Production)?.rally ?? null,
       unit: kind.category === "unit" ? unitCard(this, e) : null,
+      gate: this.world.get(e, Gate) ? { locked: this.world.get(e, Gate)!.locked } : null,
+      tower: (() => {
+        const t = state && state.tier > 0 ? bdef?.tiers[state.tier - 1]?.defense : undefined;
+        return t ? { attack: t.attack, range: t.range, cooldown: t.cooldownSeconds, ammo: t.ammo ?? null, firing: this.world.get(e, TowerState)?.target != null } : null;
+      })(),
+      occupation: this.world.get(e, Occupation) ? { ...this.world.get(e, Occupation)! } : null,
+      civ: kind.civ ?? player.kingdom,
       raider: this.world.has(e, Raider),
     };
   }
@@ -824,20 +930,34 @@ export class GameSession {
 
   // ───────────────────────── Internals ─────────────────────────
 
-  /** Pathfinding cost: 0 where blocked by terrain or a building footprint. */
-  moveCost(x: number, y: number): number {
+  /**
+   * Movement cost for a unit of `player`: 0 where blocked by terrain or a building. The owner's own
+   * open gates are passable. With `breach`, enemy structures count as very expensive but passable, so
+   * soldiers plan a route through a wall and attack whatever blocks them.
+   */
+  moveCost(x: number, y: number, player = -1, breach = false): number {
     if (!this.map.inBounds(x, y)) return 0;
     const i = this.map.idx(x, y);
-    if (this.occupancy[i] !== 0) return 0;
-    return terrainDef(this.map.terrain[i]!).moveCost;
+    const terrain = terrainDef(this.map.terrain[i]!).moveCost;
+    const b = this.occupancy[i]!;
+    if (b === 0) return terrain;
+    const owner = this.world.get(b, Ownership)?.player;
+    const gate = this.world.get(b, Gate);
+    if (gate && owner === player && !gate.locked && (this.world.get(b, BuildingState)?.tier ?? 0) > 0) return terrain || 10;
+    if (breach && owner !== undefined && owner !== player && terrain > 0) return BREACH_COST;
+    return 0;
   }
+
+  /** @internal player and breach mode for the pathfinder's cost callback during one search. */
+  private pathPlayer = -1;
+  private pathBreach = false;
 
   /**
    * Plans a path for a unit. Path searches are budgeted per tick ("deferred" = retry next tick) so a
    * burst of orders never stalls a frame.
    */
   /** @internal used by system modules */
-  startPath(e: Entity, goal: Goal): "moving" | "arrived" | "deferred" | "unreachable" {
+  startPath(e: Entity, goal: Goal, opts: { breach?: boolean } = {}): "moving" | "arrived" | "deferred" | "unreachable" {
     const { x, y } = this.tileOf(e);
     if (goal.reached(x, y)) return "arrived";
     const def0 = this.unitDef(e);
@@ -850,7 +970,10 @@ export class GameSession {
     }
     if (this.pathBudget <= 0) return "deferred";
     this.pathBudget--;
+    this.pathPlayer = this.world.get(e, Ownership)?.player ?? -1;
+    this.pathBreach = !!opts.breach;
     const r = this.pathfinder.find(x, y, goal);
+    this.pathBreach = false;
     if (!r) {
       this.events.push({ type: "unreachable", tick: this.tick, player: this.world.get(e, Ownership)!.player, unit: e });
       return "unreachable";
@@ -960,13 +1083,14 @@ export class GameSession {
   private createBuildingEntity(player: number, def: BuildingDef, x: number, y: number, w: number, h: number): Entity {
     const e = this.world.create();
     this.world
-      .add(e, Kind, { category: "building", defId: def.id })
+      .add(e, Kind, { category: "building", defId: def.id, civ: this.players[player]!.kingdom })
       .add(e, Footprint, { x, y, w, h })
       .add(e, Position, { x: toFixed(x + w / 2), y: toFixed(y + h / 2) })
       .add(e, Ownership, { player })
       .add(e, Renderable, { assetKey: def.assetKey, radiusTiles: Math.max(w, h) / 2 })
       .add(e, Selectable, true);
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) this.occupancy[this.map.idx(xx, yy)] = e;
+    if (def.gate) this.world.add(e, Gate, { locked: false });
     return e;
   }
 
@@ -1000,7 +1124,7 @@ export class GameSession {
     if (!def) throw new Error(`unknown unit ${defId}`);
     const e = this.world.create();
     this.world
-      .add(e, Kind, { category: "unit", defId })
+      .add(e, Kind, { category: "unit", defId, civ: this.players[player]!.kingdom })
       .add(e, Position, { x: toFixed(x), y: toFixed(y) })
       .add(e, Ownership, { player })
       .add(e, Health, { current: def.maxHealth, max: def.maxHealth })
@@ -1059,14 +1183,21 @@ export class GameSession {
   /** @internal used by system modules */
   unitDef(e: Entity) {
     const k = this.world.get(e, Kind);
+    if (!k) return undefined;
+    return this.civOf(e)?.units.find((u) => u.id === k.defId);
+  }
+
+  /** Civilization that made an entity (captured buildings keep their original culture). */
+  civOf(e: Entity): Civilization | undefined {
+    const k = this.world.get(e, Kind);
+    if (k?.civ) return getCivilization(k.civ);
     const o = this.world.get(e, Ownership);
-    return k && o ? this.players[o.player]!.civ.units.find((u) => u.id === k.defId) : undefined;
+    return o ? this.players[o.player]?.civ : undefined;
   }
 
   defOf(b: Entity): BuildingDef | undefined {
     const k = this.world.get(b, Kind);
-    const o = this.world.get(b, Ownership);
-    return k && o && k.category === "building" ? this.players[o.player]!.civ.buildings.find((d) => d.id === k.defId) : undefined;
+    return k && k.category === "building" ? this.civOf(b)?.buildings.find((d) => d.id === k.defId) : undefined;
   }
 
   /** @internal used by system modules */

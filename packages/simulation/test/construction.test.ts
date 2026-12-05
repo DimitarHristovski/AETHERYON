@@ -10,6 +10,7 @@ const newGame = (opts: { sandbox?: boolean; seed?: string } = {}) =>
       { kingdom: "valdoria", controller: "ai" },
     ],
     sandbox: opts.sandbox ?? true,
+    ai: { enabled: false },
   });
 
 /** First valid spot for a building, scanning outward from the capital. */

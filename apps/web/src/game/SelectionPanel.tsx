@@ -101,6 +101,27 @@ export function SelectionPanel({
       </div>
       <p className="text-sm text-parchment-dim">{s.tier?.visual ?? s.description}</p>
       {s.raider && <p className="text-xs text-ember">Raider</p>}
+      {s.civ !== session.players[s.player]?.kingdom && <p className="text-xs text-parchment-dim">Built by the people of {s.civ}</p>}
+      {s.occupation && (
+        <div className="mt-2 text-sm" aria-label="Occupation">
+          <p>
+            Occupied · loyalty {s.occupation.loyalty}/100{" "}
+            <span className="text-xs text-parchment-dim">
+              (3+ soldiers within 8 tiles raise it; with none it falls and the town rebels at 0)
+            </span>
+          </p>
+          <div className="mt-1 h-2 w-full bg-stone-950">
+            <div className={`h-2 ${s.occupation.loyalty < 20 ? "bg-ember" : "bg-gold"}`} style={{ width: `${s.occupation.loyalty}%` }} />
+          </div>
+        </div>
+      )}
+      {s.tower && (
+        <p className="mt-1 text-xs">
+          Tower · {s.tower.attack} damage every {s.tower.cooldown}s at range {s.tower.range}
+          {s.tower.ammo && ` · 1 ${resName(s.tower.ammo.resource).toLowerCase()} per ${s.tower.ammo.shotsPerUnit} arrows`}
+          {s.tower.firing && <span className="text-gold-bright"> · firing</span>}
+        </p>
+      )}
       {s.unit?.military && <UnitStats s={s} />}
       {mine && s.unit?.military && <CommandPanel selection={selection} actions={actions} />}
 
@@ -273,6 +294,15 @@ export function SelectionPanel({
                   (refund <Cost cost={demolish.refund} />)
                 </span>
               )}
+            </button>
+          )}
+          {s.gate && (
+            <button
+              type="button"
+              className={actionButton}
+              onClick={() => run({ type: "set-gate", player: 0, building: s.entity, locked: !s.gate!.locked }, s.gate!.locked ? "Gate opened for your people" : "Gate locked")}
+            >
+              {s.gate.locked ? "UNLOCK GATE" : "LOCK GATE"}
             </button>
           )}
           {s.isWorker && (

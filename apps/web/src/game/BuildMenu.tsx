@@ -11,7 +11,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   resource: "Resources",
   infrastructure: "Infrastructure",
   military: "Military",
-  defensive: "Defence",
+  defensive: "Defence (walls: drag)",
   government: "Government",
 };
 
@@ -29,9 +29,13 @@ export function BuildMenu({ session, onPick }: { session: GameSession; onPick: (
       {placement && (
         <div className="mb-3 border-b border-bronze/40 pb-3 text-sm" role="status">
           <p className={placement.ok ? "text-[#9fe07a]" : "text-ember"}>
-            {placement.ok === null ? "Move over the map to place" : placement.ok ? "Click to place" : placement.reasons[0]}
+            {placement.ok === null ? "Move over the map to place" : (placement.reasons[0] ?? (placement.ok ? "Click to place" : ""))}
           </p>
-          <p className="mt-1 text-xs text-parchment-dim">R rotate · Shift+click place several · Esc or right-click cancel</p>
+          <p className="mt-1 text-xs text-parchment-dim">
+            {defs.find((d) => d.id === placement.building)?.wall
+              ? "Press, drag and release to build a wall line · Shift keeps building · Esc or right-click cancel"
+              : "R rotate · Shift+click place several · Esc or right-click cancel"}
+          </p>
           <button type="button" onClick={() => onPick(null)} className="mt-2 text-xs text-gold-bright underline underline-offset-2">
             Cancel placement
           </button>

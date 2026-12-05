@@ -13,6 +13,7 @@ const newGame = (opts: { raids?: boolean; seed?: string } = {}) =>
     ],
     sandbox: true,
     raids: opts.raids,
+    ai: { enabled: false },
   });
 
 const seconds = (g: GameSession, s: number) => g.runTicks(s * g.ticksPerSecond);
@@ -186,17 +187,9 @@ describe("formations and flying", () => {
 });
 
 describe("buildings under attack", () => {
-  it("destroys buildings and frees their tiles; the capital holds at 1 HP until Phase 5", () => {
+  it("destroys ordinary buildings and frees their tiles", () => {
     const g = newGame();
-    const hall = g.players[0]!.capital;
-    const hp = g.world.get(hall, Health)!;
-    hp.current = 5;
     const raiders = [spawn(g, 1, "man-at-arms", 4, 0), spawn(g, 1, "man-at-arms", 4, 1)];
-    g.execute({ type: "order", player: 1, units: raiders, order: "attack", target: hall });
-    seconds(g, 10);
-    expect(hp.current).toBe(1);
-    expect(g.drainEvents().filter((e) => e.type === "capital-under-siege")).toHaveLength(1);
-
     // An ordinary building is destroyed and its footprint freed.
     const c = g.capitalCentre(0);
     let house = -1;

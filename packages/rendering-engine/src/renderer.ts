@@ -18,9 +18,11 @@ import {
   Construction,
   Farming,
   Footprint,
+  Gate,
   Health,
   Kind,
   Movement,
+  Occupation,
   Order,
   Ownership,
   Position,
@@ -32,7 +34,7 @@ import {
 } from "@aetheryon/game-engine";
 import { DEPOSIT_RESOURCE } from "@aetheryon/simulation";
 import type { GameSession, PlacementCheck } from "@aetheryon/simulation";
-import { PLAYER_COLORS } from "./palette";
+import { PLAYER_COLORS, shade } from "./palette";
 import { drawTile, TILE_PX } from "./terrain-draw";
 
 export { TILE_PX };
@@ -103,6 +105,38 @@ function drawFields(g: Graphics, W: number, H: number, stage: string, growth: nu
   g.rect(W / 2 - 7, -H / 2 + 1, 6, 5).fill(0x7a3a2a).stroke({ width: 0.5, color: 0x1a1512 });
 }
 
+/** Wall segment seen from above: a post with arms toward connected neighbours; gates show doors. */
+function drawWall(g: Graphics, mask: number, stone: number, gate: "open" | "locked" | null, owner: number) {
+  const T = TILE_PX;
+  const t = 5; // wall thickness
+  const half = T / 2;
+  const dark = shade(stone, -45);
+  g.rect(-t / 2 - 1, -t / 2 - 1, t + 2, t + 2).fill(stone).stroke({ width: 1, color: dark });
+  if (mask & 1) g.rect(-t / 2, -half, t, half).fill(stone);
+  if (mask & 4) g.rect(-t / 2, 0, t, half).fill(stone);
+  if (mask & 8) g.rect(-half, -t / 2, half, t).fill(stone);
+  if (mask & 2) g.rect(0, -t / 2, half, t).fill(stone);
+  if (mask === 0) g.circle(0, 0, t / 2).fill(stone);
+  // Crenellation dots along the wall-walk.
+  g.circle(0, 0, 1).fill(dark);
+  if (gate) {
+    const vertical = (mask & 5) !== 0 && (mask & 10) === 0;
+    // Gate towers on either side and the doors in between.
+    const [ax, ay, bx, by] = vertical ? [0, -half + 2, 0, half - 2] : [-half + 2, 0, half - 2, 0];
+    g.circle(ax, ay, 3.2).fill(stone).stroke({ width: 1, color: dark });
+    g.circle(bx, by, 3.2).fill(stone).stroke({ width: 1, color: dark });
+    if (gate === "locked") {
+      if (vertical) g.rect(-t / 2, -half + 4, t, T - 8).fill(0x4a3220);
+      else g.rect(-half + 4, -t / 2, T - 8, t).fill(0x4a3220);
+      g.rect(-1, -1, 2, 2).fill(0xb8bcc2);
+    } else {
+      if (vertical) g.rect(-t / 2, -half + 4, t, T - 8).fill({ color: 0x2a2018, alpha: 0.35 });
+      else g.rect(-half + 4, -t / 2, T - 8, t).fill({ color: 0x2a2018, alpha: 0.35 });
+    }
+    g.rect(-1.5, -half - 2, 3, 3).fill(owner);
+  }
+}
+
 /**
  * Placeholder top-down unit tokens, one silhouette per military role so armies read at a glance.
  * Replaced by approved sprites through the asset manifest.
@@ -149,6 +183,15 @@ function drawUnitPlaceholder(g: Graphics, role: string, rad: number, color: numb
       g.circle(0, 0, rad).fill(0xf2efe6).stroke({ width: 1, color });
       g.rect(-rad * 0.15, -rad * 0.6, rad * 0.3, rad * 1.2).fill(color);
       g.rect(-rad * 0.6, -rad * 0.15, rad * 1.2, rad * 0.3).fill(color);
+      break;
+    case "battering-ram":
+      g.poly([-rad * 1.4, -rad, rad * 1.1, -rad, rad * 1.8, 0, rad * 1.1, rad, -rad * 1.4, rad]).fill(0x6b4a2a).stroke({ width: 1, color });
+      g.rect(-rad * 1.2, -rad * 0.25, rad * 3, rad * 0.5).fill(0x3a2a1a);
+      break;
+    case "catapult":
+      g.rect(-rad * 1.2, -rad * 1.2, rad * 2.4, rad * 2.4).fill(0x6b4a2a).stroke({ width: 1, color });
+      g.moveTo(0, rad).lineTo(0, -rad * 1.8).stroke({ width: 1.6, color: 0x3a2a1a });
+      g.circle(0, -rad * 1.8, rad * 0.45).fill(0x8a8278);
       break;
     case "legendary":
       g.poly([-rad * 2.4, -rad * 0.2, -rad * 0.6, -rad * 0.6, -rad * 0.6, rad * 0.4]).fill(0xd9b44a);
@@ -208,6 +251,9 @@ export class GameRenderer {
   private selected = new Set<Entity>();
   private placement: PlacementMode | null = null;
   private placementCheck: { key: string; at: { x: number; y: number }; check: PlacementCheck } | null = null;
+  /** Wall placement: first corner of the line being dragged. */
+  private lineStart: { x: number; y: number } | null = null;
+  private lineCheck: { key: string; tiles: { x: number; y: number; ok: boolean; reasons: string[] }[] } | null = null;
   private territoryVersion = -1;
   private mapVersion = 0;
   private lastCameraEmit = 0;
@@ -309,6 +355,8 @@ export class GameRenderer {
   setPlacement(mode: PlacementMode | null) {
     this.placement = mode;
     this.placementCheck = null;
+    this.lineStart = null;
+    this.lineCheck = null;
     this.app.canvas.style.cursor = mode ? "crosshair" : "";
     this.refreshPlacement(true);
   }
@@ -620,7 +668,31 @@ export class GameRenderer {
     const f = w.get(e, Footprint);
     const farm = w.get(e, Farming);
     const crop = farm ? `|${farm.stage}|${Math.floor(farm.growth / 250_000)}|${farm.crop}` : "";
-    return s ? `${s.tier}|${c ? c.kind : "-"}|${f!.w}x${f!.h}${crop}` : "unit";
+    const def = s ? this.session.defOf(e) : undefined;
+    const wall = def && (def.wall || def.gate) ? `|w${this.wallMask(e)}|${w.get(e, Gate)?.locked ? "L" : "o"}` : "";
+    const occ = w.has(e, Occupation) ? `|occ${w.get(e, Occupation)!.originalOwner}` : "";
+    const owner = w.get(e, Ownership)?.player ?? -1;
+    return s ? `${owner}|${s.tier}|${c ? c.kind : "-"}|${f!.w}x${f!.h}${crop}${wall}${occ}` : `unit|${owner}`;
+  }
+
+  /** N/E/S/W neighbours that are walls or gates of the same owner (bitmask 1/2/4/8). */
+  private wallMask(e: Entity): number {
+    const w = this.session.world;
+    const f = w.get(e, Footprint)!;
+    const owner = w.get(e, Ownership)!.player;
+    const map = this.session.map;
+    let mask = 0;
+    const dirs: [number, number, number][] = [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]];
+    for (const [dx, dy, bit] of dirs) {
+      const x = f.x + dx;
+      const y = f.y + dy;
+      if (!map.inBounds(x, y)) continue;
+      const n = this.session.occupancy[map.idx(x, y)]!;
+      if (n === 0 || w.get(n, Ownership)?.player !== owner) continue;
+      const d = this.session.defOf(n);
+      if (d && (d.wall || d.gate)) mask |= bit;
+    }
+    return mask;
   }
 
   private createEntityGfx(e: Entity, signature: string): EntityGfx {
@@ -665,6 +737,25 @@ export class GameRenderer {
           body.addChild(g);
           return { root, body, bar, signature };
         }
+        if (def && (def.wall || def.gate)) {
+          drawWall(g, this.wallMask(e), def.id === "palisade" ? 0x7a5a32 : 0xb9b2a2, def.gate ? (w.get(e, Gate)?.locked ? "locked" : "open") : null, color);
+          body.addChild(g);
+          return { root, body, bar, signature };
+        }
+        if (def?.tiers.some((t) => t.defense)) {
+          // Round tower seen from above: conical roof, crenellated rim and the owner's pennant.
+          const R = Math.min(W, H) / 2 - 1;
+          g.circle(0, 0, R).fill(0x8a8278).stroke({ width: 1.5, color: 0x1a1512 });
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            g.rect(Math.cos(a) * (R - 2) - 1.2, Math.sin(a) * (R - 2) - 1.2, 2.4, 2.4).fill(0x6a645c);
+          }
+          g.circle(0, 0, R * 0.55).fill(0x6a6f7a);
+          g.rect(-2, -R - 5, 4, 6).fill(color).stroke({ width: 1, color: 0x1a1512 });
+          for (let i = 0; i < tier; i++) g.circle(-W / 2 + 4 + i * 4, H / 2 - 3, 1.4).fill(0xecc94b);
+          body.addChild(g);
+          return { root, body, bar, signature };
+        }
         const roof = ROOF[def?.category ?? "government"] ?? 0x8a8f9a;
         g.rect(-W / 2, -H / 2, W, H).fill(0x4a3f36).stroke({ width: 1.5, color: 0x1a1512 });
         g.rect(-W / 2 + 2, -H / 2 + 2, W - 4, H - 4).fill(roof);
@@ -676,11 +767,18 @@ export class GameRenderer {
         // Tier pips along the bottom edge.
         for (let i = 0; i < tier; i++) g.circle(-W / 2 + 4 + i * 4, H / 2 - 4, 1.4).fill(0xecc94b);
         if (state && w.has(e, Construction)) g.rect(-W / 2, -H / 2, W, H).stroke({ width: 1, color: 0xecc94b, alpha: 0.8 });
+        const occ = w.get(e, Occupation);
+        if (occ) {
+          // Occupied: the former ruler's colours hang reversed beside the new owner's banner.
+          const former = PLAYER_COLORS[occ.originalOwner % PLAYER_COLORS.length]!;
+          g.rect(5, -H / 2 - 5, 5, 7).fill(former).stroke({ width: 1, color: 0x1a1512 });
+          g.moveTo(5, -H / 2 - 5).lineTo(10, -H / 2 + 2).stroke({ width: 1, color: 0xf2efe6 });
+        }
       }
     } else {
       const kind = w.get(e, Kind)!;
       const role = this.session.unitDef(e)?.role ?? kind.defId;
-      drawUnitPlaceholder(g, role, r.radiusTiles * TILE_PX, color);
+      drawUnitPlaceholder(g, role === "siege" ? kind.defId : role, r.radiusTiles * TILE_PX, color);
     }
     body.addChild(g);
     return { root, body, bar, signature };
@@ -750,7 +848,11 @@ export class GameRenderer {
     const g = this.overlay;
     g.clear();
     const w = this.session.world;
-    if (this.placement && this.placementCheck) {
+    if (this.placement && this.lineStart && this.lineCheck) {
+      for (const t of this.lineCheck.tiles) {
+        g.rect(t.x * TILE_PX, t.y * TILE_PX, TILE_PX, TILE_PX).fill({ color: t.ok ? 0x5fbf4a : 0xc0392b, alpha: 0.5 });
+      }
+    } else if (this.placement && this.placementCheck) {
       const { at, check } = this.placementCheck;
       check.tiles.forEach((ok, i) => {
         const tx = at.x + (i % check.w);
@@ -766,6 +868,12 @@ export class GameRenderer {
       const fp = w.get(e, Footprint);
       if (fp) {
         g.rect(fp.x * TILE_PX - 2, fp.y * TILE_PX - 2, fp.w * TILE_PX + 4, fp.h * TILE_PX + 4).stroke({ width: 2, color: 0xecc94b });
+        const tier = w.get(e, BuildingState)?.tier ?? 0;
+        const defense = tier > 0 ? this.session.defOf(e)?.tiers[tier - 1]?.defense : undefined;
+        if (defense) {
+          const reach = (defense.range + Math.max(fp.w, fp.h) / 2) * TILE_PX;
+          g.circle((fp.x + fp.w / 2) * TILE_PX, (fp.y + fp.h / 2) * TILE_PX, reach).stroke({ width: 1, color: 0xecc94b, alpha: 0.35 });
+        }
       } else {
         const p = this.renderPos(e);
         const r = w.get(e, Renderable)!;
@@ -816,9 +924,29 @@ export class GameRenderer {
     return { x: this.hoverTile.x - Math.floor((w - 1) / 2), y: this.hoverTile.y - Math.floor((h - 1) / 2) };
   }
 
+  private isWallPlacement() {
+    return !!this.placement && !!this.session.players[this.player]!.civ.buildings.find((b) => b.id === this.placement!.building)?.wall;
+  }
+
   private refreshPlacement(force: boolean) {
     if (!this.placement) {
       if (force) this.callbacks.onPlacement?.(null, null);
+      return;
+    }
+    if (this.lineStart && this.hoverTile) {
+      const key = `${this.lineStart.x},${this.lineStart.y}>${this.hoverTile.x},${this.hoverTile.y}`;
+      if (!force && this.lineCheck?.key === key) return;
+      const tiles = this.session.checkLine(this.player, this.placement.building, this.lineStart.x, this.lineStart.y, this.hoverTile.x, this.hoverTile.y);
+      this.lineCheck = { key, tiles };
+      const ok = tiles.filter((t) => t.ok).length;
+      const firstBad = tiles.find((t) => !t.ok)?.reasons[0];
+      this.callbacks.onPlacement?.(this.placement, {
+        ok: ok > 0,
+        reasons: [`${ok} of ${tiles.length} segments can be built${firstBad ? ` (${firstBad})` : ""}`],
+        tiles: [],
+        w: 1,
+        h: 1,
+      });
       return;
     }
     const at = this.placementOrigin();
@@ -832,6 +960,26 @@ export class GameRenderer {
     if (!force && this.placementCheck?.key === key) return;
     this.placementCheck = { key, at, check };
     this.callbacks.onPlacement?.(this.placement, check);
+  }
+
+  private confirmLine() {
+    if (!this.placement || !this.lineStart || !this.hoverTile) return;
+    const builders = this.getSelection().filter((e) => this.session.world.has(e, Worker));
+    const r = this.session.execute({
+      type: "place-line",
+      player: this.player,
+      building: this.placement.building,
+      x1: this.lineStart.x,
+      y1: this.lineStart.y,
+      x2: this.hoverTile.x,
+      y2: this.hoverTile.y,
+      builders,
+    });
+    this.lineStart = null;
+    this.lineCheck = null;
+    this.callbacks.onCommand?.(r.ok, r.ok ? `${r.count ?? 1} wall segment${(r.count ?? 1) === 1 ? "" : "s"} placed` : r.reason);
+    if (r.ok && !this.shiftHeld) this.setPlacement(null);
+    else this.refreshPlacement(true);
   }
 
   private confirmPlacement() {
@@ -965,6 +1113,13 @@ export class GameRenderer {
       }
       const pan = e.button === 1 || (e.button === 0 && this.spaceHeld) || (e.pointerType === "touch" && !this.placement);
       if (e.button !== 0 && e.button !== 1) return;
+      if (e.button === 0 && !this.spaceHeld && this.isWallPlacement()) {
+        // Walls: press to anchor the line, drag, release to build it.
+        const t = this.tileAt(p.x, p.y);
+        this.setHover(t.x, t.y);
+        this.lineStart = { x: t.x, y: t.y };
+        this.refreshPlacement(true);
+      }
       this.dragging = { id: e.pointerId, x: p.x, y: p.y, sx: p.x, sy: p.y, moved: false, pan };
       canvas.setPointerCapture(e.pointerId);
     });
@@ -1011,6 +1166,15 @@ export class GameRenderer {
       if (!d || d.id !== e.pointerId) return;
       this.dragging = null;
       if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      if (this.lineStart && e.type === "pointerup" && (e.button === 0 || e.pointerType === "touch")) {
+        const p = this.local(e);
+        const t = this.tileAt(p.x, p.y);
+        this.shiftHeld = e.shiftKey;
+        this.setHover(t.x, t.y);
+        this.confirmLine();
+        this.emitCamera(true);
+        return;
+      }
       if (this.box && e.type === "pointerup") {
         this.selectBox(this.box.x0, this.box.y0, this.box.x1, this.box.y1, e.shiftKey);
         this.box = null;

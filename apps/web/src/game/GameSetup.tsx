@@ -27,7 +27,9 @@ export function GameSetup() {
   const [abundance, setAbundance] = useState<Abundance>("normal");
   const [opponents, setOpponents] = useState(1);
   const [sandbox, setSandbox] = useState(true);
-  const [raids, setRaids] = useState(true);
+  const [raids, setRaids] = useState(false);
+  const [difficulty, setDifficulty] = useState<"easy" | "normal" | "hard">("normal");
+  const [aggression, setAggression] = useState<"passive" | "balanced" | "aggressive">("balanced");
   const [session, setSession] = useState<GameSession | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,6 +43,7 @@ export function GameSetup() {
           map: { seed: seed.trim() || "aetheryon", size, climate, abundance },
           sandbox,
           raids: raids && opponents > 0,
+          ai: { difficulty, aggression },
           players: [
             { kingdom, controller: "human" },
             ...Array.from({ length: opponents }, () => ({ kingdom, controller: "ai" as const })),
@@ -121,8 +124,24 @@ export function GameSetup() {
             ))}
           </select>
           <span className="mt-1 block text-sm text-parchment-dim">
-            Rival settlements are placed on the map now; their AI starts acting in Phase 5.
+            Each rival is an AI kingdom playing by your rules: it gathers, builds, recruits, defends and attacks.
           </span>
+        </label>
+        <label className="block">
+          <span className="font-display text-xs tracking-widest text-bronze uppercase">AI skill</span>
+          <select className={field} value={difficulty} onChange={(e) => setDifficulty(e.target.value as typeof difficulty)} disabled={opponents === 0}>
+            <option value="easy">Easy — slow to decide</option>
+            <option value="normal">Normal</option>
+            <option value="hard">Hard — quick and efficient</option>
+          </select>
+        </label>
+        <label className="block">
+          <span className="font-display text-xs tracking-widest text-bronze uppercase">AI temperament</span>
+          <select className={field} value={aggression} onChange={(e) => setAggression(e.target.value as typeof aggression)} disabled={opponents === 0}>
+            <option value="passive">Passive — late, large attacks</option>
+            <option value="balanced">Balanced</option>
+            <option value="aggressive">Aggressive — early, frequent attacks</option>
+          </select>
         </label>
       </div>
       <label className="flex items-start gap-3">
@@ -137,10 +156,10 @@ export function GameSetup() {
       <label className="flex items-start gap-3">
         <input type="checkbox" checked={raids} disabled={opponents === 0} onChange={(e) => setRaids(e.target.checked)} className="mt-1.5 accent-[#c9a227]" />
         <span>
-          <span className="font-display text-xs tracking-widest text-bronze uppercase">Enemy raids</span>
+          <span className="font-display text-xs tracking-widest text-bronze uppercase">Extra raids</span>
           <span className="block text-sm text-parchment-dim">
-            The first rival sends a raiding party after 4 minutes and every 3 minutes after that, each larger than the last.
-            These scripted raids stand in until rival kingdoms play for themselves in Phase 5.
+            On top of the AI&apos;s own campaigns, the first rival also sends scripted raiding parties from minute 4, every 3 minutes,
+            each larger than the last. Raiders cost the rival nothing.
           </span>
         </span>
       </label>

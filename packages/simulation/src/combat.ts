@@ -5,20 +5,24 @@
  */
 import type { Combat } from "@aetheryon/game-config";
 import {
+  BuildingState,
   CombatState,
   Footprint,
   Health,
   Kind,
+  LastAttacker,
   Movement,
   Order,
   Ownership,
   Position,
   Projectile,
+  TowerState,
   Worker,
   type Entity,
   type OrderType,
 } from "@aetheryon/game-engine";
 import { adjacentToRect, atTile } from "@aetheryon/pathfinding-engine";
+import { captureSettlement } from "./conquest";
 import type { GameSession } from "./session";
 
 const UNIT_RADIUS = 0.35;
@@ -93,7 +97,7 @@ export function computeDamage(s: GameSession, c: Pick<Combat, "attack" | "damage
   for (const t of tags) bonus = Math.max(bonus, c.bonus[t] ?? 0);
   const raw = Math.floor((c.attack * (100 + bonus)) / 100);
   const def = s.world.has(target, Footprint)
-    ? BUILDING_DEFENSE
+    ? { ...BUILDING_DEFENSE, armor: s.defOf(target)?.armor ?? BUILDING_DEFENSE.armor }
     : (() => {
         const tc = combatOf(s, target);
         return { armor: tc?.armor ?? 0, magicResist: tc?.magicResist ?? 0, resist: tc?.resist ?? {} };
@@ -118,16 +122,27 @@ function reachDistance(s: GameSession, x: number, y: number, target: Entity): nu
 export function applyDamage(s: GameSession, target: Entity, amount: number, attackerPlayer: number) {
   const hp = s.world.get(target, Health);
   if (!hp || hp.current <= 0) return;
-  const before = hp.current;
   hp.current -= amount;
   const cs = s.world.get(target, CombatState);
   if (cs) cs.lastHit = s.tick;
+  s.world.add(target, LastAttacker, { player: attackerPlayer, tick: s.tick });
   const owner = s.world.get(target, Ownership)!.player;
-  // The capital cannot fall until conquest arrives (Phase 5); it holds at 1 HP.
-  if (s.players[owner]?.capital === target && hp.current <= 1) {
-    if (before > 1) s.emit({ type: "capital-under-siege", tick: s.tick, player: owner, attacker: attackerPlayer });
-    hp.current = 1;
+  if (isSeat(s, target) && hp.current <= hp.max / 4 && hp.current + amount > hp.max / 4) {
+    s.emit({ type: "capital-under-siege", tick: s.tick, player: owner, attacker: attackerPlayer });
   }
+}
+
+/** Units that can damage buildings (used to decide whether a blocked path means "breach"). */
+export function canAttackBuildings(s: GameSession, e: Entity): boolean {
+  const c = s.unitDef(e)?.combat;
+  return !!c && c.attack > 0 && s.world.has(e, Order);
+}
+
+/** A settlement seat (Town Hall): captured rather than destroyed at 0 HP. */
+export function isSeat(s: GameSession, e: Entity): boolean {
+  const def = s.defOf(e);
+  const civ = s.civOf(e);
+  return !!def && !!civ && def.id === civ.start.building;
 }
 
 // ───────────────────────── Orders ─────────────────────────
@@ -172,8 +187,14 @@ export function combatSystem(s: GameSession) {
 
     if (c.heal) heal(s, e, c, x, y, me, cs, hash);
 
-    // Drop dead or invalid targets.
-    if (cs.target !== null && (!world.isAlive(cs.target) || (world.get(cs.target, Health)?.current ?? 0) <= 0)) {
+    // Drop dead or invalid targets (rams only strike buildings; nothing attacks its own side).
+    if (
+      cs.target !== null &&
+      (!world.isAlive(cs.target) ||
+        (world.get(cs.target, Health)?.current ?? 0) <= 0 ||
+        !isEnemy(me, world.get(cs.target, Ownership)?.player ?? me) ||
+        (c.targets === "buildings" && !world.has(cs.target, Footprint)))
+    ) {
       cs.target = null;
       if (o.type === "attack") o.type = "idle";
     }
@@ -182,12 +203,17 @@ export function combatSystem(s: GameSession) {
     if (cs.target === null && c.attack > 0 && acquires(o.type)) {
       const center = o.type === "guard" && o.target !== undefined && world.isAlive(o.target) ? world.get(o.target, Position)! : p;
       const radius = o.type === "hold" ? c.range + UNIT_RADIUS : o.type === "guard" ? GUARD_RADIUS : def.visionTiles;
-      cs.target = nearestEnemy(s, hash, center.x / 1000, center.y / 1000, radius, me);
+      cs.target = nearestEnemy(s, hash, center.x / 1000, center.y / 1000, radius, me, c);
     }
 
     if (cs.target !== null) {
       const dist = reachDistance(s, x, y, cs.target);
       if (dist <= c.range) {
+        if (dist < c.minRange) {
+          // Too close for a catapult: let the target go and look again next tick.
+          cs.target = null;
+          continue;
+        }
         world.remove(e, Movement);
         if (cs.cooldown === 0) attack(s, e, c, cs, me);
         continue;
@@ -207,15 +233,16 @@ export function combatSystem(s: GameSession) {
 
 const acquires = (t: OrderType) => t === "idle" || t === "attack-move" || t === "patrol" || t === "hold" || t === "guard";
 
-function nearestEnemy(s: GameSession, hash: SpatialHash, x: number, y: number, radius: number, me: number): Entity | null {
+function nearestEnemy(s: GameSession, hash: SpatialHash, x: number, y: number, radius: number, me: number, c: Combat): Entity | null {
   let best: Entity | null = null;
   let bestScore = Infinity;
   for (const b of hash.near(x, y, radius + 3)) {
     if (!isEnemy(me, b.owner) || (s.world.get(b.e, Health)?.current ?? 0) <= 0) continue;
+    if (c.targets === "buildings" && !b.building) continue;
     const d = reachDistance(s, x, y, b.e);
-    if (d > radius) continue;
-    // Prefer units over buildings, then the nearest.
-    const score = d + (b.building ? 1000 : 0);
+    if (d > radius || d < c.minRange) continue;
+    // Siege engines prefer structures; everyone else prefers units, then the nearest.
+    const score = d + (c.targets === "buildings" || c.bonus.building ? (b.building ? 0 : 1000) : b.building ? 1000 : 0);
     if (score < bestScore) ((bestScore = score), (best = b.e));
   }
   return best;
@@ -275,7 +302,7 @@ function chase(s: GameSession, e: Entity, cs: CombatState) {
   const t = f ? { x: f.x, y: f.y } : s.tileOf(target);
   const moving = s.world.has(e, Movement);
   if (moving && Math.max(Math.abs(t.x - cs.chaseX), Math.abs(t.y - cs.chaseY)) <= 1) return;
-  const r = s.startPath(e, f ? adjacentToRect(f.x, f.y, f.w, f.h) : atTile(t.x, t.y));
+  const r = s.startPath(e, f ? adjacentToRect(f.x, f.y, f.w, f.h) : atTile(t.x, t.y), { breach: canAttackBuildings(s, e) });
   if (r === "moving" || r === "arrived") ((cs.chaseX = t.x), (cs.chaseY = t.y));
   if (r === "unreachable") cs.target = null;
 }
@@ -296,7 +323,7 @@ function followOrder(s: GameSession, e: Entity, o: { type: OrderType; x?: number
         return;
       }
       if (!moving) {
-        const r = s.startPath(e, atTile(o.x, o.y));
+        const r = s.startPath(e, atTile(o.x, o.y), { breach: o.type === "attack-move" && canAttackBuildings(s, e) });
         if (r === "unreachable") o.type = "idle";
         if (r === "arrived" && o.type !== "patrol") o.type = "idle";
       }
@@ -366,6 +393,11 @@ export function deathSystem(s: GameSession) {
     if (hp.current > 0) continue;
     const owner = world.get(e, Ownership)!.player;
     const name = world.has(e, Footprint) ? (s.defOf(e)?.name ?? "Building") : (s.unitDef(e)?.name ?? "Unit");
+    const attacker = world.get(e, LastAttacker)?.player;
+    if (isSeat(s, e) && attacker !== undefined && attacker !== owner) {
+      captureSettlement(s, e, attacker);
+      continue;
+    }
     if (world.has(e, Footprint)) {
       s.removeBuilding(e);
       s.emit({ type: "building-destroyed", tick: s.tick, player: owner, name });
@@ -404,7 +436,7 @@ export function separationSystem(s: GameSession) {
     if (px === 0 && py === 0) continue;
     const nx = p.x + Math.max(-60, Math.min(60, px));
     const ny = p.y + Math.max(-60, Math.min(60, py));
-    if (s.moveCost(Math.floor(nx / 1000), Math.floor(ny / 1000)) > 0) ((p.x = nx), (p.y = ny));
+    if (s.moveCost(Math.floor(nx / 1000), Math.floor(ny / 1000), world.get(e, Ownership)!.player) > 0) ((p.x = nx), (p.y = ny));
   }
 }
 
@@ -435,4 +467,76 @@ export function unitCard(s: GameSession, e: Entity) {
     isWorker: s.world.has(e, Worker),
     kind: s.world.get(e, Kind)!.defId,
   };
+}
+
+// ───────────────────────── Towers ─────────────────────────
+
+/**
+ * Completed towers shoot the nearest enemy unit in range. Each unit of ammunition (e.g. wood)
+ * pays for several shots; towers fall silent when the owner runs out.
+ */
+export function towerSystem(s: GameSession) {
+  const world = s.world;
+  let hash: SpatialHash | null = null;
+  for (const b of world.query(Footprint, BuildingState, Ownership)) {
+    const tier = world.get(b, BuildingState)!.tier;
+    if (tier === 0) continue;
+    const def = s.defOf(b)?.tiers[tier - 1]?.defense;
+    if (!def) continue;
+    let ts = world.get(b, TowerState);
+    if (!ts) world.add(b, TowerState, (ts = { cooldown: 0, shotsLeft: 0, target: null, warnedTick: -100_000 }));
+    if (ts.cooldown > 0) {
+      ts.cooldown--;
+      continue;
+    }
+    hash ??= buildHash(s);
+    const me = world.get(b, Ownership)!.player;
+    const p = world.get(b, Position)!;
+    const f = world.get(b, Footprint)!;
+    const cx = p.x / 1000;
+    const cy = p.y / 1000;
+    const reach = def.range + Math.max(f.w, f.h) / 2;
+    let target: Entity | null = null;
+    let best = Infinity;
+    for (const o of hash.near(cx, cy, reach + 1)) {
+      if (o.building || !isEnemy(me, o.owner) || (world.get(o.e, Health)?.current ?? 0) <= 0) continue;
+      const d = Math.hypot(o.x - cx, o.y - cy);
+      if (d <= reach && d < best) ((best = d), (target = o.e));
+    }
+    ts.target = target;
+    if (target === null) continue;
+    if (def.ammo && ts.shotsLeft === 0) {
+      const res = s.players[me]!.resources;
+      if ((res[def.ammo.resource] ?? 0) < 1) {
+        if (s.tick - ts.warnedTick > 30 * s.ticksPerSecond) {
+          ts.warnedTick = s.tick;
+          s.emit({ type: "tower-no-ammo", tick: s.tick, player: me, entity: b, resource: def.ammo.resource });
+        }
+        continue;
+      }
+      res[def.ammo.resource]! -= 1;
+      ts.shotsLeft = def.ammo.shotsPerUnit;
+    }
+    if (def.ammo) ts.shotsLeft--;
+    ts.cooldown = Math.max(1, Math.round(def.cooldownSeconds * s.ticksPerSecond));
+    let dmg = computeDamage(s, { attack: def.attack, damageType: def.damageType, bonus: def.bonus }, target);
+    if (s.rng.next() < CRIT_CHANCE) dmg = Math.floor((dmg * CRIT_PERCENT) / 100);
+    const tp = world.get(target, Position)!;
+    const proj = world.create();
+    world.add(proj, Projectile, {
+      owner: me,
+      source: b,
+      target,
+      x: p.x,
+      y: p.y,
+      tx: tp.x,
+      ty: tp.y,
+      speed: Math.round((def.projectileSpeed * 1000) / s.ticksPerSecond),
+      damage: dmg,
+      damageType: def.damageType,
+      splash: 0,
+      bonus: def.bonus,
+      kind: def.damageType === "magic" ? "bolt" : "arrow",
+    });
+  }
 }

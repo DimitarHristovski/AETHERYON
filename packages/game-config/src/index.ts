@@ -26,6 +26,8 @@ function loadCivilization(raw: unknown): Civilization {
     for (const r of b.dropOff) if (r !== "*" && !resIds.has(r)) throw new Error(`${civ.kingdom} building ${b.id}: unknown drop-off ${r}`);
     for (const u of b.trains) if (!civ.units.some((x) => x.id === u)) throw new Error(`${civ.kingdom} building ${b.id}: trains unknown unit ${u}`);
   }
+  for (const b of civ.buildings) for (const t of b.tiers) if (t.defense?.ammo && !resIds.has(t.defense.ammo.resource)) throw new Error(`${civ.kingdom} building ${b.id}: unknown ammo ${t.defense.ammo.resource}`);
+  for (const b of civ.buildings) if ((b.wall || b.gate) && (b.footprint.w !== 1 || b.footprint.h !== 1)) throw new Error(`${civ.kingdom} building ${b.id}: walls and gates must be 1×1`);
   for (const u of civ.units) for (const r of Object.keys(u.gatherPerMinute)) if (!resIds.has(r)) throw new Error(`${civ.kingdom} unit ${u.id}: unknown resource ${r}`);
   if (new Set(civ.crops.map((c) => c.id)).size !== civ.crops.length) throw new Error(`${civ.kingdom}: duplicate crop ids`);
   if (civ.buildings.some((b) => b.farming) && civ.crops.length === 0) throw new Error(`${civ.kingdom}: farms need at least one crop`);
