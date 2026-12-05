@@ -6,6 +6,7 @@ import type { GameRenderer } from "@aetheryon/rendering-engine";
 import {
   ageName,
   nextAgeStatus,
+  rulerLabel,
   seasonAt,
   spellStatus,
   storageLimit,
@@ -16,6 +17,7 @@ import {
   type GameSession,
 } from "@aetheryon/simulation";
 import { MagicPanel } from "./MagicPanel";
+import { DiplomacyScreen, KingdomScreen, politicsSnapshot } from "./Statecraft";
 import { EconomyPanel } from "./EconomyPanel";
 import { BuildMenu } from "./BuildMenu";
 import { Minimap } from "./Minimap";
@@ -53,7 +55,10 @@ function TileDetails({ t }: { t: TileInfo }) {
   );
 }
 
-function eventText(e: GameEvent): { text: string; tone: "info" | "good" | "bad" } | null {
+/** "you" for the local player, otherwise the ruler's name and house. */
+type Namer = (player: number) => string;
+
+function eventText(e: GameEvent, name: Namer = (i) => `kingdom ${i}`): { text: string; tone: "info" | "good" | "bad" } | null {
   switch (e.type) {
     case "construction-complete":
       return { text: `${e.name} completed`, tone: "good" };
@@ -111,6 +116,20 @@ function eventText(e: GameEvent): { text: string; tone: "info" | "good" | "bad" 
       return { text: `Research complete: ${e.name}`, tone: "good" };
     case "creature-slain":
       return { text: `Your people slew a ${e.name}`, tone: "info" };
+    case "war-declared":
+      return { text: `War! ${name(e.player)} declares war on ${name(e.target)}${e.broken.length ? ` (breaking a ${e.broken.join(" and ")})` : ""}`, tone: "bad" };
+    case "peace-made":
+      return { text: `Peace between ${name(e.player)} and ${name(e.target)}`, tone: "good" };
+    case "treaty-signed":
+      return { text: `Treaty signed: ${e.proposal.replace("-", " ")} between ${name(e.player)} and ${name(e.target)}`, tone: "good" };
+    case "proposal":
+      return { text: "An envoy has arrived — open Diplomacy", tone: "info" };
+    case "proposal-expired":
+      return { text: "An envoy left without an answer", tone: "info" };
+    case "vassal-tribute":
+      return { text: `Tribute paid: ${Object.entries(e.amount).map(([k, v]) => `${v} ${k}`).join(", ")}`, tone: "info" };
+    case "independence":
+      return { text: `${name(e.player)} has thrown off its overlord!`, tone: "bad" };
     case "sacred-slain":
       return { text: `The ${e.name} was sacred: the realm loses ${e.lost} ${resName(e.resource).toLowerCase()} in shame`, tone: "bad" };
     default:
@@ -124,6 +143,7 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dismissedOutcome, setDismissedOutcome] = useState(false);
+  const [screen, setScreen] = useState<"diplomacy" | "kingdom" | null>(null);
   const { hover, inspected, cameraSpeed, edgeScroll, economy, notices, selection, set, notify } = useGameUi();
   const player = session.players[0]!;
 
@@ -158,10 +178,14 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
           age: { level: p.age, name: ageName(p.civ, p.age) },
           nextAge: nextAgeStatus(session, 0),
           spells: spellStatus(session, 0),
+          politics: politicsSnapshot(session),
         };
       })(),
     });
+    const name: Namer = (i) => (i === 0 ? "you" : session.players[i] ? rulerLabel(session.players[i]!) : `kingdom ${i}`);
     for (const e of session.drainEvents()) {
+      // Acts you took yourself are already confirmed by the command result.
+      if ((e.type === "war-declared" || e.type === "treaty-signed") && e.player === 0) continue;
       if (e.type === "unit-killed" && e.player !== 0) {
         ui.notify(`Enemy ${e.name} slain`, "good");
         continue;
@@ -174,8 +198,14 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
         ui.notify(`Rival kingdom ${e.player} has fallen`, "good");
         continue;
       }
+      // Wars and treaties anywhere in the world are news.
+      if ((e.type === "war-declared" || e.type === "peace-made" || e.type === "treaty-signed" || e.type === "independence") && e.player !== 0) {
+        const msg = eventText(e, name);
+        if (msg) ui.notify(msg.text, msg.tone);
+        continue;
+      }
       if (e.player !== 0) continue;
-      const msg = eventText(e);
+      const msg = eventText(e, name);
       if (msg) ui.notify(msg.text, msg.tone);
     }
     const now = Date.now();
@@ -185,7 +215,8 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
   const run = useCallback(
     (c: Command, success: string) => {
       const r = session.execute(c);
-      if (!r.ok || success) notify(r.ok ? success : r.reason, r.ok ? "info" : "bad");
+      if (r.ok && r.message) notify(r.message, r.accepted === false ? "bad" : r.accepted ? "good" : "info");
+      else if (!r.ok || success) notify(r.ok ? success : r.reason, r.ok ? "info" : "bad");
       refresh();
     },
     [session, notify, refresh],
@@ -284,6 +315,9 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
         </div>
       )}
 
+      {screen === "diplomacy" && <DiplomacyScreen run={run} onClose={() => setScreen(null)} />}
+      {screen === "kingdom" && <KingdomScreen run={run} onClose={() => setScreen(null)} />}
+
       {/* Top bar: resources and camera */}
       <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2">
         <div className="frame pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 bg-stone-900/90 px-4 py-2 text-sm backdrop-blur">
@@ -335,6 +369,15 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
           </button>
           <button type="button" disabled={!ready} onClick={() => rendererRef.current?.zoomBy(0.8)} className={`${actionButton} bg-stone-900/90`} aria-label="Zoom out">
             −
+          </button>
+          <button type="button" onClick={() => setScreen(screen === "diplomacy" ? null : "diplomacy")} className={`${actionButton} relative bg-stone-900/90`}>
+            DIPLOMACY
+            {(economy?.politics.proposals.length ?? 0) > 0 && (
+              <span className="absolute -top-2 -right-2 rounded-full bg-ember px-1.5 text-[10px] text-parchment">{economy!.politics.proposals.length}</span>
+            )}
+          </button>
+          <button type="button" onClick={() => setScreen(screen === "kingdom" ? null : "kingdom")} className={`${actionButton} bg-stone-900/90`}>
+            KINGDOM
           </button>
           <details className="frame relative bg-stone-900/90">
             <summary className="cursor-pointer list-none px-2 py-1.5 font-display text-[11px] tracking-widest">SETTINGS</summary>

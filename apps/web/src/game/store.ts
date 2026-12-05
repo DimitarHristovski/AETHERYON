@@ -48,6 +48,36 @@ export type EconomySnapshot = {
   age: { level: number; name: string };
   nextAge: ReturnType<typeof nextAgeStatus>;
   spells: ReturnType<typeof spellStatus>;
+  politics: PoliticsSnapshot;
+};
+
+export type KingdomView = {
+  index: number;
+  label: string;
+  house: string;
+  traits: Record<string, number>;
+  stance: "war" | "peace" | "alliance";
+  truceSeconds: number;
+  nonAggression: boolean;
+  trade: boolean;
+  embargoSeconds: number;
+  theirOpinion: number;
+  myOpinion: number;
+  reputation: number;
+  strength: number;
+  overlord: number;
+  defeated: boolean;
+  isMyVassal: boolean;
+  tradeIncome: number;
+};
+
+export type PoliticsSnapshot = {
+  me: { label: string; reputation: number; strength: number; overlord: number; taxLevel: "low" | "normal" | "high"; hasMarket: boolean };
+  kingdoms: KingdomView[];
+  proposals: { id: number; from: number; fromLabel: string; type: string; amount?: Record<string, number>; seconds: number }[];
+  income: { trade: number; tax: number };
+  quotes: { resource: string; buy: number; sell: number }[];
+  seats: { entity: number; name: string; occupied: number | null; loyalty: number | null; health: number }[];
 };
 
 /**

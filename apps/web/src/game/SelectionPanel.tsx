@@ -5,6 +5,7 @@ import { Ownership, Position, Worker } from "@aetheryon/game-engine";
 import type { Command, GameSession } from "@aetheryon/simulation";
 import { useGameUi, type SelectionInfo } from "./store";
 import { CommandPanel, UnitStats, type CommandActions } from "./CommandPanel";
+import { MarketControls } from "./Statecraft";
 import { actionButton, Cost, Panel, resName } from "./ui";
 
 /** Idle workers of player 0, nearest to the given entity first. */
@@ -122,6 +123,7 @@ export function SelectionPanel({
         </div>
       )}
       {mine && s.isSeat && <AgePanel run={run} />}
+      {mine && s.defId === "marketplace" && (s.tier?.level ?? 0) > 0 && <MarketControls run={run} />}
       {s.occupation && (
         <div className="mt-2 text-sm" aria-label="Occupation">
           <p>

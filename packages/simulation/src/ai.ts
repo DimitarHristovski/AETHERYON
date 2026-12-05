@@ -9,6 +9,7 @@
 import type { BuildingDef } from "@aetheryon/game-config";
 import { BuildingState, Construction, Footprint, Kind, Order, Ownership, Position, Production, Raider, ResearchState, Worker, type Entity } from "@aetheryon/game-engine";
 import { nextAgeStatus, researchOptions } from "./civilization";
+import { isEnemy } from "./diplomacy";
 
 import { DepositId } from "@aetheryon/terrain-engine";
 import { seatsOf } from "./conquest";
@@ -139,7 +140,7 @@ function defend(s: GameSession, p: PlayerState, v: View) {
   let intruder: Entity | null = null;
   let best = Infinity;
   for (const e of s.world.query(Order, Ownership, Position)) {
-    if (s.world.get(e, Ownership)!.player === p.index) continue;
+    if (!isEnemy(s, p.index, s.world.get(e, Ownership)!.player)) continue;
     const q = s.world.get(e, Position)!;
     const d = Math.hypot(q.x / 1000 - v.seatX, q.y / 1000 - v.seatY);
     if (d <= radius && d < best) ((best = d), (intruder = e));
@@ -363,7 +364,8 @@ function campaign(s: GameSession, p: PlayerState, v: View, peaceSeconds: number)
   if (ai.phase === "attacking") {
     const alive = ai.wave.filter((e) => s.world.isAlive(e));
     ai.wave = alive;
-    const targetGone = ai.target === null || !s.world.isAlive(ai.target) || s.world.get(ai.target, Ownership)?.player === p.index;
+    const targetOwner = ai.target === null ? undefined : s.world.get(ai.target, Ownership)?.player;
+    const targetGone = ai.target === null || !s.world.isAlive(ai.target) || targetOwner === undefined || !isEnemy(s, p.index, targetOwner);
     if (alive.length < ai.waveSize * RETREAT_RATIO || targetGone) {
       if (!targetGone) ai.attackAt += 2; // learn: come back stronger
       ai.phase = "growing";
@@ -394,7 +396,7 @@ function nearestEnemySeat(s: GameSession, p: PlayerState, v: View): Entity | nul
   let best: Entity | null = null;
   let bestD = Infinity;
   for (const other of s.players) {
-    if (other.index === p.index || other.defeated) continue;
+    if (other.index === p.index || other.defeated || !isEnemy(s, p.index, other.index)) continue;
     for (const seat of seatsOf(s, other.index)) {
       const q = s.world.get(seat, Position)!;
       const d = Math.hypot(q.x / 1000 - v.seatX, q.y / 1000 - v.seatY);

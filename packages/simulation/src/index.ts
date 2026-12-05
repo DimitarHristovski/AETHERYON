@@ -12,3 +12,7 @@ export {
 } from "./economy";
 export { ageName, nextAgeStatus, researchOptions } from "./civilization";
 export { spellStatus } from "./magic";
+export { strength, isEnemy, isAlly, incomeSummary, tradeIncome, hasMarket, type Proposal } from "./diplomacy";
+export { rulerLabel, type Ruler, type Traits } from "./politics";
+export { quotes, LOT } from "./market";
+export { seatsOf } from "./conquest";

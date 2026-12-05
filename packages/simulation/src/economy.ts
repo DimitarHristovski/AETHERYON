@@ -494,7 +494,7 @@ export function populationSystem(s: GameSession) {
 
     // Natural growth.
     const pop = s.population(p.index);
-    const canGrow = rules.growthSeconds > 0 && eco.starvingTicks === 0 && (p.resources.food ?? 0) >= rules.growthFoodThreshold && pop.used < pop.capacity;
+    const canGrow = rules.growthSeconds > 0 && p.taxLevel !== "high" && eco.starvingTicks === 0 && (p.resources.food ?? 0) >= rules.growthFoodThreshold && pop.used < pop.capacity;
     if (!canGrow) {
       eco.growthTicks = 0;
       continue;

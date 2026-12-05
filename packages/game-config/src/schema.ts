@@ -87,6 +87,8 @@ export const BuildingDef = z.object({
   wall: z.boolean().default(false),
   /** Gate: lets its owner's units pass unless locked. */
   gate: z.boolean().default(false),
+  /** Marketplace: enables buying and selling and trade agreements. */
+  market: z.boolean().default(false),
   /** Physical protection of the structure (defaults suit ordinary buildings). */
   armor: z.number().int().min(0).max(60).optional(),
   tiers: z.array(BuildingTier).min(1).max(5),
@@ -309,6 +311,16 @@ export const Civilization = z.object({
   spells: z.array(SpellDef).default([]),
   /** Native ecosystem of the homeland. */
   creatures: z.array(CreatureDef).default([]),
+  /** Gold per 10 inhabitants per minute at each tax level; high taxes halt natural growth. */
+  taxes: z.object({ low: z.number().int().min(0), normal: z.number().int().min(0), high: z.number().int().min(0) }).default({ low: 2, normal: 5, high: 10 }),
+  /** Names for AI rulers and their noble houses. */
+  rulers: z
+    .object({
+      titles: z.array(z.string()).min(1),
+      names: z.array(z.string()).min(4),
+      houses: z.array(z.string()).min(4),
+    })
+    .optional(),
   /** Population rules. */
   population: z
     .object({

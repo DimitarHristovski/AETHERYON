@@ -39,9 +39,12 @@ import { DepositId, terrainDef } from "@aetheryon/terrain-engine";
 import type { Command, CommandResult, GameEvent, LoggedCommand } from "./commands";
 import { canAttackBuildings, combatSystem, deathSystem, projectileSystem, separationSystem, towerSystem, unitCard } from "./combat";
 import { FORMATIONS, orderGroup, raidSystem } from "./military";
-import { occupationSystem } from "./conquest";
+import { occupationSystem, victorySystem } from "./conquest";
 import { ageName, beginAge, beginResearch, buildingMaxHealth, cancelAge, cancelResearch, civilizationSystem, mods, researchOptions, unitMaxHealth } from "./civilization";
 import { castSpell, magicSystem, type SpellFlash } from "./magic";
+import { cancelTreaty, declareWar, Diplomacy, diplomacySystem, isEnemy, releaseVassal, respond, sendTribute, setEmbargo } from "./diplomacy";
+import { createRuler, politicsSystem, propose, rulerLabel, type Ruler } from "./politics";
+import { createMarket, marketSystem, trade } from "./market";
 import { creatureCard, creatureDef, creatureSystem, huntStep, regrowthSystem, spawnEcosystem } from "./creatures";
 import { aiSystem, createAiState, type AiSetup, type AiState } from "./ai";
 import {
@@ -73,6 +76,8 @@ export type GameSetup = {
   raids?: boolean;
   /** AI kingdoms: personality and difficulty; `enabled: false` leaves rivals passive (tests). */
   ai?: AiSetup;
+  /** Diplomacy: whether kingdoms begin at war (default) or at peace. */
+  diplomacy?: { startAtWar?: boolean };
 };
 
 export type PlayerState = {
@@ -95,6 +100,10 @@ export type PlayerState = {
   produceOwed: Record<string, number>;
   /** Tick at which each spell is ready again. */
   spellReady: Record<string, number>;
+  /** 0–100: how far other rulers trust this kingdom's word. */
+  reputation: number;
+  taxLevel: "low" | "normal" | "high";
+  ruler: Ruler;
   /** AI controller state (null for human players or when the AI is disabled). */
   ai: AiState | null;
 };
@@ -202,6 +211,9 @@ export class GameSession {
         ageProgress: null,
         produceOwed: {},
         spellReady: {},
+        reputation: 60,
+        taxLevel: "normal",
+        ruler: null as unknown as Ruler, // assigned below once the RNG exists for every player
         ai: p.controller === "ai" && setup.ai?.enabled !== false ? createAiState(setup.ai, index) : null,
         economy: {
           autoAssign: p.controller === "ai" && setup.ai?.enabled !== false,
@@ -218,8 +230,15 @@ export class GameSession {
       this.claimTerritory(index, start.x + footprint / 2, start.y + footprint / 2, def.territoryRadius);
       this.spawnStartingUnits(index, civ, start.x, start.y, footprint);
     });
+    this.diplomacy = new Diplomacy(this.players.length, setup.diplomacy?.startAtWar !== false);
+    for (const p of this.players) p.ruler = createRuler(this, p, setup.ai?.aggression ?? "balanced");
     spawnEcosystem(this);
   }
+
+  /** Relations, opinions, proposals and vassalage between the kingdoms. */
+  diplomacy!: Diplomacy;
+  /** Shared market prices (gold per lot). */
+  readonly market = createMarket();
 
   /** Current growth per tick of a farm's crop (0 when dormant). */
   growthNow(farm: Entity): number {
@@ -352,7 +371,9 @@ export class GameSession {
         if (needsPoint && (c.x === undefined || c.y === undefined || !this.map.inBounds(c.x, c.y))) return fail("choose a point on the map");
         if (c.order === "attack") {
           if (c.target === undefined || !this.world.isAlive(c.target)) return fail("choose a target");
-          if (this.world.get(c.target, Ownership)?.player === c.player) return fail("cannot attack your own forces");
+          const owner = this.world.get(c.target, Ownership)?.player;
+          if (owner === c.player) return fail("cannot attack your own forces");
+          if (owner !== undefined && !isEnemy(this, c.player, owner)) return fail(`you are not at war with ${this.players[owner]?.ruler ? rulerLabel(this.players[owner]!) : "them"} — declare war first`);
         }
         if ((c.order === "guard" || c.order === "follow") && (c.target === undefined || !this.ownedBy(c.target, c.player))) {
           return fail(`choose one of your own units or buildings to ${c.order}`);
@@ -387,6 +408,45 @@ export class GameSession {
       case "cast": {
         if (this.players[c.player]!.defeated) return fail("your kingdom has fallen");
         const err = castSpell(this, c.player, c.spell, c.x, c.y);
+        return err ? fail(err) : { ok: true };
+      }
+      case "declare-war": {
+        const err = declareWar(this, c.player, c.target);
+        return err ? fail(err) : { ok: true };
+      }
+      case "propose": {
+        if (this.diplomacy.overlord[c.player] !== -1 && c.proposal !== "peace") return fail("a vassal's diplomacy is set by its overlord");
+        const r = propose(this, { from: c.player, to: c.target, type: c.proposal, amount: c.amount });
+        if (typeof r === "string") return fail(r);
+        return { ok: true, accepted: r.accepted, message: r.reason };
+      }
+      case "respond": {
+        const err = respond(this, c.player, c.proposal, c.accept);
+        return err ? fail(err) : { ok: true };
+      }
+      case "tribute": {
+        const err = sendTribute(this, c.player, c.target, c.amount);
+        return err ? fail(err) : { ok: true };
+      }
+      case "embargo": {
+        const err = setEmbargo(this, c.player, c.target, c.on);
+        return err ? fail(err) : { ok: true };
+      }
+      case "cancel-treaty": {
+        const err = cancelTreaty(this, c.player, c.target, c.treaty);
+        return err ? fail(err) : { ok: true };
+      }
+      case "release-vassal": {
+        const err = releaseVassal(this, c.player, c.target);
+        return err ? fail(err) : { ok: true };
+      }
+      case "set-tax": {
+        if (!["low", "normal", "high"].includes(c.level)) return fail("unknown tax level");
+        this.players[c.player]!.taxLevel = c.level;
+        return { ok: true };
+      }
+      case "market": {
+        const err = trade(this, c.player, c.action, c.resource);
         return err ? fail(err) : { ok: true };
       }
       case "hunt": {
@@ -674,10 +734,14 @@ export class GameSession {
     if (this.tick % AUTO_ASSIGN_TICKS === 0) autoAssignSystem(this);
     raidSystem(this);
     civilizationSystem(this);
+    diplomacySystem(this);
+    politicsSystem(this);
+    marketSystem(this);
     magicSystem(this);
     regrowthSystem(this);
     deathSystem(this);
     occupationSystem(this);
+    victorySystem(this);
   }
 
   private workerSystem() {
@@ -1052,11 +1116,14 @@ export class GameSession {
       for (const k of Object.keys(p.resources).sort()) mix(p.resources[k]!);
       mix(p.economy.foodOwed);
       mix(p.age);
+      mix(p.reputation);
       mix(p.researched.length);
       mix(p.ageProgress?.work ?? -1);
       mix(p.economy.starvingTicks);
       mix(p.economy.growthTicks);
     }
+    for (const r of this.diplomacy.relations.values()) mix(r.stance === "war" ? 1 : r.stance === "alliance" ? 2 : 3), mix(r.trade ? 1 : 0);
+    for (const row of this.diplomacy.opinion) for (const v of row) mix(v + 1000);
     return (h >>> 0).toString(16).padStart(8, "0") + this.map.checksum();
   }
 
@@ -1076,7 +1143,7 @@ export class GameSession {
     const owner = this.world.get(b, Ownership)?.player;
     const gate = this.world.get(b, Gate);
     if (gate && owner === player && !gate.locked && (this.world.get(b, BuildingState)?.tier ?? 0) > 0) return terrain || 10;
-    if (breach && owner !== undefined && owner !== player && terrain > 0) return BREACH_COST;
+    if (breach && owner !== undefined && player >= 0 && isEnemy(this, player, owner) && terrain > 0) return BREACH_COST;
     return 0;
   }
 

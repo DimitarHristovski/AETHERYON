@@ -4,6 +4,7 @@
 import { CombatState, Kind, Order, Ownership, Position, Production, Raider, Worker, type Entity, type OrderType } from "@aetheryon/game-engine";
 import { DEPOSIT_RESOURCE, spawnBeside } from "./economy";
 import { giveOrder } from "./combat";
+import { isEnemy } from "./diplomacy";
 import type { GameSession } from "./session";
 
 export const FORMATIONS = ["line", "column", "square", "wedge", "loose"] as const;
@@ -148,7 +149,7 @@ export function raidComposition(n: number): Record<string, number> {
 }
 
 export function raidSystem(s: GameSession) {
-  if (!s.setup.raids || s.players.length < 2) return;
+  if (!s.setup.raids || s.players.length < 2 || !isEnemy(s, 1, 0)) return;
   const tps = s.ticksPerSecond;
   const t = s.tick - RAID_FIRST_SECONDS * tps;
   if (t < 0 || t % (RAID_INTERVAL_SECONDS * tps) !== 0) return;

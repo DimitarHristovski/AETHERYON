@@ -24,6 +24,7 @@ import {
 } from "@aetheryon/game-engine";
 import { adjacentToRect, atTile } from "@aetheryon/pathfinding-engine";
 import { captureSettlement } from "./conquest";
+import { isEnemy, recordLoss } from "./diplomacy";
 import { effectiveCombat, mods } from "./civilization";
 import { creatureDef, isAutoTarget, isCreature, onCreatureDeath } from "./creatures";
 import { wardPercent } from "./magic";
@@ -91,14 +92,12 @@ function tagsOf(s: GameSession, e: Entity): string[] {
   return s.unitDef(e)?.tags ?? creatureDef(s, e)?.tags ?? [];
 }
 
-/** Whether `e` is a legitimate target for `player` (any other player's entity, or a wild creature). */
+/** Whether `e` is a legitimate target for `player` (an enemy at war, or a wild creature). */
 export function isHostile(s: GameSession, player: number, e: Entity): boolean {
   const owner = s.world.get(e, Ownership)?.player;
-  return owner !== undefined && owner !== player;
+  return owner !== undefined && isEnemy(s, player, owner);
 }
 
-/** Hostility: different players are enemies until diplomacy arrives (Phase 7). */
-export const isEnemy = (a: number, b: number) => a !== b;
 
 /**
  * Damage of one hit from an attacker with `c` against `target`, before critical strikes.
@@ -207,7 +206,7 @@ export function combatSystem(s: GameSession) {
       cs.target !== null &&
       (!world.isAlive(cs.target) ||
         (world.get(cs.target, Health)?.current ?? 0) <= 0 ||
-        !isEnemy(me, world.get(cs.target, Ownership)?.player ?? me) ||
+        !isEnemy(s, me, world.get(cs.target, Ownership)?.player ?? me) ||
         (c.targets === "buildings" && !world.has(cs.target, Footprint)))
     ) {
       cs.target = null;
@@ -252,7 +251,7 @@ function nearestEnemy(s: GameSession, hash: SpatialHash, x: number, y: number, r
   let best: Entity | null = null;
   let bestScore = Infinity;
   for (const b of hash.near(x, y, radius + 3)) {
-    if (!isEnemy(me, b.owner) || (s.world.get(b.e, Health)?.current ?? 0) <= 0) continue;
+    if (!isEnemy(s, me, b.owner) || (s.world.get(b.e, Health)?.current ?? 0) <= 0) continue;
     // Wild creatures are engaged automatically only when they are predators.
     if (b.owner === NATURE && !isAutoTarget(s, b.e)) continue;
     if (c.targets === "buildings" && !b.building) continue;
@@ -392,7 +391,7 @@ export function projectileSystem(s: GameSession) {
     if (p.splash > 0) {
       const r = p.splash;
       for (const e of world.query(Health, Ownership, Position)) {
-        if (e === p.target || !isEnemy(p.owner, world.get(e, Ownership)!.player)) continue;
+        if (e === p.target || !isEnemy(s, p.owner, world.get(e, Ownership)!.player)) continue;
         const q = world.get(e, Position)!;
         if (Math.hypot(q.x - p.tx, q.y - p.ty) / 1000 > r) continue;
         const dmg = computeDamage(s, { attack: Math.floor(p.damage / 2), damageType: p.damageType as Combat["damageType"], bonus: p.bonus }, e);
@@ -425,6 +424,7 @@ export function deathSystem(s: GameSession) {
       s.removeBuilding(e);
       s.emit({ type: "building-destroyed", tick: s.tick, player: owner, name });
     } else {
+      if (attacker !== undefined) recordLoss(s, e, attacker);
       world.destroy(e);
       s.emit({ type: "unit-killed", tick: s.tick, player: owner, name });
     }
@@ -522,7 +522,7 @@ export function towerSystem(s: GameSession) {
     let target: Entity | null = null;
     let best = Infinity;
     for (const o of hash.near(cx, cy, reach + 1)) {
-      if (o.building || !isEnemy(me, o.owner) || (world.get(o.e, Health)?.current ?? 0) <= 0) continue;
+      if (o.building || !isEnemy(s, me, o.owner) || (world.get(o.e, Health)?.current ?? 0) <= 0) continue;
       if (o.owner === NATURE && !isAutoTarget(s, o.e)) continue;
       const d = Math.hypot(o.x - cx, o.y - cy);
       if (d <= reach && d < best) ((best = d), (target = o.e));

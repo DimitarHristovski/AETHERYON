@@ -2,7 +2,7 @@
 
 > Supersedes the turn-based combat plan in ARCHITECTURE.md §8. World lore, content model, lore secrecy, database and asset pipeline carry over unchanged.
 >
-> Status: Phases 1–6 implemented (core rendering, construction, economy and farming, military, invasion and defence). The first playable loop is complete: found a settlement, gather, build, farm, recruit, defend against an AI kingdom and conquer it. Everything listed under later phases is design, not code.
+> Status: Phases 1–7 implemented (core rendering, construction, economy and farming, military, invasion and defence). The first playable loop is complete: found a settlement, gather, build, farm, recruit, defend against an AI kingdom and conquer it. Everything listed under later phases is design, not code.
 
 ## 1. Core loop
 
@@ -126,6 +126,38 @@ System order per tick: commands → AI → movement/pathfinding → gathering/co
   - **Sacred griffin:** killing it costs a human kingdom 20 Royal Influence.
   - **Regrowth:** every 2 minutes, a species below its original numbers breeds one young.
 - **AI:** advances ages when ready, upgrades its seat for the Kingdom age, and researches once a barracks stands, keeping a reserve of 100 of each resource spent.
+
+## 4f. Diplomacy and politics (Phase 7)
+
+- **Hostility:** comes only from diplomacy. `isEnemy(a, b)` is true when the pair is at war; wild creatures are hostile to everyone. Combat targeting, towers, spells, breaching, captures, AI defence and attacks, and raids all use it. Games start at war by default; a setup option starts them at peace.
+- **Relations:** stored per pair:
+  - stance: war, peace or alliance
+  - truce timer: 180 s after peace
+  - non-aggression pact
+  - trade agreement
+  - embargo timer: 600 s
+  - directional opinion (−100…100)
+  - losses, which drive war weariness
+
+  Each player also has a reputation (0–100) and an overlord (−1 for none).
+- **Acts of state:** declare war, propose a treaty, respond, send tribute, embargo, end a treaty, release a vassal.
+  - Declaring war while bound by a truce, alliance, pact or vassal oath costs 30 reputation, and every other ruler thinks less of you.
+  - Vassals cannot declare war themselves. They follow their overlord into war and pay 10% of their gold and food each minute.
+- **Opinion:** drifts toward a target set by the relationship (war −40, alliance +35, trade +15, pact +10, same race +5, ± the other side's reputation). Reputation recovers by 1 a minute.
+- **Rulers:** every kingdom has a ruler (title, name, house) with seeded traits: aggression, expansionism, honour, greed, diplomacy, caution and loyalty. AI temperament shifts aggression and expansionism.
+- **AI answers:** the AI scores each proposal from strength ratio, war weariness, opinion, the proposer's reputation and its own traits, accepts at 40 or more, and gives a reason.
+- **AI decisions:** every 10 s, an AI ruler:
+  - offers vassalage when crushed, or sues for peace when losing or weary
+  - joins allies' wars if loyal
+  - declares war on the nearest weaker kingdom when ambitious (dishonourable rulers break treaties to do so)
+  - proposes alliances against common enemies, trade and pacts
+  - demands tribute from much weaker human kingdoms, and may declare war when refused
+  - as a vassal, breaks free when it outgrows its overlord
+- **Economy:**
+  - **Marketplace:** shared prices in lots of 100 for food, wood, stone and iron. Buying raises a price 6%, selling lowers it 6% at a 70% spread, and prices drift back toward 100.
+  - **Taxes:** gold per 10 inhabitants per minute (low 2, normal 5, high 10). High taxes stop new families settling.
+  - **Trade agreements:** each partner earns 5 + distance/8 gold a minute while both have a marketplace and are not at war. Routes are drawn on the map.
+- **Victory:** won when every other kingdom has fallen or serves you as a vassal.
 
 ## 5. World data
 

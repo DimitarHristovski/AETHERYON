@@ -51,9 +51,26 @@ export type Command =
   | { type: "research"; player: number; building: Entity; research: string }
   | { type: "cancel-research"; player: number; building: Entity }
   | { type: "cast"; player: number; spell: string; x: number; y: number }
-  | { type: "hunt"; player: number; units: Entity[]; target: Entity; queue?: boolean };
+  | { type: "hunt"; player: number; units: Entity[]; target: Entity; queue?: boolean }
+  | { type: "declare-war"; player: number; target: number }
+  | {
+      type: "propose";
+      player: number;
+      target: number;
+      proposal: "peace" | "alliance" | "non-aggression" | "trade" | "offer-vassalage" | "demand-vassalage" | "demand-tribute";
+      amount?: Record<string, number>;
+    }
+  | { type: "respond"; player: number; proposal: number; accept: boolean }
+  | { type: "tribute"; player: number; target: number; amount: Record<string, number> }
+  | { type: "embargo"; player: number; target: number; on: boolean }
+  | { type: "cancel-treaty"; player: number; target: number; treaty: "alliance" | "non-aggression" | "trade" }
+  | { type: "release-vassal"; player: number; target: number }
+  | { type: "set-tax"; player: number; level: "low" | "normal" | "high" }
+  | { type: "market"; player: number; action: "buy" | "sell"; resource: string };
 
-export type CommandResult = { ok: true; entity?: Entity; count?: number } | { ok: false; reason: string };
+export type CommandResult =
+  | { ok: true; entity?: Entity; count?: number; accepted?: boolean | null; message?: string }
+  | { ok: false; reason: string };
 
 export type GameEvent =
   | { type: "construction-started"; tick: number; player: number; entity: Entity; name: string }
@@ -91,6 +108,18 @@ export type GameEvent =
   | { type: "spell-cast"; tick: number; player: number; spell: string; name: string }
   | { type: "creature-slain"; tick: number; player: number; name: string }
   | { type: "creature-born"; tick: number; player: number; name: string }
-  | { type: "sacred-slain"; tick: number; player: number; name: string; lost: number; resource: string };
+  | { type: "sacred-slain"; tick: number; player: number; name: string; lost: number; resource: string }
+  | { type: "war-declared"; tick: number; player: number; target: number; broken: string[] }
+  | { type: "peace-made"; tick: number; player: number; target: number }
+  | { type: "treaty-signed"; tick: number; player: number; target: number; proposal: string }
+  | { type: "treaty-cancelled"; tick: number; player: number; target: number; treaty: string }
+  | { type: "proposal"; tick: number; player: number; from: number; proposal: string; id: number }
+  | { type: "proposal-declined"; tick: number; player: number; target: number; proposal: string }
+  | { type: "proposal-expired"; tick: number; player: number; from: number; proposal: string }
+  | { type: "tribute"; tick: number; player: number; target: number; amount: Record<string, number> }
+  | { type: "vassal-tribute"; tick: number; player: number; target: number; amount: Record<string, number> }
+  | { type: "vassalized"; tick: number; player: number; target: number }
+  | { type: "vassal-released"; tick: number; player: number; target: number }
+  | { type: "independence"; tick: number; player: number; target: number };
 
 export type LoggedCommand = { tick: number; command: Command };

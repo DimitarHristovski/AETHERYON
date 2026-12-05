@@ -101,14 +101,20 @@ export function updateDefeats(s: GameSession) {
       s.emit({ type: "player-restored", tick: s.tick, player: p.index });
     }
   }
-  const standing = s.players.filter((p) => !p.defeated);
-  if (standing.length === 1 && s.players.length > 1 && !s.winner) {
+  // Victory: every other kingdom has fallen or serves as a vassal.
+  const standing = s.players.filter((p) => !p.defeated && s.diplomacy.overlord[p.index] === -1);
+  if (standing.length === 1 && s.players.length > 1 && s.winner === null) {
     s.winner = standing[0]!.index;
     s.emit({ type: "victory", tick: s.tick, player: s.winner });
   }
 }
 
 /** Every 5 s: garrisons raise loyalty in occupied towns; empty ones drift toward rebellion. */
+/** Re-checks victory periodically (vassalage can decide a war without a battle). */
+export function victorySystem(s: GameSession) {
+  if (s.winner === null && s.tick % (5 * s.ticksPerSecond) === 0) updateDefeats(s);
+}
+
 export function occupationSystem(s: GameSession) {
   if (s.tick % OCCUPATION_CHECK_TICKS !== 0) return;
   const world = s.world;

@@ -1067,6 +1067,47 @@
           }
         }
       ]
+    },
+    {
+      "id": "marketplace",
+      "name": "Crown Market",
+      "category": "economic",
+      "footprint": {
+        "w": 3,
+        "h": 3
+      },
+      "age": 2,
+      "maxBuilders": 3,
+      "market": true,
+      "assetKey": "humans/imperial-humans/buildings/marketplace",
+      "description": "Covered market hall and stalls; buy and sell goods at shared prices and make trade agreements with other kingdoms.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 150,
+            "gold": 50
+          },
+          "buildSeconds": 45,
+          "maxHealth": 1100,
+          "visionTiles": 5,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "Open market square ringed by timber stalls and a covered weighhouse"
+        },
+        {
+          "cost": {
+            "wood": 100,
+            "stone": 150,
+            "gold": 100
+          },
+          "buildSeconds": 50,
+          "maxHealth": 1500,
+          "visionTiles": 5,
+          "populationCapacity": 0,
+          "storage": 200,
+          "visual": "Stone guildhall arcade with violet awnings and a clock-free bell tower"
+        }
+      ]
     }
   ],
   "units": [
@@ -2633,5 +2674,44 @@
       "leash": 6,
       "lairDeposit": "gold"
     }
-  ]
+  ],
+  "taxes": {
+    "low": 2,
+    "normal": 5,
+    "high": 10
+  },
+  "rulers": {
+    "titles": [
+      "Queen",
+      "King",
+      "Duchess",
+      "Duke",
+      "Margravine",
+      "Margrave"
+    ],
+    "names": [
+      "Ysolde",
+      "Aldric",
+      "Maerwyn",
+      "Corentin",
+      "Elise",
+      "Tavish",
+      "Seraphine",
+      "Godric",
+      "Isaura",
+      "Benedict",
+      "Ottilie",
+      "Lucan"
+    ],
+    "houses": [
+      "House Corvane",
+      "House Ashbourne",
+      "House Merrowgate",
+      "House Halvane",
+      "House Dunmere",
+      "House Thessaly",
+      "House Gravemont",
+      "House Lysander"
+    ]
+  }
 }

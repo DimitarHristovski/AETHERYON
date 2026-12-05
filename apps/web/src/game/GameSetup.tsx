@@ -28,6 +28,7 @@ export function GameSetup() {
   const [opponents, setOpponents] = useState(1);
   const [sandbox, setSandbox] = useState(true);
   const [raids, setRaids] = useState(false);
+  const [startAtWar, setStartAtWar] = useState(true);
   const [difficulty, setDifficulty] = useState<"easy" | "normal" | "hard">("normal");
   const [aggression, setAggression] = useState<"passive" | "balanced" | "aggressive">("balanced");
   const [session, setSession] = useState<GameSession | null>(null);
@@ -44,6 +45,7 @@ export function GameSetup() {
           sandbox,
           raids: raids && opponents > 0,
           ai: { difficulty, aggression },
+          diplomacy: { startAtWar },
           players: [
             { kingdom, controller: "human" },
             ...Array.from({ length: opponents }, () => ({ kingdom, controller: "ai" as const })),
@@ -150,6 +152,15 @@ export function GameSetup() {
           <span className="font-display text-xs tracking-widest text-bronze uppercase">Sandbox stockpile</span>
           <span className="block text-sm text-parchment-dim">
             Start with 5,000 of each resource. Gathering arrives in Phase 3, so without this you can only afford a few buildings.
+          </span>
+        </span>
+      </label>
+      <label className="flex items-start gap-3">
+        <input type="checkbox" checked={startAtWar} disabled={opponents === 0} onChange={(e) => setStartAtWar(e.target.checked)} className="mt-1.5 accent-[#c9a227]" />
+        <span>
+          <span className="font-display text-xs tracking-widest text-bronze uppercase">Begin at war</span>
+          <span className="block text-sm text-parchment-dim">
+            Untick to begin at peace: rival rulers will trade, ally, demand tribute and declare wars according to their temperament.
           </span>
         </span>
       </label>

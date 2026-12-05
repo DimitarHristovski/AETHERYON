@@ -560,6 +560,7 @@ export class GameRenderer {
     this.drawOverlay();
     this.drawSelectionExtras();
     this.drawSpellFlashes();
+    this.drawTradeRoutes();
   }
 
   private snapshotPositions() {
@@ -953,6 +954,33 @@ export class GameRenderer {
           g.stroke({ width: 1, color: 0xecc94b, alpha: 0.5 });
         }
       }
+    }
+  }
+
+  /** Dashed gold lines between this player's capital and its trade partners' capitals. */
+  private drawTradeRoutes() {
+    const g = this.overlay;
+    const s = this.session;
+    const home = s.world.get(s.players[this.player]!.capital, Position);
+    if (!home) return;
+    for (const other of s.players) {
+      if (other.index === this.player) continue;
+      const r = s.diplomacy.rel(this.player, other.index);
+      if (!r.trade || r.stance === "war") continue;
+      const there = s.world.get(other.capital, Position);
+      if (!there) continue;
+      const ax = (home.x / 1000) * TILE_PX;
+      const ay = (home.y / 1000) * TILE_PX;
+      const bx = (there.x / 1000) * TILE_PX;
+      const by = (there.y / 1000) * TILE_PX;
+      const len = Math.hypot(bx - ax, by - ay);
+      const dash = 6;
+      for (let d = 0; d < len; d += dash * 2) {
+        const t0 = d / len;
+        const t1 = Math.min(1, (d + dash) / len);
+        g.moveTo(ax + (bx - ax) * t0, ay + (by - ay) * t0).lineTo(ax + (bx - ax) * t1, ay + (by - ay) * t1);
+      }
+      g.stroke({ width: 1.5, color: 0xecc94b, alpha: 0.6 });
     }
   }
 
