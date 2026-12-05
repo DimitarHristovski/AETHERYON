@@ -31,8 +31,10 @@ The player rules a settlement that grows through five civilization ages (Settlem
      pathfinding-engine  grid A* (8-dir, terrain costs, no corner cutting, budgeted)
      simulation       session: commands, placement, worker/movement/construction/repair systems
      game-config      validated civilization definitions (buildings, units, resources)
-     (later) construction, worker, farming, economy, population, combat,
-     pathfinding, creature, magic, research, territory, diplomacy, ai, fog, networking
+     networking       wire protocol, command validation (Zod), lockstep client, Socket.IO client
+     (later) fog of war, interest management
+
+apps/server (Node, Socket.IO)   rooms · lobby · authoritative 20 tps game · resync · persistence
 ```
 
 Rules:
@@ -207,11 +209,28 @@ Planet → Continent → Kingdom → Settlement/Battlefield. Phase 1 implements 
 
 ## 9. Persistence
 
-Active simulation stays in memory. Saves are versioned snapshots `{ version, seed, config, tick, world arrays, entities, commandLogTail }` with a checksum for corruption detection. Single-player saves go to IndexedDB. Multiplayer and persistent worlds go to Postgres, written in batches and on important events, never per movement frame.
+Active simulation stays in memory. Because the simulation is deterministic, a game is fully described by its **setup plus the log of commands players issued** (commands the AI issues inside `step` are not logged; replay re-derives them). A save is `{ format, version, name, savedAt, player, setup, log, tick, checksum, integrity }`:
+
+- `checksum` is `GameSession.checksum()` at the saved tick. Loading replays the log (`SaveLoader`, a slice per frame with progress) and refuses the save if the result differs: altered files or a different simulation build.
+- `integrity` is a digest of every other field, so damaged files are rejected before replaying.
+- `version` is `SIMULATION_VERSION`; bump it whenever a change makes old logs replay differently.
+
+Single-player saves live in IndexedDB: five manual slots, an autosave every minute and on leaving the game, and export/import as a `.aetheryon.json` file. Multiplayer games are written by the server to `GAME_SAVE_DIR` (atomic JSON files, every 30 s and on shutdown) and restored on start. Replay costs ≈0.3 ms per tick (an hour-long game restores in roughly 25 s); periodic state snapshots can shorten this later. Postgres-backed persistent worlds come with accounts.
 
 ## 10. Multiplayer (Phase 8)
 
-Server-authoritative: clients send commands with sequence numbers, and the server runs the same deterministic simulation. Clients receive visibility-filtered deltas (interest management), interpolate, and resync from snapshots on reconnect.
+**Authoritative lockstep.** The game server (`apps/server`) owns the real game; clients send only commands.
+
+1. A client sends `{ seq, command }`. The server ignores repeated or older sequence numbers (safe resends), applies a token-bucket rate limit (20 orders/s), refuses orders from fallen kingdoms, and validates the shape with a strict Zod schema (`packages/networking/src/protocol.ts`). The player index always comes from the connection, never the message.
+2. Valid commands queue for the next tick. At the start of each tick the server executes them; the game rules accept or reject each one (rejections go back with a reason). If a command throws, the server rebuilds its game from the log so it never drifts from the clients.
+3. The server steps the simulation (20 tps, drift-corrected) and broadcasts the tick's accepted commands `{ t, c }`.
+4. Each client's `LockstepClient` applies batches in order at the server's pace (fast-forwarding when behind) and reports its checksum every 100 ticks. A mismatch or a missing batch makes the server send a snapshot (setup + log + tick), which the client replays: automatic resync.
+
+**Sessions.** Rooms have 5-character codes, a host who sets the map and AI rivals, a ready check, and up to four kingdoms (two on 64×64). A seat belongs to a reconnection token, so a dropped player reconnects automatically (orders issued while offline are sent once the seat is reclaimed), and a reloaded page offers *Rejoin*. The game continues while anyone is connected, pauses when everyone is away, and the room closes after 30 minutes without players.
+
+**In the browser** the renderer takes a `SimulationDriver`: single player executes directly on the local clock; multiplayer submits to the server and advances on its batches. The HUD reads the local seat from the store instead of assuming player 0.
+
+**Deferred:** interest management (every client holds the whole game, so hidden information waits for fog of war), accounts in place of tokens, NestJS hosting of the room logic (it is framework-independent), and spectators.
 
 ## 11. Phased plan
 
@@ -223,8 +242,8 @@ Server-authoritative: clients send commands with sequence numbers, and the serve
 | 4 Military | 12 Valdorian units, barracks/range/stables/tower recruitment with tiers and rally points, drag-box/double-click/control-group selection, move/attack/attack-move/patrol/hold/guard/follow/stop/retreat, real-time combat (melee, projectiles, splash, healing, counters, crits), flying, separation, 5 formations, scripted raids | ✅ (flow fields, morale and flanking deferred; see 4c) |
 | 5 Invasion & defence | drag-built palisades and stone walls with connecting segments, owner-only gates with locking, arrow towers with ammunition, wall breaching, rams and catapults, settlement capture with territory and buildings, occupation loyalty and rebellion, defeat and victory, AI kingdoms | ✅ (moats, traps, magical barriers and fog of war still to come) |
 | 6 Civilization | five ages (I–III fully playable), 17-item research tree across six categories with live effects, Royal Influence and mana production, Valdoria-only Basilica and Royal Court, four kingdom spells, eight native creature species with hunting, predators, a lair boss, a sacred griffin and herd regrowth; AI uses ages and research | ✅ (tiers IV–V art and content, livestock and domestication still to come) |
-| 7 Grand strategy | regional maps, diplomacy, trade, wars | ⬜ |
-| 8 Multiplayer | authoritative server, sync, reconnection | ⬜ |
+| 7 Grand strategy | diplomacy (war, peace, alliances, pacts, trade, tribute, vassals, embargoes), AI rulers with traits, reputation, market, taxes | ✅ (regional maps still to come) |
+| 8 Multiplayer | Socket.IO game server, lobby and room codes, authoritative lockstep with command validation, rate limits and duplicate protection, checksum resync, reconnection, server-side persistence, local save slots and autosave | ✅ (interest management, accounts and spectators deferred) |
 | 9–10 | remaining civilizations; Aevaryn and Vael'Unar | ⬜ |
 
 ## 12. Risks

@@ -1,0 +1,26 @@
+{
+  "name": "@aetheryon/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aetheryon/game-config": "workspace:*",
+    "@aetheryon/networking": "workspace:*",
+    "@aetheryon/simulation": "workspace:*",
+    "socket.io": "^4.8.4",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@aetheryon/tsconfig": "workspace:*",
+    "@types/node": "^22",
+    "socket.io-client": "^4.8.4",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

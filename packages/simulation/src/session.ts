@@ -169,6 +169,9 @@ export class GameSession {
   readonly dirtyTiles = new Set<number>();
   private pathfinder: Pathfinder;
   private pathBudget = 0;
+  /** True while systems run (commands issued by the AI then are not logged). */
+  private stepping = false;
+  private replayCursor = 0;
 
   constructor(readonly setup: GameSetup) {
     if (setup.players.length < 1) throw new Error("at least one player is required");
@@ -284,8 +287,54 @@ export class GameSession {
     const player = this.players[command.player];
     if (!player) return fail("unknown player");
     const result = this.apply(command);
-    if (result.ok) this.commandLog.push({ tick: this.tick, command });
+    // Only commands from outside the simulation are recorded: AI decisions made inside `step`
+    // are re-derived when the log is replayed.
+    if (result.ok && !this.stepping) this.commandLog.push({ tick: this.tick, command });
     return result;
+  }
+
+  /**
+   * One lockstep tick: apply the commands scheduled for the current tick (in order), then advance.
+   * Clients and the server call this with the same batches, so every copy stays identical.
+   */
+  advance(commands: readonly Command[] = []): CommandResult[] {
+    const results = commands.map((c) => this.execute(c));
+    this.step();
+    this.clock.tick++;
+    return results;
+  }
+
+  /**
+   * Rebuilds a game from its setup and external command log, up to `untilTick` (default: the
+   * last logged tick). Deterministic: the result matches the original session tick for tick.
+   */
+  static replay(setup: GameSetup, log: readonly LoggedCommand[], untilTick?: number): GameSession {
+    const s = new GameSession(setup);
+    const end = untilTick ?? (log.length ? log[log.length - 1]!.tick : 0);
+    s.replayTo(log, end);
+    return s;
+  }
+
+  /**
+   * Advances this session through `log` until `tick`, at most `maxTicks` at a time (so callers
+   * can spread a long replay over several frames). Returns true once `tick` is reached.
+   */
+  replayTo(log: readonly LoggedCommand[], tick: number, maxTicks = Infinity): boolean {
+    let i = this.replayCursor;
+    // Commands logged before the current tick were already applied.
+    while (i < log.length && log[i]!.tick < this.tick) i++;
+    let ran = 0;
+    while (this.tick < tick && ran < maxTicks) {
+      const batch: Command[] = [];
+      while (i < log.length && log[i]!.tick === this.tick) batch.push(log[i++]!.command);
+      this.advance(batch);
+      ran++;
+    }
+    if (this.tick === tick) while (i < log.length && log[i]!.tick === this.tick) this.execute(log[i++]!.command);
+    this.replayCursor = i;
+    this.drainEvents(); // replayed history is not news
+    this.spellFlashes = [];
+    return this.tick >= tick;
   }
 
   private apply(c: Command): CommandResult {
@@ -717,6 +766,15 @@ export class GameSession {
 
   /** Advance one tick. System order is fixed for determinism. */
   step(): void {
+    this.stepping = true;
+    try {
+      this.runSystems();
+    } finally {
+      this.stepping = false;
+    }
+  }
+
+  private runSystems() {
     this.pathBudget = PATHS_PER_TICK;
     aiSystem(this);
     this.workerSystem();

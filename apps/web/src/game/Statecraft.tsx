@@ -17,26 +17,27 @@ import { useGameUi, type KingdomView, type PoliticsSnapshot } from "./store";
 import { actionButton, resName } from "./ui";
 
 /** Everything the diplomacy and kingdom screens show, read from the simulation. */
-export function politicsSnapshot(s: GameSession): PoliticsSnapshot {
+export function politicsSnapshot(s: GameSession, mine: number, names: Record<number, string> = {}): PoliticsSnapshot {
+  const label = (i: number) => names[i] ?? rulerLabel(s.players[i]!);
   const d = s.diplomacy;
-  const me = s.players[0]!;
+  const me = s.players[mine]!;
   const sec = (ticks: number) => Math.max(0, Math.ceil(ticks / s.ticksPerSecond));
   return {
     me: {
-      label: rulerLabel(me),
+      label: label(mine),
       reputation: me.reputation,
-      strength: strength(s, 0),
-      overlord: d.overlord[0]!,
+      strength: strength(s, mine),
+      overlord: d.overlord[mine]!,
       taxLevel: me.taxLevel,
-      hasMarket: hasMarket(s, 0),
+      hasMarket: hasMarket(s, mine),
     },
     kingdoms: s.players
-      .filter((p) => p.index !== 0)
+      .filter((p) => p.index !== mine)
       .map((p) => {
-        const r = d.rel(0, p.index);
+        const r = d.rel(mine, p.index);
         return {
           index: p.index,
-          label: rulerLabel(p),
+          label: label(p.index),
           house: p.ruler.house,
           traits: { ...p.ruler.traits },
           stance: r.stance,
@@ -44,22 +45,23 @@ export function politicsSnapshot(s: GameSession): PoliticsSnapshot {
           nonAggression: r.nonAggression,
           trade: r.trade,
           embargoSeconds: sec(r.embargoUntil - s.tick),
-          theirOpinion: d.opinion[p.index]![0]!,
-          myOpinion: d.opinion[0]![p.index]!,
+          theirOpinion: d.opinion[p.index]![mine]!,
+          myOpinion: d.opinion[mine]![p.index]!,
           reputation: p.reputation,
           strength: strength(s, p.index),
           overlord: d.overlord[p.index]!,
+          overlordLabel: d.overlord[p.index]! >= 0 ? label(d.overlord[p.index]!) : null,
           defeated: p.defeated,
-          isMyVassal: d.overlord[p.index] === 0,
-          tradeIncome: tradeIncome(s, 0, p.index),
+          isMyVassal: d.overlord[p.index] === mine,
+          tradeIncome: tradeIncome(s, mine, p.index),
         };
       }),
     proposals: d.proposals
-      .filter((p) => p.to === 0)
-      .map((p) => ({ id: p.id, from: p.from, fromLabel: rulerLabel(s.players[p.from]!), type: p.type, amount: p.amount, seconds: sec(p.expires - s.tick) })),
-    income: incomeSummary(s, 0),
+      .filter((p) => p.to === mine)
+      .map((p) => ({ id: p.id, from: p.from, fromLabel: label(p.from), type: p.type, amount: p.amount, seconds: sec(p.expires - s.tick) })),
+    income: incomeSummary(s, mine),
     quotes: quotes(s),
-    seats: seatsOf(s, 0).map((e) => {
+    seats: seatsOf(s, mine).map((e) => {
       const occ = s.world.get(e, Occupation);
       const hp = s.world.get(e, Health)!;
       const p = s.world.get(e, Position)!;
@@ -185,7 +187,7 @@ function KingdomCard({
           {k.trade && ` · trade +${k.tradeIncome} gold/min`}
           {k.embargoSeconds > 0 && ` · embargo ${k.embargoSeconds}s`}
           {k.isMyVassal && " · your vassal"}
-          {k.overlord === 0 ? "" : k.overlord > 0 ? ` · vassal of kingdom ${k.overlord}` : ""}
+          {!k.isMyVassal && k.overlordLabel && ` · vassal of ${k.overlordLabel}`}
         </p>
       </div>
       <div className="mt-2 grid gap-4 md:grid-cols-[1fr_1fr]">

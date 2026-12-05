@@ -12,6 +12,7 @@ An original high-fantasy RPG world: twelve civilizations, 144 kingdoms, and olde
 
 ```
 apps/web            Next.js 16 (App Router) — game (/play), Atlas and Codex
+apps/server         Multiplayer game server (Socket.IO): rooms, authoritative lockstep, persistence
 packages/lore       World-content schemas (Zod) + canonical content (12 races, 144 kingdoms, 13 languages)
                     └─ /restricted   server-only divine lore (never imported by apps/web)
                     └─ /visual       visual identity profiles for all 144 subraces
@@ -25,6 +26,7 @@ packages/game-config      Validated civilization definitions (Valdoria first)
 packages/pathfinding-engine  Grid A* for ground units
 packages/simulation       Game session: commands, construction, economy, combat, conquest, AI, ages, research, magic, creatures, diplomacy
 packages/rendering-engine PixiJS renderer (chunked terrain, culling, input) and minimap
+packages/networking       Multiplayer protocol, command validation, lockstep client
 packages/tsconfig   Shared strict TypeScript config
 ```
 
@@ -40,9 +42,12 @@ packages/tsconfig   Shared strict TypeScript config
 pnpm install
 pnpm content:validate        # schema + cross-record checks on all world content
 pnpm --filter @aetheryon/web dev   # http://localhost:3000
+pnpm --filter @aetheryon/server dev   # multiplayer game server on :3001
 ```
 
-Open http://localhost:3000/play to found a settlement, build it up, defend it and conquer AI rivals (Phases 1–6: map, camera, construction, gathering, farming, population, recruitment, real-time combat, walls, towers, siege, conquest, AI kingdoms, civilization ages, research, magic, native creatures, diplomacy, trade and AI politics).
+`pnpm dev` starts both. The server reads `GAME_SERVER_PORT`, `CORS_ORIGINS` and `GAME_SAVE_DIR` (see `.env.example`); the web app finds it at `NEXT_PUBLIC_GAME_SERVER_URL` or, by default, the same host on port 3001.
+
+Open http://localhost:3000/play to found a settlement, build it up, defend it and conquer AI rivals or other players (Phases 1–8: map, camera, construction, gathering, farming, population, recruitment, real-time combat, walls, towers, siege, conquest, AI kingdoms, civilization ages, research, magic, native creatures, diplomacy, trade and AI politics, multiplayer, save games).
 
 The web app reads public world content directly from `@aetheryon/lore`; it does not need a database yet.
 

@@ -1,11 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { civilizations } from "@aetheryon/game-config";
 import { getKingdom } from "@aetheryon/lore";
 import { MAP_SIZES, type Abundance, type Climate } from "@aetheryon/map-engine";
-import { GameSession } from "@aetheryon/simulation";
+import { createSave, GameSession } from "@aetheryon/simulation";
 import { GameView } from "./GameView";
+import { SaveSlots, saveName } from "./SaveSlots";
+import { AUTOSAVE_SLOT, restore, writeSave } from "./saves";
+import { actionButton } from "./ui";
+
+const AUTOSAVE_MS = 60_000;
+
+function autosave(session: GameSession) {
+  return writeSave(
+    AUTOSAVE_SLOT,
+    createSave(session, { name: saveName(session), player: 0, savedAt: Date.now() }),
+  ).catch(() => {
+    // Storage unavailable (private mode, quota): the game goes on without autosaves.
+  });
+}
 
 const field =
   "frame w-full rounded-none bg-stone-900 px-3 py-2 text-base text-parchment focus-visible:outline focus-visible:outline-gold";
@@ -33,8 +47,66 @@ export function GameSetup() {
   const [aggression, setAggression] = useState<"passive" | "balanced" | "aggressive">("balanced");
   const [session, setSession] = useState<GameSession | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState<number | null>(null);
 
-  if (session) return <GameView session={session} onExit={() => setSession(null)} />;
+  useEffect(() => {
+    if (!session) return;
+    const timer = window.setInterval(() => void autosave(session), AUTOSAVE_MS);
+    return () => window.clearInterval(timer);
+  }, [session]);
+
+  const load = (data: unknown) => {
+    setError(null);
+    setRestoring(0);
+    restore(data, setRestoring)
+      .then((r) => setSession(r.session))
+      .catch((e: Error) => setError(`This save cannot be loaded: ${e.message}`))
+      .finally(() => setRestoring(null));
+  };
+
+  const progress = restoring !== null && (
+    <div
+      role="status"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-stone-950/80"
+    >
+      <div className="frame w-72 bg-stone-900 p-5 text-center">
+        <p className="font-display text-xs tracking-widest text-bronze">RESTORING THE REALM</p>
+        <div className="mt-3 h-2 bg-stone-800">
+          <div className="h-2 bg-gold" style={{ width: `${Math.round(restoring * 100)}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+
+  if (session) {
+    return (
+      <>
+        <GameView
+          session={session}
+          onExit={() => {
+            void autosave(session);
+            setSession(null);
+          }}
+          menu={
+            <details className="frame relative bg-stone-900/90">
+              <summary className="cursor-pointer list-none px-2 py-1.5 font-display text-[11px] tracking-widest">
+                SAVE / LOAD
+              </summary>
+              <div className="frame absolute right-0 z-10 mt-1 w-[26rem] max-w-[90vw] bg-stone-900 p-3">
+                <SaveSlots session={session} onLoad={load} />
+                {error && (
+                  <p role="alert" className="mt-2 text-sm text-ember">
+                    {error}
+                  </p>
+                )}
+              </div>
+            </details>
+          }
+        />
+        {progress}
+      </>
+    );
+  }
 
   const start = () => {
     try {
@@ -58,130 +130,219 @@ export function GameSetup() {
   };
 
   return (
-    <form
-      className="frame mx-auto max-w-xl space-y-4 p-6"
-      onSubmit={(e) => {
-        e.preventDefault();
-        start();
-      }}
-    >
-      <label className="block">
-        <span className="font-display text-xs tracking-widest text-bronze uppercase">Kingdom</span>
-        <select className={field} value={kingdom} onChange={(e) => setKingdom(e.target.value)}>
-          {playable.map((k) => {
-            const lore = getKingdom(k);
-            return (
-              <option key={k} value={k}>
-                {lore ? `${lore.subrace} of ${lore.name}` : k}
-              </option>
-            );
-          })}
-        </select>
-        <span className="mt-1 block text-sm text-parchment-dim">
-          The first playable version includes Valdoria only; the other 143 kingdoms follow once its full loop works.
-        </span>
-      </label>
-      <div className="grid gap-4 sm:grid-cols-2">
+    <>
+      {progress}
+      <form
+        className="frame mx-auto max-w-xl space-y-4 p-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          start();
+        }}
+      >
         <label className="block">
-          <span className="font-display text-xs tracking-widest text-bronze uppercase">Map seed</span>
-          <input className={field} value={seed} onChange={(e) => setSeed(e.target.value)} maxLength={64} />
-        </label>
-        <label className="block">
-          <span className="font-display text-xs tracking-widest text-bronze uppercase">Map size</span>
-          <select className={field} value={size} onChange={(e) => setSize(Number(e.target.value))}>
-            {Object.values(MAP_SIZES).map((s) => (
-              <option key={s} value={s}>
-                {sizeLabels[s]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="font-display text-xs tracking-widest text-bronze uppercase">Climate</span>
-          <select className={field} value={climate} onChange={(e) => setClimate(e.target.value as Climate)}>
-            {(["temperate", "cold", "arid", "tropical", "volcanic"] as const).map((c) => (
-              <option key={c} value={c}>
-                {c[0]!.toUpperCase() + c.slice(1)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="font-display text-xs tracking-widest text-bronze uppercase">Resources</span>
-          <select className={field} value={abundance} onChange={(e) => setAbundance(e.target.value as Abundance)}>
-            {(["scarce", "normal", "rich"] as const).map((a) => (
-              <option key={a} value={a}>
-                {a[0]!.toUpperCase() + a.slice(1)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block sm:col-span-2">
-          <span className="font-display text-xs tracking-widest text-bronze uppercase">Rival settlements</span>
-          <select className={field} value={opponents} onChange={(e) => setOpponents(Number(e.target.value))}>
-            {(size <= 32 ? [0] : size <= 64 ? [0, 1] : [0, 1, 2, 3]).map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
+          <span className="font-display text-xs tracking-widest text-bronze uppercase">
+            Kingdom
+          </span>
+          <select className={field} value={kingdom} onChange={(e) => setKingdom(e.target.value)}>
+            {playable.map((k) => {
+              const lore = getKingdom(k);
+              return (
+                <option key={k} value={k}>
+                  {lore ? `${lore.subrace} of ${lore.name}` : k}
+                </option>
+              );
+            })}
           </select>
           <span className="mt-1 block text-sm text-parchment-dim">
-            Each rival is an AI kingdom playing by your rules: it gathers, builds, recruits, defends and attacks.
+            The first playable version includes Valdoria only; the other 143 kingdoms follow once
+            its full loop works.
           </span>
         </label>
-        <label className="block">
-          <span className="font-display text-xs tracking-widest text-bronze uppercase">AI skill</span>
-          <select className={field} value={difficulty} onChange={(e) => setDifficulty(e.target.value as typeof difficulty)} disabled={opponents === 0}>
-            <option value="easy">Easy — slow to decide</option>
-            <option value="normal">Normal</option>
-            <option value="hard">Hard — quick and efficient</option>
-          </select>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="font-display text-xs tracking-widest text-bronze uppercase">
+              Map seed
+            </span>
+            <input
+              className={field}
+              value={seed}
+              onChange={(e) => setSeed(e.target.value)}
+              maxLength={64}
+            />
+          </label>
+          <label className="block">
+            <span className="font-display text-xs tracking-widest text-bronze uppercase">
+              Map size
+            </span>
+            <select
+              className={field}
+              value={size}
+              onChange={(e) => setSize(Number(e.target.value))}
+            >
+              {Object.values(MAP_SIZES).map((s) => (
+                <option key={s} value={s}>
+                  {sizeLabels[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="font-display text-xs tracking-widest text-bronze uppercase">
+              Climate
+            </span>
+            <select
+              className={field}
+              value={climate}
+              onChange={(e) => setClimate(e.target.value as Climate)}
+            >
+              {(["temperate", "cold", "arid", "tropical", "volcanic"] as const).map((c) => (
+                <option key={c} value={c}>
+                  {c[0]!.toUpperCase() + c.slice(1)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="font-display text-xs tracking-widest text-bronze uppercase">
+              Resources
+            </span>
+            <select
+              className={field}
+              value={abundance}
+              onChange={(e) => setAbundance(e.target.value as Abundance)}
+            >
+              {(["scarce", "normal", "rich"] as const).map((a) => (
+                <option key={a} value={a}>
+                  {a[0]!.toUpperCase() + a.slice(1)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="font-display text-xs tracking-widest text-bronze uppercase">
+              Rival settlements
+            </span>
+            <select
+              className={field}
+              value={opponents}
+              onChange={(e) => setOpponents(Number(e.target.value))}
+            >
+              {(size <= 32 ? [0] : size <= 64 ? [0, 1] : [0, 1, 2, 3]).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-sm text-parchment-dim">
+              Each rival is an AI kingdom playing by your rules: it gathers, builds, recruits,
+              defends and attacks.
+            </span>
+          </label>
+          <label className="block">
+            <span className="font-display text-xs tracking-widest text-bronze uppercase">
+              AI skill
+            </span>
+            <select
+              className={field}
+              value={difficulty}
+              onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}
+              disabled={opponents === 0}
+            >
+              <option value="easy">Easy — slow to decide</option>
+              <option value="normal">Normal</option>
+              <option value="hard">Hard — quick and efficient</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="font-display text-xs tracking-widest text-bronze uppercase">
+              AI temperament
+            </span>
+            <select
+              className={field}
+              value={aggression}
+              onChange={(e) => setAggression(e.target.value as typeof aggression)}
+              disabled={opponents === 0}
+            >
+              <option value="passive">Passive — late, large attacks</option>
+              <option value="balanced">Balanced</option>
+              <option value="aggressive">Aggressive — early, frequent attacks</option>
+            </select>
+          </label>
+        </div>
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={sandbox}
+            onChange={(e) => setSandbox(e.target.checked)}
+            className="mt-1.5 accent-[#c9a227]"
+          />
+          <span>
+            <span className="font-display text-xs tracking-widest text-bronze uppercase">
+              Sandbox stockpile
+            </span>
+            <span className="block text-sm text-parchment-dim">
+              Start with 5,000 of each resource. Gathering arrives in Phase 3, so without this you
+              can only afford a few buildings.
+            </span>
+          </span>
         </label>
-        <label className="block">
-          <span className="font-display text-xs tracking-widest text-bronze uppercase">AI temperament</span>
-          <select className={field} value={aggression} onChange={(e) => setAggression(e.target.value as typeof aggression)} disabled={opponents === 0}>
-            <option value="passive">Passive — late, large attacks</option>
-            <option value="balanced">Balanced</option>
-            <option value="aggressive">Aggressive — early, frequent attacks</option>
-          </select>
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={startAtWar}
+            disabled={opponents === 0}
+            onChange={(e) => setStartAtWar(e.target.checked)}
+            className="mt-1.5 accent-[#c9a227]"
+          />
+          <span>
+            <span className="font-display text-xs tracking-widest text-bronze uppercase">
+              Begin at war
+            </span>
+            <span className="block text-sm text-parchment-dim">
+              Untick to begin at peace: rival rulers will trade, ally, demand tribute and declare
+              wars according to their temperament.
+            </span>
+          </span>
         </label>
-      </div>
-      <label className="flex items-start gap-3">
-        <input type="checkbox" checked={sandbox} onChange={(e) => setSandbox(e.target.checked)} className="mt-1.5 accent-[#c9a227]" />
-        <span>
-          <span className="font-display text-xs tracking-widest text-bronze uppercase">Sandbox stockpile</span>
-          <span className="block text-sm text-parchment-dim">
-            Start with 5,000 of each resource. Gathering arrives in Phase 3, so without this you can only afford a few buildings.
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={raids}
+            disabled={opponents === 0}
+            onChange={(e) => setRaids(e.target.checked)}
+            className="mt-1.5 accent-[#c9a227]"
+          />
+          <span>
+            <span className="font-display text-xs tracking-widest text-bronze uppercase">
+              Extra raids
+            </span>
+            <span className="block text-sm text-parchment-dim">
+              On top of the AI&apos;s own campaigns, the first rival also sends scripted raiding
+              parties from minute 4, every 3 minutes, each larger than the last. Raiders cost the
+              rival nothing.
+            </span>
           </span>
-        </span>
-      </label>
-      <label className="flex items-start gap-3">
-        <input type="checkbox" checked={startAtWar} disabled={opponents === 0} onChange={(e) => setStartAtWar(e.target.checked)} className="mt-1.5 accent-[#c9a227]" />
-        <span>
-          <span className="font-display text-xs tracking-widest text-bronze uppercase">Begin at war</span>
-          <span className="block text-sm text-parchment-dim">
-            Untick to begin at peace: rival rulers will trade, ally, demand tribute and declare wars according to their temperament.
-          </span>
-        </span>
-      </label>
-      <label className="flex items-start gap-3">
-        <input type="checkbox" checked={raids} disabled={opponents === 0} onChange={(e) => setRaids(e.target.checked)} className="mt-1.5 accent-[#c9a227]" />
-        <span>
-          <span className="font-display text-xs tracking-widest text-bronze uppercase">Extra raids</span>
-          <span className="block text-sm text-parchment-dim">
-            On top of the AI&apos;s own campaigns, the first rival also sends scripted raiding parties from minute 4, every 3 minutes,
-            each larger than the last. Raiders cost the rival nothing.
-          </span>
-        </span>
-      </label>
-      {error && (
-        <p role="alert" className="text-ember">
-          {error}
-        </p>
-      )}
-      <button type="submit" className="frame frame-link w-full px-6 py-3 font-display text-sm tracking-widest text-gold-bright">
-        FOUND THE SETTLEMENT
-      </button>
-    </form>
+        </label>
+        {error && (
+          <p role="alert" className="text-ember">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          className="frame frame-link w-full px-6 py-3 font-display text-sm tracking-widest text-gold-bright"
+        >
+          FOUND THE SETTLEMENT
+        </button>
+        <details className="frame p-3">
+          <summary className={`${actionButton} inline-block cursor-pointer list-none`}>
+            CONTINUE A SAVED GAME
+          </summary>
+          <div className="mt-3">
+            <SaveSlots onLoad={load} />
+          </div>
+        </details>
+      </form>
+    </>
   );
 }

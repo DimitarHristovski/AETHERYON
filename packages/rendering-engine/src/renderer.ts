@@ -34,7 +34,7 @@ import {
   type Entity,
 } from "@aetheryon/game-engine";
 import { DEPOSIT_RESOURCE } from "@aetheryon/simulation";
-import type { GameSession, PlacementCheck } from "@aetheryon/simulation";
+import type { Command, CommandResult, GameSession, PlacementCheck } from "@aetheryon/simulation";
 import { PLAYER_COLORS, shade } from "./palette";
 import { drawTile, TILE_PX } from "./terrain-draw";
 
@@ -253,6 +253,30 @@ function drawUnitPlaceholder(g: Graphics, role: string, rad: number, color: numb
   }
 }
 
+/**
+ * Where the renderer sends orders and how the simulation advances. Single player executes
+ * directly and runs the local clock; multiplayer sends commands to the server and applies the
+ * server's tick batches (lockstep).
+ */
+export interface SimulationDriver {
+  /** Issues a command. A networked driver answers before the server decides (rejections arrive later). */
+  submit(command: Command): CommandResult;
+  /** Advances by wall time; calls `beforeStep` before each tick. Returns the interpolation alpha. */
+  advance(elapsedMs: number, beforeStep: () => void): number;
+}
+
+/** Single player: commands run at once and the local fixed-step clock drives the game. */
+export function localDriver(session: GameSession): SimulationDriver {
+  return {
+    submit: (c) => session.execute(c),
+    advance: (ms, beforeStep) =>
+      session.clock.advance(ms, () => {
+        beforeStep();
+        session.step();
+      }),
+  };
+}
+
 const ROOF: Record<string, number> = {
   government: 0x8a8f9a,
   residential: 0x9a6a4a,
@@ -315,6 +339,7 @@ export class GameRenderer {
     private readonly assets: AssetManifest = new Map(),
     /** Player controlled by this client. */
     private readonly player = 0,
+    private readonly driver: SimulationDriver = localDriver(session),
   ) {}
 
   async mount(host: HTMLElement): Promise<void> {
@@ -428,7 +453,7 @@ export class GameRenderer {
   /** Issue an untargeted order to the selected units (hold, stop, retreat). */
   orderSelected(order: "hold" | "stop" | "retreat") {
     const units = this.getSelection().filter((e) => !this.session.world.has(e, Footprint));
-    const r = this.session.execute({ type: "order", player: this.player, units, order, formation: this.formation });
+    const r = this.driver.submit({ type: "order", player: this.player, units, order, formation: this.formation });
     const label = order === "hold" ? "Holding position" : order === "stop" ? "Stopped" : "Retreating to the capital";
     this.callbacks.onCommand?.(r.ok, r.ok ? label : r.reason);
   }
@@ -437,7 +462,7 @@ export class GameRenderer {
     const mode = this.commandMode!;
     if (mode.startsWith("cast:")) {
       const spell = mode.slice(5);
-      const r = this.session.execute({ type: "cast", player: this.player, spell, x: Math.floor(wx), y: Math.floor(wy) });
+      const r = this.driver.submit({ type: "cast", player: this.player, spell, x: Math.floor(wx), y: Math.floor(wy) });
       const name = this.session.players[this.player]!.civ.spells.find((x) => x.id === spell)?.name ?? "Spell";
       this.callbacks.onCommand?.(r.ok, r.ok ? `${name} cast` : r.reason);
       if (r.ok || !this.shiftHeld) this.setCommandMode(null);
@@ -451,14 +476,14 @@ export class GameRenderer {
     let msg = "";
     if (mode === "rally") {
       const b = this.getSelection().find((e) => this.session.world.has(e, Footprint));
-      r = b === undefined ? { ok: false, reason: "select a building" } : this.session.execute({ type: "set-rally", player: this.player, building: b, x, y });
+      r = b === undefined ? { ok: false, reason: "select a building" } : this.driver.submit({ type: "set-rally", player: this.player, building: b, x, y });
       msg = "Rally point set";
     } else if (mode === "guard" || mode === "follow") {
-      r = target === undefined ? { ok: false, reason: `click a unit or building to ${mode}` } : this.session.execute({ type: "order", player: this.player, units, order: mode, target });
+      r = target === undefined ? { ok: false, reason: `click a unit or building to ${mode}` } : this.driver.submit({ type: "order", player: this.player, units, order: mode, target });
       msg = mode === "guard" ? "Guarding" : "Following";
     } else {
       const order = mode as "move" | "attack-move" | "patrol"; // spell modes returned earlier
-      r = this.session.execute({ type: "order", player: this.player, units, order, x, y, formation: this.formation });
+      r = this.driver.submit({ type: "order", player: this.player, units, order, x, y, formation: this.formation });
       msg = order === "attack-move" ? "Attack-moving" : order === "patrol" ? "Patrolling" : "Moving";
     }
     this.callbacks.onCommand?.(r.ok, r.ok ? msg : (r.reason ?? "cannot do that"));
@@ -536,10 +561,7 @@ export class GameRenderer {
     }
 
     // Fixed-step simulation; remember positions before each step for render interpolation.
-    this.alpha = this.session.clock.advance(dtMs, () => {
-      this.snapshotPositions();
-      this.session.step();
-    });
+    this.alpha = this.driver.advance(dtMs, () => this.snapshotPositions());
 
     if (this.session.territoryVersion !== this.territoryVersion) {
       this.territoryVersion = this.session.territoryVersion;
@@ -1072,7 +1094,7 @@ export class GameRenderer {
   private confirmLine() {
     if (!this.placement || !this.lineStart || !this.hoverTile) return;
     const builders = this.getSelection().filter((e) => this.session.world.has(e, Worker));
-    const r = this.session.execute({
+    const r = this.driver.submit({
       type: "place-line",
       player: this.player,
       building: this.placement.building,
@@ -1093,7 +1115,7 @@ export class GameRenderer {
     const at = this.placementOrigin();
     if (!this.placement || !at) return;
     const builders = this.getSelection().filter((e) => this.session.world.has(e, Worker));
-    const r = this.session.execute({
+    const r = this.driver.submit({
       type: "place",
       player: this.player,
       building: this.placement.building,
@@ -1118,7 +1140,7 @@ export class GameRenderer {
     if (units.length === 0) {
       const b = selection.find((e) => w.has(e, Footprint) && (this.session.defOf(e)?.trains.length ?? 0) > 0);
       if (b === undefined) return;
-      const r = this.session.execute({ type: "set-rally", player: this.player, building: b, x: Math.floor(wx), y: Math.floor(wy) });
+      const r = this.driver.submit({ type: "set-rally", player: this.player, building: b, x: Math.floor(wx), y: Math.floor(wy) });
       this.callbacks.onCommand?.(r.ok, r.ok ? "Rally point set" : r.reason);
       return;
     }
@@ -1127,23 +1149,23 @@ export class GameRenderer {
     const targetOwner = target === undefined ? undefined : w.get(target, Ownership)?.player;
     const workers = units.filter((u) => w.has(u, Worker));
     if (target !== undefined && w.get(target, Kind)?.category === "creature" && workers.length > 0 && soldiers.length === 0) {
-      const r = this.session.execute({ type: "hunt", player: this.player, units: workers, target, queue: this.shiftHeld });
+      const r = this.driver.submit({ type: "hunt", player: this.player, units: workers, target, queue: this.shiftHeld });
       this.callbacks.onCommand?.(r.ok, r.ok ? "Hunting" : r.reason);
       return;
     }
     if (target !== undefined && targetOwner !== undefined && targetOwner !== this.player && soldiers.length > 0) {
-      const r = this.session.execute({ type: "order", player: this.player, units: soldiers, order: "attack", target });
+      const r = this.driver.submit({ type: "order", player: this.player, units: soldiers, order: "attack", target });
       this.callbacks.onCommand?.(r.ok, r.ok ? "Attacking" : r.reason);
       return;
     }
     if (target !== undefined && targetOwner === this.player && soldiers.length > 0 && soldiers.length === units.length && !selection.includes(target)) {
       const order = w.has(target, Footprint) ? "guard" : "follow";
-      const r = this.session.execute({ type: "order", player: this.player, units: soldiers, order, target });
+      const r = this.driver.submit({ type: "order", player: this.player, units: soldiers, order, target });
       this.callbacks.onCommand?.(r.ok, r.ok ? (order === "guard" ? "Guarding" : "Following") : r.reason);
       return;
     }
     if (target !== undefined && w.has(target, Footprint) && w.get(target, Ownership)?.player === this.player) {
-      const r = this.session.execute({ type: "assign", player: this.player, units, target, queue: this.shiftHeld });
+      const r = this.driver.submit({ type: "assign", player: this.player, units, target, queue: this.shiftHeld });
       this.callbacks.onCommand?.(r.ok, r.ok ? "Workers assigned" : r.reason);
       return;
     }
@@ -1151,14 +1173,14 @@ export class GameRenderer {
     const ty = Math.floor(wy);
     const map = this.session.map;
     if (map.inBounds(tx, ty) && DEPOSIT_RESOURCE[map.deposit[map.idx(tx, ty)]!] && units.some((u) => w.has(u, Worker))) {
-      const r = this.session.execute({ type: "gather", player: this.player, units, x: tx, y: ty, queue: this.shiftHeld });
+      const r = this.driver.submit({ type: "gather", player: this.player, units, x: tx, y: ty, queue: this.shiftHeld });
       this.callbacks.onCommand?.(r.ok, r.ok ? `Gathering ${DEPOSIT_RESOURCE[map.deposit[map.idx(tx, ty)]!]}` : r.reason);
       return;
     }
     const r =
       soldiers.length > 0
-        ? this.session.execute({ type: "order", player: this.player, units, order: "move", x: tx, y: ty, formation: this.formation })
-        : this.session.execute({ type: "move", player: this.player, units, x: tx, y: ty, queue: this.shiftHeld });
+        ? this.driver.submit({ type: "order", player: this.player, units, order: "move", x: tx, y: ty, formation: this.formation })
+        : this.driver.submit({ type: "move", player: this.player, units, x: tx, y: ty, queue: this.shiftHeld });
     this.callbacks.onCommand?.(r.ok, r.ok ? "Moving" : r.reason);
   }
 

@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Ownership } from "@aetheryon/game-engine";
-import type { GameRenderer } from "@aetheryon/rendering-engine";
+import type { GameRenderer, SimulationDriver } from "@aetheryon/rendering-engine";
 import {
   ageName,
   nextAgeStatus,
@@ -27,7 +27,7 @@ import { actionButton, Panel, resName } from "./ui";
 
 const SHOWN_RESOURCES = ["gold", "wood", "stone", "food", "iron", "mana", "crystals"] as const;
 
-function TileDetails({ t }: { t: TileInfo }) {
+function TileDetails({ t, me }: { t: TileInfo; me: number }) {
   const rows: [string, string][] = [
     ["Tile", `${t.x}, ${t.y}`],
     ["Movement", t.moveCost === null ? "Impassable" : `×${t.moveCost.toFixed(1)}`],
@@ -38,7 +38,7 @@ function TileDetails({ t }: { t: TileInfo }) {
     ["Magic", `${t.magic}`],
     ["Defence", `${t.defenseBonus > 0 ? "+" : ""}${t.defenseBonus}%`],
     ["Deposit", t.deposit ? `${t.deposit.name} (${t.deposit.amount})` : "None"],
-    ["Owner", t.owner < 0 ? "Unclaimed" : t.owner === 0 ? "You" : `Rival ${t.owner}`],
+    ["Owner", t.owner < 0 ? "Unclaimed" : t.owner === me ? "You" : `Kingdom ${t.owner + 1}`],
   ];
   return (
     <>
@@ -137,7 +137,25 @@ function eventText(e: GameEvent, name: Namer = (i) => `kingdom ${i}`): { text: s
   }
 }
 
-export function GameView({ session, onExit }: { session: GameSession; onExit: () => void }) {
+export type GameViewProps = {
+  session: GameSession;
+  onExit: () => void;
+  /** Local player index (multiplayer seat). */
+  me?: number;
+  /** How commands and time reach the simulation; defaults to single player (local clock). */
+  driver?: SimulationDriver;
+  /** Human players' names in multiplayer, by player index. */
+  names?: Record<number, string>;
+  /** Extra header content (connection status in multiplayer). */
+  status?: ReactNode;
+  /** Extra controls in the top bar (save / load in single player). */
+  menu?: ReactNode;
+  exitLabel?: string;
+};
+
+const NO_NAMES: Record<number, string> = {};
+
+export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, status, menu, exitLabel = "NEW GAME" }: GameViewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<GameRenderer | null>(null);
   const [ready, setReady] = useState(false);
@@ -145,7 +163,11 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
   const [dismissedOutcome, setDismissedOutcome] = useState(false);
   const [screen, setScreen] = useState<"diplomacy" | "kingdom" | null>(null);
   const { hover, inspected, cameraSpeed, edgeScroll, economy, notices, selection, set, notify } = useGameUi();
-  const player = session.players[0]!;
+  const player = session.players[me]!;
+
+  useEffect(() => {
+    useGameUi.getState().set({ me, names });
+  }, [me, names]);
 
   const describeTile = useCallback((t: { x: number; y: number } | null) => (t ? (session.map.describe(t.x, t.y) as TileInfo) : null), [session]);
 
@@ -157,69 +179,71 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
     ui.set({
       selection: ids.map((e) => session.describe(e)).filter((d): d is NonNullable<typeof d> => d !== null),
       economy: (() => {
-        const p = session.players[0]!;
+        const p = session.players[me]!;
         let foodPerMinute = 0;
         for (const e of session.world.query()) {
-          if (session.world.get(e, Ownership)?.player === 0) foodPerMinute += session.unitDef(e)?.foodPerMinute ?? 0;
+          if (session.world.get(e, Ownership)?.player === me) foodPerMinute += session.unitDef(e)?.foodPerMinute ?? 0;
         }
         return {
           resources: { ...p.resources },
-          population: session.population(0),
-          storage: storageLimit(session, 0),
+          population: session.population(me),
+          storage: storageLimit(session, me),
           season: seasonAt(session),
           secondsToNextSeason: Math.ceil(ticksToNextSeason(session) / session.ticksPerSecond),
-          workforce: workforce(session, 0),
+          workforce: workforce(session, me),
           foodPerMinute,
           starving: p.economy.starvingTicks > 0,
           autoAssign: p.economy.autoAssign,
           priorities: { ...p.economy.priorities },
           mapVersion: session.mapVersion,
-          outcome: session.winner === 0 ? ("victory" as const) : p.defeated ? ("defeat" as const) : null,
+          outcome: session.winner === me ? ("victory" as const) : p.defeated ? ("defeat" as const) : null,
           age: { level: p.age, name: ageName(p.civ, p.age) },
-          nextAge: nextAgeStatus(session, 0),
-          spells: spellStatus(session, 0),
-          politics: politicsSnapshot(session),
+          nextAge: nextAgeStatus(session, me),
+          spells: spellStatus(session, me),
+          politics: politicsSnapshot(session, me, names),
         };
       })(),
     });
-    const name: Namer = (i) => (i === 0 ? "you" : session.players[i] ? rulerLabel(session.players[i]!) : `kingdom ${i}`);
+    const name: Namer = (i) => (i === me ? "you" : (names[i] ?? (session.players[i] ? rulerLabel(session.players[i]!) : `kingdom ${i + 1}`)));
     for (const e of session.drainEvents()) {
       // Acts you took yourself are already confirmed by the command result.
-      if ((e.type === "war-declared" || e.type === "treaty-signed") && e.player === 0) continue;
-      if (e.type === "unit-killed" && e.player !== 0) {
+      if ((e.type === "war-declared" || e.type === "treaty-signed") && e.player === me) continue;
+      if (e.type === "unit-killed" && e.player !== me) {
         ui.notify(`Enemy ${e.name} slain`, "good");
         continue;
       }
-      if (e.type === "settlement-captured" && e.from === 0) {
+      if (e.type === "settlement-captured" && e.from === me) {
         ui.notify(`Your ${e.name} has been captured!`, "bad");
         continue;
       }
-      if (e.type === "player-defeated" && e.player !== 0) {
-        ui.notify(`Rival kingdom ${e.player} has fallen`, "good");
+      if (e.type === "player-defeated" && e.player !== me) {
+        ui.notify(`${name(e.player)} has fallen`, "good");
         continue;
       }
       // Wars and treaties anywhere in the world are news.
-      if ((e.type === "war-declared" || e.type === "peace-made" || e.type === "treaty-signed" || e.type === "independence") && e.player !== 0) {
+      if ((e.type === "war-declared" || e.type === "peace-made" || e.type === "treaty-signed" || e.type === "independence") && e.player !== me) {
         const msg = eventText(e, name);
         if (msg) ui.notify(msg.text, msg.tone);
         continue;
       }
-      if (e.player !== 0) continue;
+      if (e.player !== me) continue;
       const msg = eventText(e, name);
       if (msg) ui.notify(msg.text, msg.tone);
     }
     const now = Date.now();
     if (ui.notices.some((n) => now - n.at > 6000)) ui.set({ notices: useGameUi.getState().notices.filter((n) => now - n.at <= 6000) });
-  }, [session]);
+  }, [session, me, names]);
 
   const run = useCallback(
     (c: Command, success: string) => {
-      const r = session.execute(c);
+      // Orders always act for the local player, whatever the panel filled in.
+      const command = { ...c, player: me } as Command;
+      const r = driver ? driver.submit(command) : session.execute(command);
       if (r.ok && r.message) notify(r.message, r.accepted === false ? "bad" : r.accepted ? "good" : "info");
       else if (!r.ok || success) notify(r.ok ? success : r.reason, r.ok ? "info" : "bad");
       refresh();
     },
-    [session, notify, refresh],
+    [session, driver, me, notify, refresh],
   );
 
   useEffect(() => {
@@ -251,6 +275,9 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
             },
             onCommandMode: (mode) => useGameUi.getState().set({ commandMode: mode }),
           },
+          undefined,
+          me,
+          driver,
         );
         await renderer.mount(hostRef.current);
         if (cancelled) {
@@ -273,14 +300,14 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
       rendererRef.current = null;
       useGameUi.getState().set({ hover: null, inspected: null, selection: [], placement: null, notices: [], economy: null, camera: null, commandMode: null });
     };
-  }, [session, describeTile, refresh]);
+  }, [session, me, driver, describeTile, refresh]);
 
   useEffect(() => {
     rendererRef.current?.updateSettings({ cameraSpeed, edgeScroll });
   }, [cameraSpeed, edgeScroll]);
 
   const res = economy?.resources ?? player.resources;
-  const pop = economy?.population ?? session.population(0);
+  const pop = economy?.population ?? session.population(me);
   const tile = hover ?? inspected;
   const pickBuilding = (building: string | null) => rendererRef.current?.setPlacement(building ? { building, rotated: false } : null);
 
@@ -305,7 +332,7 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
             </p>
             <div className="mt-6 flex justify-center gap-3">
               <button type="button" onClick={onExit} className={`${actionButton} px-4 py-2 text-gold-bright`}>
-                NEW GAME
+                {exitLabel}
               </button>
               <button type="button" onClick={() => setDismissedOutcome(true)} className={`${actionButton} px-4 py-2`}>
                 KEEP WATCHING
@@ -358,6 +385,7 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
           </span>
         </div>
         <div className="pointer-events-auto flex flex-wrap justify-end gap-1.5">
+          {status}
           <button type="button" disabled={!ready} onClick={() => rendererRef.current?.jumpToCapital()} className={`${actionButton} bg-stone-900/90`}>
             CAPITAL (C)
           </button>
@@ -397,8 +425,9 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
               </p>
             </div>
           </details>
+          {menu}
           <button type="button" onClick={onExit} className={`${actionButton} bg-stone-900/90`}>
-            NEW GAME
+            {exitLabel}
           </button>
         </div>
       </header>
@@ -409,7 +438,7 @@ export function GameView({ session, onExit }: { session: GameSession; onExit: ()
         <MagicPanel onCast={(spell) => rendererRef.current?.setCommandMode(spell ? `cast:${spell}` : null)} />
         {tile && (
           <Panel title={hover ? "Terrain" : "Inspected tile"}>
-            <TileDetails t={tile} />
+            <TileDetails t={tile} me={me} />
           </Panel>
         )}
         <ul aria-live="polite" className="space-y-1">

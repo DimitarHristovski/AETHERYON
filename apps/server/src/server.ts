@@ -1,0 +1,249 @@
+/**
+ * The Socket.IO game server: routes connections to rooms, runs each room's clock at 20 ticks per
+ * second, persists games so they survive a restart, and removes abandoned rooms.
+ */
+import { createServer as createHttpServer, type Server as HttpServer } from "node:http";
+import { Server, type Socket } from "socket.io";
+import {
+  DEFAULT_ROOM_SETTINGS,
+  PROTOCOL_VERSION,
+  playerNameSchema,
+  roomCodeSchema,
+  roomSettingsSchema,
+  type Ack,
+  type ClientToServer,
+  type Joined,
+  type ServerToClient,
+} from "@aetheryon/networking";
+import { newRoomCode, Room, type Peer } from "./room";
+import type { RoomStore } from "./persistence";
+
+type SocketData = { code?: string; token?: string };
+type GameSocket = Socket<ClientToServer, ServerToClient, Record<string, never>, SocketData>;
+
+export type GameServerOptions = {
+  port: number;
+  /** Origins allowed to connect (the web app). */
+  origins: string[];
+  store?: RoomStore;
+  /** Rooms nobody has been connected to for this long are closed (ms). */
+  abandonAfterMs?: number;
+  /** Persist running games this often (ms). */
+  saveEveryMs?: number;
+  log?: (msg: string) => void;
+};
+
+const MAX_ROOMS = 200;
+
+export class GameServer {
+  readonly rooms = new Map<string, Room>();
+  readonly http: HttpServer;
+  readonly io: Server<ClientToServer, ServerToClient, Record<string, never>, SocketData>;
+  private clock: ReturnType<typeof setInterval> | null = null;
+  private started = new Map<string, { at: number; ticks: number }>();
+  private lastSave = 0;
+  private readonly log: (msg: string) => void;
+
+  constructor(private readonly options: GameServerOptions) {
+    this.log = options.log ?? (() => {});
+    this.http = createHttpServer((req, res) => {
+      if (req.url === "/health") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ok: true, protocol: PROTOCOL_VERSION, rooms: this.rooms.size }));
+        return;
+      }
+      res.writeHead(404).end();
+    });
+    this.io = new Server(this.http, {
+      cors: { origin: options.origins },
+      // Clients only ever send small messages (commands, checksums, lobby changes).
+      maxHttpBufferSize: 64 * 1024,
+      pingInterval: 5000,
+      pingTimeout: 8000,
+    });
+    this.io.on("connection", (socket) => this.onConnection(socket));
+  }
+
+  async listen(): Promise<number> {
+    if (this.options.store) {
+      for (const saved of await this.options.store.loadAll()) {
+        try {
+          const room = new Room(saved.code, saved.settings, this.log);
+          room.restore(saved, Date.now());
+          this.rooms.set(room.code, room);
+          this.log(`restored room ${room.code} at tick ${room.session?.tick ?? 0}`);
+        } catch (e) {
+          this.log(`could not restore room ${saved.code}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+    }
+    await new Promise<void>((resolve) => this.http.listen(this.options.port, resolve));
+    this.clock = setInterval(() => this.runClocks(), 10);
+    const address = this.http.address();
+    return typeof address === "object" && address ? address.port : this.options.port;
+  }
+
+  async close() {
+    if (this.clock) clearInterval(this.clock);
+    await this.saveAll();
+    await new Promise<void>((resolve) => this.io.close(() => resolve()));
+  }
+
+  // ───────────── Clock ─────────────
+
+  /** Drift-free scheduling: each running room catches up to wall time (bounded per call). */
+  private runClocks() {
+    const now = Date.now();
+    for (const room of this.rooms.values()) {
+      if (!room.running) {
+        this.started.delete(room.code);
+        continue;
+      }
+      let c = this.started.get(room.code);
+      if (!c) this.started.set(room.code, (c = { at: now, ticks: 0 }));
+      const due = Math.floor(((now - c.at) * room.ticksPerSecond) / 1000);
+      let steps = 0;
+      while (c.ticks < due && steps < 5) {
+        room.tick();
+        c.ticks++;
+        steps++;
+      }
+      // Too far behind (server stall): drop the backlog instead of fast-forwarding everyone.
+      if (due - c.ticks > room.ticksPerSecond) this.started.set(room.code, { at: now, ticks: 0 });
+    }
+    this.sweep(now);
+    if (this.options.store && now - this.lastSave >= (this.options.saveEveryMs ?? 30_000)) {
+      this.lastSave = now;
+      void this.saveAll();
+    }
+  }
+
+  private sweep(now: number) {
+    const limit = this.options.abandonAfterMs ?? 30 * 60_000;
+    for (const room of this.rooms.values()) {
+      const lobbyEmpty = room.phase === "lobby" && room.seats.length === 0;
+      if (lobbyEmpty || (room.emptySince !== null && now - room.emptySince > limit)) {
+        this.rooms.delete(room.code);
+        this.started.delete(room.code);
+        void this.options.store?.remove(room.code);
+        this.log(`closed room ${room.code}`);
+      }
+    }
+  }
+
+  async saveAll() {
+    const store = this.options.store;
+    if (!store) return;
+    for (const room of this.rooms.values()) {
+      if (room.phase === "lobby") continue;
+      try {
+        await store.save(room);
+      } catch (e) {
+        this.log(`could not save room ${room.code}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  }
+
+  // ───────────── Connections ─────────────
+
+  private onConnection(socket: GameSocket) {
+    const peer: Peer = { send: (event, ...args) => void socket.emit(event, ...args) };
+    const seat = () => {
+      const room = socket.data.code ? this.rooms.get(socket.data.code) : undefined;
+      const index = room ? room.seats.findIndex((s) => s.token === socket.data.token) : -1;
+      return room && index >= 0 ? { room, index } : null;
+    };
+    const bind = (room: Room, r: Ack<Joined>) => {
+      if (r.ok) {
+        const previous = seat();
+        if (previous && previous.room !== room) previous.room.leave(previous.index, Date.now());
+        socket.data.code = room.code;
+        socket.data.token = r.token;
+      }
+      return r;
+    };
+    const versionOk = (protocol: unknown, ack: (r: Ack<Joined>) => void) => {
+      if (protocol === PROTOCOL_VERSION) return true;
+      ack({ ok: false, reason: "your game client is out of date; reload the page" });
+      return false;
+    };
+    const safeAck = <T>(ack: unknown): ((r: T) => void) => (typeof ack === "function" ? (ack as (r: T) => void) : () => {});
+
+    socket.on("create-room", (msg, rawAck) => {
+      const ack = safeAck<Ack<Joined>>(rawAck);
+      if (!versionOk(msg?.protocol, ack)) return;
+      const name = playerNameSchema.safeParse(msg?.name);
+      if (!name.success) return ack({ ok: false, reason: name.error.issues[0]!.message });
+      const settings = roomSettingsSchema.safeParse(msg?.settings ?? DEFAULT_ROOM_SETTINGS);
+      if (!settings.success) return ack({ ok: false, reason: "invalid game settings" });
+      if (this.rooms.size >= MAX_ROOMS) return ack({ ok: false, reason: "the server is full; try again later" });
+      let code = newRoomCode();
+      while (this.rooms.has(code)) code = newRoomCode();
+      const room = new Room(code, settings.data, this.log);
+      this.rooms.set(code, room);
+      this.log(`room ${code} created`);
+      ack(bind(room, room.join(peer, name.data, String(msg.kingdom), Date.now())));
+    });
+
+    socket.on("join-room", (msg, rawAck) => {
+      const ack = safeAck<Ack<Joined>>(rawAck);
+      if (!versionOk(msg?.protocol, ack)) return;
+      const code = roomCodeSchema.safeParse(msg?.code);
+      const name = playerNameSchema.safeParse(msg?.name);
+      if (!code.success) return ack({ ok: false, reason: code.error.issues[0]!.message });
+      if (!name.success) return ack({ ok: false, reason: name.error.issues[0]!.message });
+      const room = this.rooms.get(code.data);
+      if (!room) return ack({ ok: false, reason: `no game with code ${code.data}` });
+      ack(bind(room, room.join(peer, name.data, String(msg.kingdom), Date.now())));
+    });
+
+    socket.on("rejoin", (msg, rawAck) => {
+      const ack = safeAck<Ack<Joined>>(rawAck);
+      if (!versionOk(msg?.protocol, ack)) return;
+      const code = roomCodeSchema.safeParse(msg?.code);
+      const room = code.success ? this.rooms.get(code.data) : undefined;
+      if (!room || typeof msg.token !== "string") return ack({ ok: false, reason: "that game is no longer running" });
+      ack(bind(room, room.rejoin(peer, msg.token)));
+    });
+
+    socket.on("update-seat", (msg) => {
+      const s = seat();
+      if (s && msg && typeof msg === "object") s.room.updateSeat(s.index, msg);
+    });
+    socket.on("update-settings", (msg, rawAck) => {
+      const ack = safeAck<Ack>(rawAck);
+      const s = seat();
+      ack(s ? s.room.updateSettings(s.index, msg) : { ok: false, reason: "not in a room" });
+    });
+    socket.on("start-game", (rawAck) => {
+      const ack = safeAck<Ack>(rawAck);
+      const s = seat();
+      ack(s ? s.room.start(s.index) : { ok: false, reason: "not in a room" });
+    });
+    socket.on("command", (msg) => {
+      const s = seat();
+      if (s) s.room.receiveCommand(s.index, msg, Date.now());
+    });
+    socket.on("checksum", (msg) => {
+      const s = seat();
+      if (s) s.room.receiveChecksum(s.index, msg?.tick, msg?.checksum);
+    });
+    socket.on("request-snapshot", () => {
+      const s = seat();
+      if (s) s.room.requestSnapshot(s.index);
+    });
+    socket.on("leave", () => {
+      const s = seat();
+      if (s) s.room.leave(s.index, Date.now());
+      socket.data = {};
+    });
+    socket.on("disconnect", () => {
+      const s = seat();
+      // Only if this socket still owns the seat (not replaced by a newer connection).
+      if (s && s.room.seats[s.index]!.peer && socket.connected === false) {
+        const owner = s.room.seats[s.index]!;
+        if (owner.peer === peer) s.room.disconnect(s.index, Date.now());
+      }
+    });
+  }
+}

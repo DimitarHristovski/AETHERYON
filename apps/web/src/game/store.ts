@@ -66,6 +66,7 @@ export type KingdomView = {
   reputation: number;
   strength: number;
   overlord: number;
+  overlordLabel: string | null;
   defeated: boolean;
   isMyVassal: boolean;
   tradeIncome: number;
@@ -97,6 +98,10 @@ type GameUiState = {
   formation: "line" | "column" | "square" | "wedge" | "loose";
   cameraSpeed: number;
   edgeScroll: boolean;
+  /** The local player's index (seat) in the session. */
+  me: number;
+  /** Display names of human players in a multiplayer game, by player index. */
+  names: Record<number, string>;
   set: (partial: Partial<Omit<GameUiState, "set" | "notify">>) => void;
   notify: (text: string, tone?: Notice["tone"]) => void;
 };
@@ -115,6 +120,8 @@ export const useGameUi = create<GameUiState>((set) => ({
   formation: "line",
   cameraSpeed: 900,
   edgeScroll: true,
+  me: 0,
+  names: {},
   set: (partial) => set(partial),
   notify: (text, tone = "info") =>
     set((s) => ({ notices: [...s.notices.slice(-4), { id: ++noticeId, text, tone, at: Date.now() }] })),

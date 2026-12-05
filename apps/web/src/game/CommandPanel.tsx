@@ -15,7 +15,8 @@ const FORMATIONS = ["line", "column", "square", "wedge", "loose"] as const;
 export function CommandPanel({ selection, actions }: { selection: SelectionInfo[]; actions: CommandActions }) {
   const mode = useGameUi((s) => s.commandMode);
   const formation = useGameUi((s) => s.formation);
-  const soldiers = selection.filter((s) => s.player === 0 && s.unit?.military);
+  const me = useGameUi((s) => s.me);
+  const soldiers = selection.filter((s) => s.player === me && s.unit?.military);
   if (soldiers.length === 0) return null;
   const targeted: [string, "attack-move" | "patrol" | "guard", string][] = [
     ["Attack-move", "attack-move", "Q"],

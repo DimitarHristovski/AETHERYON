@@ -23,3 +23,6 @@ next-env.d.ts
 *.log
 .vercel
 **/src/generated/
+
+# Multiplayer server persistence
+.data/

@@ -8,13 +8,13 @@ import { CommandPanel, UnitStats, type CommandActions } from "./CommandPanel";
 import { MarketControls } from "./Statecraft";
 import { actionButton, Cost, Panel, resName } from "./ui";
 
-/** Idle workers of player 0, nearest to the given entity first. */
-function idleWorkersNear(session: GameSession, target: number): number[] {
+/** Idle workers of the local player, nearest to the given entity first. */
+function idleWorkersNear(session: GameSession, target: number, me: number): number[] {
   const w = session.world;
   const t = w.get(target, Position)!;
   return w
     .query(Worker, Ownership, Position)
-    .filter((e) => w.get(e, Ownership)!.player === 0 && w.get(e, Worker)!.tasks.length === 0)
+    .filter((e) => w.get(e, Ownership)!.player === me && w.get(e, Worker)!.tasks.length === 0)
     .sort((a, b) => {
       const pa = w.get(a, Position)!;
       const pb = w.get(b, Position)!;
@@ -46,6 +46,7 @@ export function SelectionPanel({
 }) {
   const selection = useGameUi((s) => s.selection);
   const economy = useGameUi((s) => s.economy);
+  const me = useGameUi((s) => s.me);
   const [confirmDemolish, setConfirmDemolish] = useState<number | null>(null);
 
   if (selection.length === 0) {
@@ -62,7 +63,7 @@ export function SelectionPanel({
   if (selection.length > 1) {
     const counts = new Map<string, number>();
     for (const s of selection) counts.set(s.name, (counts.get(s.name) ?? 0) + 1);
-    const units = selection.filter((s) => s.category === "unit" && s.player === 0).map((s) => s.entity);
+    const units = selection.filter((s) => s.category === "unit" && s.player === me).map((s) => s.entity);
     return (
       <Panel title={`Selection · ${selection.length}`} className="max-w-xl flex-1">
         <p className="text-sm">{[...counts.entries()].map(([n, c]) => `${c}× ${n}`).join(", ")}</p>
@@ -83,12 +84,12 @@ export function SelectionPanel({
   }
 
   const s: SelectionInfo = selection[0]!;
-  const mine = s.player === 0;
+  const mine = s.player === me;
   const isBuilding = s.category === "building";
   const upgrade = isBuilding ? session.upgradeInfo(s.entity) : null;
   const demolish = isBuilding ? session.demolishInfo(s.entity) : null;
   const damaged = !!s.health && s.health.current < s.health.max && !s.construction;
-  const idle = mine && isBuilding ? idleWorkersNear(session, s.entity) : [];
+  const idle = mine && isBuilding ? idleWorkersNear(session, s.entity, me) : [];
 
   return (
     <Panel title="Selection" className="max-w-xl flex-1">
@@ -193,7 +194,7 @@ export function SelectionPanel({
                 onChange={(e) => run({ type: "set-crop", player: 0, farm: s.entity, crop: e.target.value }, "Crop chosen for the next planting")}
                 className="frame bg-stone-900 px-2 py-1 text-xs"
               >
-                {session.players[0]!.civ.crops.map((c) => (
+                {session.players[me]!.civ.crops.map((c) => (
                   <option key={c.id} value={c.id} title={c.description}>
                     {c.name} ({c.yield} food, {c.growSeconds}s)
                   </option>

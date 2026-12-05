@@ -16,3 +16,4 @@ export { strength, isEnemy, isAlly, incomeSummary, tradeIncome, hasMarket, type 
 export { rulerLabel, type Ruler, type Traits } from "./politics";
 export { quotes, LOT } from "./market";
 export { seatsOf } from "./conquest";
+export * from "./save";

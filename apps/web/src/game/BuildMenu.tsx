@@ -18,7 +18,8 @@ const CATEGORY_LABEL: Record<string, string> = {
 export function BuildMenu({ session, onPick }: { session: GameSession; onPick: (building: string | null) => void }) {
   const placement = useGameUi((s) => s.placement);
   const economy = useGameUi((s) => s.economy);
-  const player = session.players[0]!;
+  const me = useGameUi((s) => s.me);
+  const player = session.players[me]!;
   const defs = player.civ.buildings.filter((b) => b.buildable);
   const groups = new Map<string, BuildingDef[]>();
   for (const d of defs) groups.set(d.category, [...(groups.get(d.category) ?? []), d]);
