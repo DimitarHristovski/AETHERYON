@@ -21,7 +21,9 @@ type Status = { state: "loading"; progress: number } | { state: "ready" } | { st
  */
 export function SettlementView({ world, campaign, onExit, onSaved }: { world: CampaignWorld; campaign: Campaign; onExit: () => void; onSaved: (capital: SettlementSummary) => void }) {
   // Fixed for the life of this screen (the game view must not restart when React re-renders).
-  const [plan] = useState(() => settlementPlan(world as unknown as World, campaign.empire, campaign.empire.founding));
+  // Always the capital as founded, so conquests never invalidate its saves.
+  const origin = campaign.origin ?? campaign.empire;
+  const [plan] = useState(() => settlementPlan(world as unknown as World, origin, origin.founding));
   const [session, setSession] = useState<GameSession | null>(null);
   const [status, setStatus] = useState<Status>({ state: "loading", progress: 0 });
   const [saved, setSaved] = useState<{ at: number; ok: boolean; reason?: string } | null>(null);
@@ -42,6 +44,10 @@ export function SettlementView({ world, campaign, onExit, onSaved }: { world: Ca
         if (body.save && !current) useGameUi.getState().notify("The capital was raised anew: the campaign's rules have changed since it was last saved", "info");
         const s = current ? (await restore(body.save, (p) => live && setStatus({ state: "loading", progress: p }))).session : new GameSession(plan.setup);
         if (!live) return;
+        // Peoples who joined the empire since the capital was founded build and train here too.
+        for (const civ of campaign.empire.realm?.cultures ?? []) {
+          if (!s.players[0]!.cultures.includes(civ)) s.execute({ type: "adopt-culture", player: 0, civ });
+        }
         setSession(s);
         setStatus({ state: "ready" });
       } catch (e) {

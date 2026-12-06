@@ -5,7 +5,8 @@ import type { PlanetRenderer, PlanetView } from "@aetheryon/rendering-engine/pla
 import { heavens } from "@aetheryon/lore/heavens";
 import { NONE } from "@aetheryon/world-engine";
 import { serverUrl } from "@/game/server";
-import { count, ELIGIBLE_CODE, EMPIRE_SLOT, FOUNDING_PATHS, PATH_LABEL, STATE_LABEL } from "./format";
+import { count, ELIGIBLE_CODE, EMPIRE_SLOT, FOUNDING_PATHS, OCCUPIED_SLOT, PATH_LABEL, STATE_LABEL } from "./format";
+import type { Act } from "./Conquest";
 import { EmpirePanel, FoundingDialog, type Campaign } from "./Founding";
 import { SettlementView } from "./Settlement";
 import { Inspector, type Selection } from "./Inspector";
@@ -49,8 +50,8 @@ export function CampaignView() {
     const { id, token } = JSON.parse(saved) as { id: string; token: string };
     fetch(`${serverUrl()}/campaign/${id}`, { headers: { "x-campaign-token": token } })
       .then(async (res) => {
-        const body = (await res.json()) as { ok: boolean; reason?: string; campaign?: { createdAt: string; empire: Campaign["empire"]; capital?: Campaign["capital"] } };
-        if (body.ok && body.campaign) setCampaign({ id, token, createdAt: body.campaign.createdAt, empire: body.campaign.empire, capital: body.campaign.capital });
+        const body = (await res.json()) as { ok: boolean; reason?: string; campaign?: { createdAt: string; empire: Campaign["empire"]; origin?: Campaign["origin"]; capital?: Campaign["capital"] } };
+        if (body.ok && body.campaign) setCampaign({ id, token, createdAt: body.campaign.createdAt, empire: body.campaign.empire, origin: body.campaign.origin, capital: body.campaign.capital });
         else {
           localStorage.removeItem(CAMPAIGN_KEY);
           setCampaignNote(`Your saved campaign could not be loaded: ${body.reason ?? "unknown reason"}.`);
@@ -59,11 +60,32 @@ export function CampaignView() {
       .catch(() => setCampaignNote("The game server is not reachable, so your campaign cannot be loaded. Start it with pnpm dev."));
   }, [data]);
 
-  // The empire's lands in its own colours.
+  // The empire's lands in its own colours; occupied lands in a paler shade, bordered apart.
   useEffect(() => {
-    if (!ready || !campaign) return;
-    rendererRef.current?.setRealm(campaign.empire.territories, EMPIRE_SLOT, parseInt(campaign.empire.identity.colors.primary.slice(1), 16));
+    const r = rendererRef.current;
+    if (!ready || !campaign || !r) return;
+    const e = campaign.empire;
+    const holdings = e.realm?.holdings ?? {};
+    const occupied = e.territories.filter((t) => holdings[t]?.status === "occupied");
+    const own = e.territories.filter((t) => holdings[t]?.status !== "occupied");
+    const primary = parseInt(e.identity.colors.primary.slice(1), 16);
+    const pale = [16, 8, 0].reduce((c, shift) => c | (Math.round(((primary >> shift) & 255) * 0.72 + 255 * 0.28) << shift), 0);
+    r.setRealm(occupied, OCCUPIED_SLOT, pale, false);
+    r.setRealm(own, EMPIRE_SLOT, primary);
   }, [ready, campaign]);
+
+  /** Sends a campaign action to the game server and takes the empire it returns. */
+  const act: Act = async (a) => {
+    if (!campaign) return { ok: false, reason: "no campaign" };
+    try {
+      const res = await fetch(`${serverUrl()}/campaign/${campaign.id}/act`, { method: "POST", headers: { "content-type": "application/json", "x-campaign-token": campaign.token }, body: JSON.stringify(a) });
+      const body = (await res.json()) as { ok: boolean; reason?: string; text?: string; campaign?: { empire: Campaign["empire"] } };
+      if (body.ok && body.campaign) setCampaign((c) => (c ? { ...c, empire: body.campaign!.empire } : c));
+      return { ok: body.ok, reason: body.reason, text: body.text };
+    } catch {
+      return { ok: false, reason: "the game server is not reachable" };
+    }
+  };
 
   // Eligible lands overlay, coloured by how the empire could be founded there.
   useEffect(() => {
@@ -323,6 +345,7 @@ export function CampaignView() {
                 world={data.world}
                 campaign={campaign}
                 go={(t) => go({ level: "territory", id: t })}
+                act={act}
                 onEnter={() => setInCapital(true)}
                 onRaiseAnew={() => {
                   void fetch(`${serverUrl()}/campaign/${campaign.id}/settlement`, { method: "DELETE", headers: { "x-campaign-token": campaign.token } }).then((res) => {
@@ -341,7 +364,7 @@ export function CampaignView() {
                 world={data.world}
                 sel={sel}
                 go={go}
-                founding={{ empireTerritories: campaign ? campaign.empire.territories : null, empireName: campaign?.empire.identity.name ?? null, onFound: setFounding }}
+                founding={{ empireTerritories: campaign ? campaign.empire.territories : null, empireName: campaign?.empire.identity.name ?? null, onFound: setFounding, empire: campaign?.empire ?? null, act }}
               />
             )}
           </aside>

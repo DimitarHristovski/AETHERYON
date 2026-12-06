@@ -35,5 +35,7 @@ export const PATH_LABEL: Record<(typeof FOUNDING_PATHS)[number], { name: string;
 
 /** Palette slot of the player's empire (kingdoms use 0–143). */
 export const EMPIRE_SLOT = 200;
+/** Palette slot of the empire's occupied (not yet integrated) lands. */
+export const OCCUPIED_SLOT = 201;
 /** Overlay codes for eligibility start here (ownership states use 0–7). */
 export const ELIGIBLE_CODE = 8;

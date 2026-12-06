@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
 
-// Several tests simulate minutes of game time; give them room when the whole workspace runs at once.
+// These tests run whole games tick by tick; under a full parallel test run they need more than the
+// default five seconds.
 export default defineConfig({ test: { testTimeout: 30_000 } });

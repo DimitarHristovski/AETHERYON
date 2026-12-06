@@ -8,7 +8,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inspectSave, SaveLoader, settlementSummary, stableJson, type SaveGame, type SettlementSummary } from "@aetheryon/simulation";
-import { CAMPAIGN_SEED, foundEmpire, generateWorld, settlementPlan, WORLD_VERSION, type EmpireState, type World } from "@aetheryon/world-engine";
+import { hashString } from "@aetheryon/game-engine";
+import { advanceSeason, CAMPAIGN_SEED, foundEmpire, generateWorld, invade, raiseTroops, setHoldingPolicy, settlementPlan, WORLD_VERSION, type EmpireState, type HoldingPolicy, type World } from "@aetheryon/world-engine";
 
 export type CampaignRecord = {
   format: "aetheryon-campaign";
@@ -20,11 +21,16 @@ export type CampaignRecord = {
   createdAt: string;
   updatedAt: string;
   empire: EmpireState;
+  /** The empire as founded: the capital's settlement is always raised from this, so conquests never
+   * invalidate its saves (newly integrated peoples join the capital by command instead). */
+  origin?: EmpireState;
+  /** Secret salt of the campaign's dice (never sent to the browser). */
+  salt?: string;
   /** The capital as of its last verified save (absent until first saved). */
   capital?: SettlementSummary;
 };
 
-export type PublicCampaign = Omit<CampaignRecord, "tokenHash" | "format">;
+export type PublicCampaign = Omit<CampaignRecord, "tokenHash" | "format" | "salt">;
 
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const ID = /^[0-9a-f-]{36}$/;
@@ -65,6 +71,8 @@ export class CampaignService {
       createdAt: now,
       updatedAt: now,
       empire: result.empire,
+      origin: result.empire,
+      salt: randomBytes(16).toString("hex"),
     };
     await this.save(record);
     this.log(`campaign ${record.id}: "${record.empire.identity.name}" founded in territory ${territory} (${record.empire.path})`);
@@ -88,8 +96,14 @@ export class CampaignService {
     if (!record || record.tokenHash !== hash(token)) return { ok: false, status: 404, reason: "no such campaign" };
     const inspected = inspectSave(data);
     if (!inspected.ok) return { ok: false, status: 422, reason: inspected.reason };
-    const expected = settlementPlan(this.planet(), record.empire, record.empire.founding).setup;
+    const origin = record.origin ?? record.empire;
+    const expected = settlementPlan(this.planet(), origin, origin.founding).setup;
     if (stableJson(inspected.save.setup) !== stableJson(expected)) return { ok: false, status: 422, reason: "that is not this campaign's settlement" };
+    // Only peoples the empire has integrated may be adopted in the capital.
+    const allowed = new Set(record.empire.realm?.cultures ?? []);
+    for (const { command } of inspected.save.log) {
+      if (command.type === "adopt-culture" && !allowed.has(command.civ)) return { ok: false, status: 422, reason: `the ${command.civ} have not joined the empire` };
+    }
     const loader = new SaveLoader(inspected.save);
     let session;
     for (;;) {
@@ -107,6 +121,45 @@ export class CampaignService {
     record.updatedAt = new Date().toISOString();
     await this.save(record);
     return { ok: true, tick: inspected.save.tick, capital: record.capital };
+  }
+
+  /** Campaign actions on the planet, applied with the shared rules; the server rolls the dice. */
+  async act(
+    id: string,
+    token: string,
+    action: { type?: unknown; territory?: unknown; policy?: unknown; count?: unknown },
+  ): Promise<{ ok: true; campaign: PublicCampaign; text?: string; victory?: boolean } | { ok: false; status: number; reason: string }> {
+    const record = await this.load(id);
+    if (!record || record.tokenHash !== hash(token)) return { ok: false, status: 404, reason: "no such campaign" };
+    if (record.worldVersion !== WORLD_VERSION) return { ok: false, status: 409, reason: "this campaign was made for an older world" };
+    const world = this.planet();
+    const empire = record.empire;
+    if (!empire.realm) return { ok: false, status: 409, reason: "this campaign predates conquest" };
+    const salt = (record.salt ??= randomBytes(16).toString("hex"));
+    const roll = (key: string) => (hashString(`${salt}/${key}`) % 1_000_003) / 1_000_003;
+    const policy = (action.policy === "garrison" ? "garrison" : "integrate") as HoldingPolicy;
+    let result: { ok: true; empire: EmpireState; text?: string; victory?: boolean } | { ok: false; reasons: string[] };
+    switch (action.type) {
+      case "invade":
+        result = invade(world, empire, Number(action.territory), policy, roll);
+        break;
+      case "policy":
+        result = setHoldingPolicy(empire, Number(action.territory), action.policy as HoldingPolicy);
+        break;
+      case "troops":
+        result = raiseTroops(empire, Number(action.count));
+        break;
+      case "season":
+        result = { ok: true, empire: advanceSeason(world, empire, roll) };
+        break;
+      default:
+        return { ok: false, status: 400, reason: "unknown action" };
+    }
+    if (!result.ok) return { ok: false, status: 422, reason: result.reasons.join("; ") };
+    record.empire = result.empire;
+    record.updatedAt = new Date().toISOString();
+    await this.save(record);
+    return { ok: true, campaign: publicView(record), text: result.text, victory: result.victory };
   }
 
   async loadSettlement(id: string, token: string): Promise<{ ok: true; save: SaveGame | null } | { ok: false; status: number; reason: string }> {
@@ -183,6 +236,6 @@ export class CampaignService {
   }
 }
 
-function publicView({ tokenHash: _hash, format: _format, ...rest }: CampaignRecord): PublicCampaign {
+function publicView({ tokenHash: _hash, format: _format, salt: _salt, ...rest }: CampaignRecord): PublicCampaign {
   return rest;
 }

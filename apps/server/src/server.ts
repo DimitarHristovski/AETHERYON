@@ -213,7 +213,8 @@ export class GameServer {
 
   /**
    * POST /campaign { seed, worldVersion, territory, identity } founds an empire (verified against
-   * the server's own planet); GET and DELETE /campaign/:id with the x-campaign-token header read
+   * the server's own planet); POST /campaign/:id/act { type: invade | policy | troops | season, … } applies a campaign action
+   * (the server rolls the dice); GET and DELETE /campaign/:id with the x-campaign-token header read
    * or abandon it.
    */
   private async handleCampaign(req: IncomingMessage, res: ServerResponse) {
@@ -247,6 +248,12 @@ export class GameServer {
         }
         if (req.method === "DELETE") return reply((await this.campaigns.resetSettlement(id, token)) ? 200 : 404, { ok: true });
         return reply(405, { ok: false, reason: "method not allowed" });
+      }
+      if (sub === "act") {
+        if (typeof token !== "string" || !id) return reply(401, { ok: false, reason: "campaign token required" });
+        if (req.method !== "POST") return reply(405, { ok: false, reason: "method not allowed" });
+        const r = await this.campaigns.act(id, token, (JSON.parse(await readBody(req, 4 * 1024)) ?? {}) as Record<string, unknown>);
+        return reply(r.ok ? 200 : r.status, r);
       }
       if (sub !== undefined) return reply(404, { ok: false, reason: "not found" });
       if (req.method === "POST" && req.url === "/campaign") {

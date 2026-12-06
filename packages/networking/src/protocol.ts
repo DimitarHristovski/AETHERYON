@@ -168,7 +168,11 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("release-vassal"), player, target: player }),
   z.strictObject({ type: z.literal("set-tax"), player, level: z.enum(["low", "normal", "high"]) }),
   z.strictObject({ type: z.literal("market"), player, action: z.enum(["buy", "sell"]), resource: id }),
+  z.strictObject({ type: z.literal("adopt-culture"), player, civ: id }),
 ]);
+
+/** Commands only the campaign may issue (verified against the campaign by the server). */
+const CAMPAIGN_ONLY = new Set(["adopt-culture"]);
 
 // Compile-time guarantee that the schema and the simulation's Command type stay in step.
 type Parsed = z.infer<typeof commandSchema>;
@@ -180,6 +184,7 @@ void _commandsCoverSchema;
 /** Validates untrusted input as a command for `seat` (the seat always comes from the connection). */
 export function parseCommand(input: unknown, seat: number): { ok: true; command: Command } | { ok: false; reason: string } {
   if (!input || typeof input !== "object") return { ok: false, reason: "malformed command" };
+  if (CAMPAIGN_ONLY.has((input as { type?: unknown }).type as string)) return { ok: false, reason: "that command belongs to the campaign" };
   const r = commandSchema.safeParse({ ...(input as object), player: seat });
   if (!r.success) {
     const issue = r.error.issues[0];

@@ -32,6 +32,8 @@ export type Command =
   | { type: "train"; player: number; building: Entity; unit: string }
   | { type: "cancel-training"; player: number; building: Entity; index: number }
   | { type: "set-crop"; player: number; farm: Entity; crop: string }
+  /** A people newly integrated into the player's realm: its buildings and units become available. */
+  | { type: "adopt-culture"; player: number; civ: string }
   | { type: "set-economy"; player: number; autoAssign?: boolean; priorities?: Partial<Record<"food" | "wood" | "stone" | "iron" | "gold", number>> }
   /** Military orders; movement orders spread the group into `formation`. */
   | {

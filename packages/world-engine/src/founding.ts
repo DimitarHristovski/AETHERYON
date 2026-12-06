@@ -11,6 +11,7 @@ import { Heraldry } from "@aetheryon/lore";
 import { z } from "zod";
 import { hashString } from "@aetheryon/game-engine";
 import { cellDistance } from "./grow";
+import { initialRealm, type Realm } from "./conquest";
 import type { Territory, World } from "./types";
 
 export type FoundingPath =
@@ -244,6 +245,8 @@ export type EmpireState = {
   resources: string[];
   /** Yearly tribute owed for a negotiated founding. */
   tribute: number;
+  /** Army, conquests, wars and seasons on the planet (Phase 5). */
+  realm?: Realm;
 };
 
 /** The empire as founded in a territory with an identity, or the reasons it cannot be. */
@@ -261,28 +264,27 @@ export function foundEmpire(world: World, territoryId: number, input: unknown): 
   const pathStability = { settlement: 60, independent: 55, rebellion: 40, contested: 35, negotiated: 50 }[a.path];
   const clamp = (v: number) => Math.round(Math.max(0, Math.min(100, v)));
   const foodPct = sum((p) => ("food" in p ? p.food : 0));
-  return {
-    ok: true,
-    empire: {
-      identity: id,
-      founding: territoryId,
-      territories: [territoryId],
-      path: a.path,
-      population,
-      supporters: a.supporters,
-      peoples: a.supporterGroups,
-      workers: Math.round(a.workers * (1 + sum((p) => p.recruits) / -400)),
-      recruits: Math.round(a.recruits * (1 + sum((p) => p.recruits) / 100)),
-      stability: clamp(pathStability + sum((p) => p.stability)),
-      loyalty: clamp(a.support * 100 + sum((p) => p.loyalty)),
-      appeal: clamp(40 + sum((p) => p.appeal) + (a.risk === "low" ? 5 : 0)),
-      treasury: Math.round((200 + population * 0.4) * (1 + sum((p) => p.treasury) / 100)),
-      food: Math.round((500 + population * 0.3) * (1 + foodPct / 100)),
-      buildings: { ...t.buildings },
-      resources: [...t.resources],
-      tribute: a.path === "negotiated" ? Math.round(80 + population * 0.05) : 0,
-    },
+  const empire: EmpireState = {
+    identity: id,
+    founding: territoryId,
+    territories: [territoryId],
+    path: a.path,
+    population,
+    supporters: a.supporters,
+    peoples: a.supporterGroups,
+    workers: Math.round(a.workers * (1 + sum((p) => p.recruits) / -400)),
+    recruits: Math.round(a.recruits * (1 + sum((p) => p.recruits) / 100)),
+    stability: clamp(pathStability + sum((p) => p.stability)),
+    loyalty: clamp(a.support * 100 + sum((p) => p.loyalty)),
+    appeal: clamp(40 + sum((p) => p.appeal) + (a.risk === "low" ? 5 : 0)),
+    treasury: Math.round((200 + population * 0.4) * (1 + sum((p) => p.treasury) / 100)),
+    food: Math.round((500 + population * 0.3) * (1 + foodPct / 100)),
+    buildings: { ...t.buildings },
+    resources: [...t.resources],
+    tribute: a.path === "negotiated" ? Math.round(80 + population * 0.05) : 0,
   };
+  empire.realm = initialRealm(world, empire);
+  return { ok: true, empire };
 }
 
 /** A default identity for a territory (the founding dialog starts from it). */

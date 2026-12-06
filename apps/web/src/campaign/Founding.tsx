@@ -20,9 +20,11 @@ import { Heraldry } from "@/components/Heraldry";
 import { tinctureName } from "@/lib/heraldry";
 import { serverUrl } from "@/game/server";
 import { count, FOUNDING_PATHS, PATH_LABEL, pct, tierName } from "./format";
+import { RealmPanel, type Act } from "./Conquest";
 import type { CampaignWorld } from "./world.worker";
 
-export type Campaign = { id: string; token: string; createdAt: string; empire: EmpireState; capital?: SettlementSummary };
+/** `origin` is the empire as founded: the capital's settlement is always raised from it. */
+export type Campaign = { id: string; token: string; createdAt: string; empire: EmpireState; origin?: EmpireState; capital?: SettlementSummary };
 
 const H = "font-display text-[11px] tracking-widest text-bronze uppercase";
 const field = "frame w-full rounded-none bg-stone-900 px-2 py-1.5 text-sm text-parchment focus-visible:outline focus-visible:outline-gold";
@@ -148,8 +150,8 @@ export function FoundingDialog({ world, territory, onClose, onFounded }: { world
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ seed: CAMPAIGN_SEED, worldVersion: WORLD_VERSION, territory, identity: id }),
       });
-      const body = (await res.json()) as { ok: boolean; reasons?: string[]; token?: string; campaign?: { id: string; createdAt: string; empire: EmpireState } };
-      if (body.ok && body.token && body.campaign) onFounded({ id: body.campaign.id, token: body.token, createdAt: body.campaign.createdAt, empire: body.campaign.empire });
+      const body = (await res.json()) as { ok: boolean; reasons?: string[]; token?: string; campaign?: { id: string; createdAt: string; empire: EmpireState; origin?: EmpireState } };
+      if (body.ok && body.token && body.campaign) onFounded({ id: body.campaign.id, token: body.token, createdAt: body.campaign.createdAt, empire: body.campaign.empire, origin: body.campaign.origin });
       else setProblems(body.reasons ?? ["the server refused the founding"]);
     } catch {
       setProblems(["The game server is not reachable, and the world's campaigns are kept there. Start it with pnpm dev."]);
@@ -321,6 +323,7 @@ export function EmpirePanel({
   onAbandon,
   onEnter,
   onRaiseAnew,
+  act,
 }: {
   world: CampaignWorld;
   campaign: Campaign;
@@ -328,6 +331,7 @@ export function EmpirePanel({
   onAbandon: () => void;
   onEnter: () => void;
   onRaiseAnew: () => void;
+  act: Act;
 }) {
   const [confirm, setConfirm] = useState(false);
   const e = campaign.empire;
@@ -370,6 +374,7 @@ export function EmpirePanel({
         <dd>{e.territories.length}</dd>
       </dl>
       <CapitalStatus world={world} campaign={campaign} onEnter={onEnter} onRaiseAnew={onRaiseAnew} />
+      <RealmPanel world={world} empire={e} act={act} go={go} />
       <EmpireStats empire={e} />
       <div>
         <h3 className={H}>Peoples of the empire</h3>
@@ -385,7 +390,7 @@ export function EmpirePanel({
         </ul>
       </div>
       <div>
-        <h3 className={H}>Inherited infrastructure</h3>
+        <h3 className={H}>Buildings of the empire</h3>
         <p className="text-sm">
           {Object.entries(e.buildings)
             .filter(([, n]) => n > 0)
@@ -395,7 +400,7 @@ export function EmpirePanel({
         <p className="mt-1 text-xs text-parchment-dim capitalize">Resources: {e.resources.join(", ")}</p>
       </div>
       <p className="text-xs text-parchment-dim">
-        Build, farm and recruit in the capital itself: its peoples raise buildings in their own styles. The campaign and the capital are kept on the game server.
+        Build, farm and recruit in the capital itself: its peoples raise buildings in their own styles, and peoples who join the empire through integration build there too. The campaign and the capital are kept on the game server.
       </p>
       {confirm ? (
         <div className="frame space-y-2 p-2 text-sm">

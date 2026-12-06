@@ -396,6 +396,9 @@ export class PlanetRenderer {
   private cellTerritory: Uint16Array | null = null;
   /** Original ownership-state codes, restored when an overlay is removed. */
   private baseStates: Uint8Array | null = null;
+  /** Each cell's kingdom and ownership state as generated, restored when a realm gives land up. */
+  private originalKingdom: Uint8Array | null = null;
+  private originalStates: Uint8Array | null = null;
   private labelLayer = new Container();
   /** Constellations, behind the planet (the shader leaves space transparent). */
   private skyLayer = new Container();
@@ -891,6 +894,8 @@ export class PlanetRenderer {
       for (let i = 0; i < out.length; i++) out[i] = ids[i * 4]! | (ids[i * 4 + 1]! << 8);
       this.cellTerritory = out;
       this.baseStates = Uint8Array.from({ length: out.length }, (_, i) => this.data.realm[i * 4 + 2]!);
+      this.originalStates = Uint8Array.from(this.baseStates);
+      this.originalKingdom = Uint8Array.from({ length: out.length }, (_, i) => this.data.realm[i * 4]!);
     }
     return this.cellTerritory;
   }
@@ -910,18 +915,25 @@ export class PlanetRenderer {
   }
 
   /** Paints territories as one realm (palette slot `slot`, row 0) in `color`, e.g. the player's empire. */
-  setRealm(territories: readonly number[], slot: number, color: number) {
+  setRealm(territories: readonly number[], slot: number, color: number, pulse = true) {
     const set = new Set(territories);
     const cells = this.territoryOfCells();
     const realm = this.realmBuffer();
     for (let i = 0; i < cells.length; i++) {
-      if (!set.has(cells[i]!)) continue;
+      if (!set.has(cells[i]!)) {
+        // Land this realm no longer holds returns to its kingdom.
+        if (realm[i * 4] === slot) {
+          realm[i * 4] = this.originalKingdom![i]!;
+          realm[i * 4 + 2] = this.baseStates![i] = this.originalStates![i]!;
+        }
+        continue;
+      }
       realm[i * 4] = slot;
       // Its own lands are no longer rebellious or contested.
       realm[i * 4 + 2] = 0;
       this.baseStates![i] = 0;
     }
-    this.u.uOwnSlot = slot;
+    if (pulse) this.u.uOwnSlot = slot;
     const p = this.paletteBuffer();
     p[slot * 4] = (color >> 16) & 255;
     p[slot * 4 + 1] = (color >> 8) & 255;

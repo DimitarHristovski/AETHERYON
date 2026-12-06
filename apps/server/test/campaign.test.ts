@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createSave, GameSession } from "@aetheryon/simulation";
-import { assessFounding, CAMPAIGN_SEED, settlementPlan, suggestIdentity, WORLD_VERSION, type EmpireState, type World } from "@aetheryon/world-engine";
+import { assessFounding, CAMPAIGN_SEED, frontier, settlementPlan, suggestIdentity, WORLD_VERSION, type EmpireState, type World } from "@aetheryon/world-engine";
 import { GameServer } from "../src/server";
 
 const ORIGIN = "http://localhost:3000";
@@ -114,5 +114,47 @@ describe("the capital's settlement", () => {
     const bad = await call("PUT", `/campaign/${campaign.id}/settlement`, forged, token);
     expect(bad.status).toBe(422);
     expect((await call("PUT", `/campaign/${campaign.id}/settlement`, save, "wrong")).status).toBe(404);
+  });
+});
+
+describe("conquest on the server", () => {
+  it("applies campaign actions with the shared rules, rolling the dice itself", async () => {
+    const territory = pick("independent");
+    const res = await call("POST", "/campaign", { seed: CAMPAIGN_SEED, worldVersion: WORLD_VERSION, territory, identity: suggestIdentity(world, territory) });
+    const { campaign, token } = (await res.json()) as { campaign: { id: string; empire: EmpireState; origin: EmpireState }; token: string };
+    expect(JSON.stringify(campaign)).not.toContain("salt");
+    expect(campaign.origin).toEqual(campaign.empire);
+
+    const target = frontier(world, campaign.empire)[0]!;
+    const invaded = await call("POST", `/campaign/${campaign.id}/act`, { type: "invade", territory: target, policy: "integrate" }, token);
+    expect(invaded.status).toBe(200);
+    const after = (await invaded.json()) as { ok: true; text: string; victory: boolean; campaign: { empire: EmpireState } };
+    expect(after.text.length).toBeGreaterThan(10);
+    expect(after.campaign.empire.realm!.marches).toBe(0);
+    expect(after.campaign.empire.territories.includes(target)).toBe(after.victory);
+
+    // The army has marched: a second invasion this season is refused with the rules' reason.
+    const again = await call("POST", `/campaign/${campaign.id}/act`, { type: "invade", territory: frontier(world, after.campaign.empire)[0], policy: "integrate" }, token);
+    expect(again.status).toBe(422);
+    expect(((await again.json()) as { reason: string }).reason).toContain("marched");
+
+    const season = (await (await call("POST", `/campaign/${campaign.id}/act`, { type: "season" }, token)).json()) as { campaign: { empire: EmpireState } };
+    expect(season.campaign.empire.realm!.season).toBe(1);
+    expect((await call("POST", `/campaign/${campaign.id}/act`, { type: "conjure" }, token)).status).toBe(400);
+    expect((await call("POST", `/campaign/${campaign.id}/act`, { type: "season" }, "wrong")).status).toBe(404);
+
+    // The capital is still raised from the empire as founded, so its saves stay valid after conquest.
+    const plan = settlementPlan(world, campaign.origin, territory);
+    const g = new GameSession(plan.setup);
+    g.runTicks(50);
+    expect(await (await call("PUT", `/campaign/${campaign.id}/settlement`, createSave(g, { name: "capital", player: 0, savedAt: 1 }), token)).json()).toMatchObject({ ok: true });
+
+    // A people the empire has not integrated cannot be adopted in the capital.
+    const stranger = world.kingdoms.find((k) => !season.campaign.empire.realm!.cultures.includes(k.slug))!.slug;
+    expect(g.execute({ type: "adopt-culture", player: 0, civ: stranger }).ok).toBe(true);
+    g.runTicks(10);
+    const forged = await call("PUT", `/campaign/${campaign.id}/settlement`, createSave(g, { name: "capital", player: 0, savedAt: 2 }), token);
+    expect(forged.status).toBe(422);
+    expect(((await forged.json()) as { reason: string }).reason).toContain("not joined");
   });
 });

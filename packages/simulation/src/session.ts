@@ -604,6 +604,13 @@ export class GameSession {
         prod.rally = { x: c.x, y: c.y };
         return { ok: true };
       }
+      case "adopt-culture": {
+        const p = this.players[c.player]!;
+        if (typeof c.civ !== "string" || !getCivilization(c.civ)) return fail("unknown people");
+        if (p.cultures.includes(c.civ)) return fail("that people already builds here");
+        p.cultures.push(c.civ);
+        return { ok: true };
+      }
       case "set-economy": {
         const eco = this.players[c.player]!.economy;
         if (c.autoAssign !== undefined) eco.autoAssign = c.autoAssign;

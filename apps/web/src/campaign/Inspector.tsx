@@ -2,7 +2,8 @@
 
 import { ecosystemFor } from "@aetheryon/game-config";
 import { heavens } from "@aetheryon/lore/heavens";
-import { SETTLEMENT_TIERS, type Territory } from "@aetheryon/world-engine";
+import { SETTLEMENT_TIERS, type EmpireState, type Territory } from "@aetheryon/world-engine";
+import { HoldingCard, InvasionCard, type Act } from "./Conquest";
 import type { CampaignWorld } from "./world.worker";
 import { biomeName, count, pct, STATE_LABEL, tierName } from "./format";
 import { FoundingCard } from "./Founding";
@@ -10,7 +11,7 @@ import { FoundingCard } from "./Founding";
 export type Selection = { level: "planet" } | { level: "empire" } | { level: "continent" | "kingdom" | "province" | "territory"; id: number };
 
 /** Founding context for territory panels. */
-export type FoundingContext = { empireTerritories: number[] | null; empireName: string | null; onFound: (territory: number) => void };
+export type FoundingContext = { empireTerritories: number[] | null; empireName: string | null; onFound: (territory: number) => void; empire: EmpireState | null; act: Act };
 
 type Nav = (s: Selection) => void;
 
@@ -254,9 +255,15 @@ function TerritoryPanel({ world, id, go, founding }: { world: CampaignWorld; id:
         </p>
       </div>
       {founding.empireTerritories?.includes(t.id) ? (
-        <p className="frame bg-stone-950/60 p-2 text-sm text-gold-bright">Part of {founding.empireName}.</p>
+        founding.empire?.realm?.holdings[t.id] ? (
+          <HoldingCard empire={founding.empire} territory={t.id} act={founding.act} />
+        ) : (
+          <p className="frame bg-stone-950/60 p-2 text-sm text-gold-bright">Part of {founding.empireName}.</p>
+        )
       ) : founding.empireTerritories === null ? (
         <FoundingCard world={world} territory={t.id} onFound={() => founding.onFound(t.id)} />
+      ) : founding.empire ? (
+        <InvasionCard key={t.id} world={world} empire={founding.empire} territory={t.id} act={founding.act} />
       ) : null}
       <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1 text-sm">
         <Row k="Status" v={<span className={t.ownership.state === "integrated" ? "" : "text-gold-bright"}>{STATE_LABEL[t.ownership.state]}</span>} />

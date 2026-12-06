@@ -12,6 +12,8 @@ describe("command validation", () => {
     expect(parseCommand(null, 0).ok).toBe(false);
     expect(parseCommand("move", 0).ok).toBe(false);
     expect(parseCommand({ type: "teleport", x: 1, y: 1 }, 0).ok).toBe(false);
+    // Peoples join only through the campaign, never in a match.
+    expect(parseCommand({ type: "adopt-culture", civ: "grom-kar" }, 0)).toMatchObject({ ok: false, reason: expect.stringContaining("campaign") });
     expect(parseCommand({ type: "move", units: "all", x: 1, y: 1 }, 0).ok).toBe(false);
     expect(parseCommand({ type: "move", units: [1], x: 1.5, y: 1 }, 0).ok).toBe(false);
     expect(parseCommand({ type: "move", units: [1], x: -4, y: 1 }, 0).ok).toBe(false);

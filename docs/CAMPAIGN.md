@@ -28,7 +28,7 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 2. **Founding the empire** — ✅ eligibility, willing supporters, political risks, the founding dialog and server-verified, persistent campaigns (see below).
 3. **Construction and economy** — ✅ the capital opens as a settlement generated from its territory, with multiracial building and training and server-kept saves (see below). Still to come: processing chains (silver, copper, goods) and opening further territories.
 4. **Military and defence** — ✅ invasions of the capital by its real enemies, defensive battles with persistent results, spike traps (see below).
-5. **Territorial conquest** — invading neighbours on the territory graph, occupation vs integration, preserving captured buildings and peoples, cultural integration unlocking their buildings and units.
+5. **Territorial conquest** — ✅ the field army invades neighbouring territories season by season; conquered land is occupied (people and buildings kept) and either garrisoned or integrated; integration brings its peoples' buildings and units to the empire (see below). Still to come: leading an assault in person on the settlement map.
 6. **Established world simulation** — aggregated kingdom economies, armies and trade routes on the territory graph; AI wars between kingdoms; borders that move.
 7. **Large-scale civilization** — demographic groups (ages, professions, health, loyalty, migration), districts for cities, metropolises and megalopolises, multi-district sieges.
 8. **Imperial administration** — governors and automation policies per settlement/territory/province, supply logistics for campaigns.
@@ -60,6 +60,18 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 - **Simulation**: off-map players (`PlayerSetup.external`) have no town on the map, are at war with everyone on it, are not run by the AI and never count toward defeat or victory. `GameSetup.invasions` schedules waves with a warning (60 s); a wave is *repelled* when its last soldier falls. If the seat falls, the settlement is captured as in any siege and the empire's capital is lost.
 - **Traps**: the spike pit (named and styled for every people: thornsnare, rune pitfall, bone pit…) is passable; the first enemy ground unit to step on it takes 45 damage and the trap is spent.
 - **The campaign remembers**: every verified capital save updates the campaign's record (buildings, people, soldiers, assaults repelled, the next assault, fallen or not), shown in the empire panel with the threat. A fallen capital can be raised anew from its territory (its history is lost). In the capital a clock counts down to the next assault.
+
+## Conquest (Phase 5)
+
+`packages/world-engine/src/conquest.ts` holds the rules; the browser previews with them and the server applies them and rolls the dice (`POST /campaign/:id/act`).
+
+- **Seasons**: the planet advances a season at a time when the player ends one. A season collects taxes (integrated people pay 0.03 gold each, occupied people 0.02 when integrating and 0.05 when garrisoned), pays the army (0.4 gold per soldier) and any tribute, pays for integration (0.01 gold per occupied person plus 10 for each territory), and raises recruits by military policy (levies the most). The army can grow only to 1% of the integrated people plus 40; gold hires more soldiers (15 each) within that limit. An unpaid army loses a tenth of its soldiers to desertion.
+- **The field army** begins as the founding's recruits and marches once a season (twice from 400 soldiers), always against a territory bordering the empire. Defenders are the garrison and a tenth of the local recruits, plus a share of the crown's standing army for crown land (three times as many at a royal capital, 40% more at a province seat). Fortified, military and walled places fight better, and so do superpowers and great armies. The odds follow the ratio of strength (r² / (r² + 1)); losses are shown before marching.
+- **Occupation**: a conquered territory keeps its people and its buildings (a defended one loses a tenth of them in the assault) and pays spoils. Taking a crown's land means war with that crown.
+- **Garrison or integrate**: a garrisoned territory pays more and stays calmer but never joins the empire. Integration costs gold and takes seasons, faster with loyalty, appeal and pluralism and slower for populous land. When it completes, its peoples join the empire, and every people with at least a tenth of its population joins the empire's **cultures**.
+- **Unrest and loss**: occupied land grows restless; the army suppresses it in proportion to the occupied people it watches, and a garrison more so. From 60 unrest a territory may revolt each season. Crowns at war try to take back what was theirs, more likely against a thin army.
+- **The capital and new peoples**: the capital's settlement is always raised from the empire as founded (`origin`), so conquests never invalidate its saves. Peoples who join through integration enter the capital with the `adopt-culture` command, and the server accepts a capital save only if every people it adopts has really joined the empire. The command is refused in multiplayer.
+- **The map** paints integrated land in the empire's colour and occupied land in a paler shade with its own border. The empire panel shows the army, the season's forecast, wars, conquests and a chronicle of the last 40 events.
 
 ## Data model
 

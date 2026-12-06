@@ -17,6 +17,16 @@ function spotFor(g: GameSession, building: string, civ?: string) {
 }
 
 describe("multiracial realms", () => {
+  it("adopts a people that joins the realm, and replays it", () => {
+    const g = new GameSession(setup());
+    expect(g.execute({ type: "adopt-culture", player: 0, civ: "grom-kar" }).ok).toBe(true);
+    expect(g.players[0]!.cultures).toEqual(["nordheim", "zul-mor", "grom-kar"]);
+    expect(g.checkPlacement(0, "house", 0, 0, false, "grom-kar").reasons).not.toContain("unknown building");
+    expect(g.execute({ type: "adopt-culture", player: 0, civ: "grom-kar" }).ok).toBe(false);
+    expect(g.execute({ type: "adopt-culture", player: 0, civ: "atlantis" }).ok).toBe(false);
+    expect(g.commandLog.filter((c) => c.command.type === "adopt-culture")).toHaveLength(1);
+  });
+
   it("builds in the style of any of its peoples, and only theirs", () => {
     const g = new GameSession(setup());
     expect(g.players[0]!.cultures).toEqual(["nordheim", "zul-mor"]);
