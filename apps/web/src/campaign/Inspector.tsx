@@ -6,6 +6,7 @@ import { SETTLEMENT_TIERS, type EmpireState, type Territory, type WorldState } f
 import { KingdomAffairs, TerritoryHolder, WorldAffairs } from "./Politics";
 import { DistrictsPanel, PeoplePanel } from "./People";
 import { GovernanceCard } from "./Administration";
+import { PlaceOfPower } from "./Revelations";
 import { HoldingCard, InvasionCard, type Act } from "./Conquest";
 import type { CampaignWorld } from "./world.worker";
 import { biomeName, count, pct, STATE_LABEL, tierName } from "./format";
@@ -322,6 +323,7 @@ function TerritoryPanel({ world, id, go, founding }: { world: CampaignWorld; id:
           </ul>
         )}
       </div>
+      <PlaceOfPower world={world} territory={t.id} empire={founding.empire} />
       <DistrictsPanel world={world} territory={t.id} empire={founding.empire} />
       <PeoplePanel world={world} territory={t.id} empire={founding.empire} />
       <div>

@@ -11,3 +11,4 @@ export * from "./administration";
 export * from "./naval";
 export * from "./victory";
 export * from "./events";
+export * from "./encounters";

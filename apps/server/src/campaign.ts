@@ -9,6 +9,9 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inspectSave, SaveLoader, settlementSummary, stableJson, type SaveGame, type SettlementSummary } from "@aetheryon/simulation";
 import { hashString } from "@aetheryon/game-engine";
+import { pendingReactions, resolveEncounters } from "@aetheryon/world-engine";
+import { reactionRevelation, sanctuaryRevelation, type Revelation } from "./divine";
+import type { ChronicleAudit } from "./chronicle";
 import { advanceSeason, advanceWorld, appointGovernor, buildDepot, buildHarbour, campaignEvents, dismissGovernor, setAutoAppoint, setOrders, type Focus, CAMPAIGN_SEED, foundEmpire, generateWorld, initialWorldState, invade, raiseTroops, setHoldingPolicy, settlementPlan, WORLD_VERSION, type EmpireState, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
 
 export type CampaignRecord = {
@@ -30,6 +33,8 @@ export type CampaignRecord = {
   politics?: WorldState;
   /** When the world last moved on (ISO time): it keeps living while the player is away. */
   worldAdvancedAt?: string;
+  /** What the server has revealed in this campaign (sanctuaries, the watchers), newest first. */
+  revelations?: Revelation[];
   /** The capital as of its last verified save (absent until first saved). */
   capital?: SettlementSummary;
 };
@@ -51,7 +56,31 @@ export class CampaignService {
     private readonly log: (msg: string) => void = () => {},
     /** The clock (tests move it on). */
     private readonly now: () => number = Date.now,
+    /** Where revelations are recorded. */
+    private readonly audit: ChronicleAudit | null = null,
   ) {}
+
+  /**
+   * Encounters in the empire's lands, and what the server reveals of them: sanctuaries it now
+   * truly holds, and the watchers' answer to titles earned. Mutates the record.
+   */
+  private async reveal(record: CampaignRecord, roll: (key: string) => number): Promise<Revelation[]> {
+    const world = this.planet();
+    const empire = record.empire;
+    const news: Revelation[] = [];
+    for (const e of resolveEncounters(world, empire, roll)) {
+      if (e.kind === "sanctuary" && e.boon !== undefined) news.push(sanctuaryRevelation(e.season, e.territory, e.boon, world.territories[e.territory]!.name));
+    }
+    for (const title of pendingReactions(empire)) {
+      news.push(reactionRevelation(empire.realm!.season, title, empire.identity.capitalName, empire.identity.name));
+      empire.realm!.reactions = [...(empire.realm!.reactions ?? []), title];
+    }
+    if (news.length) {
+      record.revelations = [...news, ...(record.revelations ?? [])].slice(0, 50);
+      for (const r of news) await this.audit?.record({ source: "campaign", kind: r.kind, site: r.territory ?? -1, campaign: record.id });
+    }
+    return news;
+  }
 
   private dice(record: CampaignRecord) {
     const salt = (record.salt ??= randomBytes(16).toString("hex"));
@@ -166,7 +195,7 @@ export class CampaignService {
     id: string,
     token: string,
     action: { type?: unknown; territory?: unknown; policy?: unknown; count?: unknown; candidate?: unknown; province?: unknown; focus?: unknown; on?: unknown },
-  ): Promise<{ ok: true; campaign: PublicCampaign; text?: string; victory?: boolean } | { ok: false; status: number; reason: string }> {
+  ): Promise<{ ok: true; campaign: PublicCampaign; text?: string; victory?: boolean; revelations: Revelation[] } | { ok: false; status: number; reason: string }> {
     const record = await this.load(id);
     if (!record || record.tokenHash !== hash(token)) return { ok: false, status: 404, reason: "no such campaign" };
     if (record.worldVersion !== WORLD_VERSION) return { ok: false, status: 409, reason: "this campaign was made for an older world" };
@@ -223,9 +252,10 @@ export class CampaignService {
     }
     if (!result.ok) return { ok: false, status: 422, reason: result.reasons.join("; ") };
     record.empire = result.empire;
+    const revelations = await this.reveal(record, roll);
     record.updatedAt = new Date().toISOString();
     await this.save(record);
-    return { ok: true, campaign: publicView(record), text: result.text, victory: result.victory };
+    return { ok: true, campaign: publicView(record), text: result.text, victory: result.victory, revelations };
   }
 
   async loadSettlement(id: string, token: string): Promise<{ ok: true; save: SaveGame | null } | { ok: false; status: number; reason: string }> {

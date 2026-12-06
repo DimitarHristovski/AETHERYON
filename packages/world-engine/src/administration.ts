@@ -11,6 +11,7 @@ import { getCivilization, raceCivilizations } from "@aetheryon/game-config";
 import { hashString } from "@aetheryon/game-engine";
 import type { Roll } from "./conquest";
 import { HARBOUR_UPKEEP } from "./naval";
+import { hasBoon } from "./encounters";
 import type { EmpireState } from "./founding";
 import type { World } from "./types";
 
@@ -214,7 +215,7 @@ export function foodProduction(empire: EmpireState): number {
     const occupied = realm.holdings[id]?.status === "occupied";
     food += workers * 0.12 * (d.health / 100) * administrationOf(empire, id).food * (occupied ? 0.5 : 1);
   }
-  return Math.round(food);
+  return Math.round(food * (hasBoon(empire, 10) ? 1.1 : 1));
 }
 
 /**
@@ -243,7 +244,7 @@ export function seasonOfAdministration(world: World, empire: EmpireState, roll: 
       delete realm.governors![key];
       continue;
     }
-    report.salaries += g.salary;
+    report.salaries += Math.round(g.salary * (hasBoon(empire, 9) ? 2 / 3 : 1));
     // A governor who began the season this disloyal may defect.
     if (g.loyalty < 10 && roll(`defect/${season}/${id}`) < 0.5) {
       delete realm.governors![key];
@@ -266,8 +267,8 @@ export function seasonOfAdministration(world: World, empire: EmpireState, roll: 
   }
   // The army eats; hunger thins it.
   report.food = foodProduction(empire);
-  empire.food = Math.round(empire.food + report.food - realm.army * SOLDIER_FOOD);
-  const cap = realm.army * SOLDIER_FOOD * 10 + 1000;
+  empire.food = Math.round(empire.food + report.food - realm.army * SOLDIER_FOOD * (hasBoon(empire, 11) ? 0.75 : 1));
+  const cap = (realm.army * SOLDIER_FOOD * 10 + 1000) * (hasBoon(empire, 10) ? 1.5 : 1);
   if (empire.food > cap) empire.food = cap;
   if (empire.food < 0) {
     report.starving = Math.ceil(realm.army * 0.08);

@@ -64,7 +64,7 @@ export class GameServer {
   constructor(private readonly options: GameServerOptions) {
     this.log = options.log ?? (() => {});
     this.audit = new ChronicleAudit(options.auditFile ?? null);
-    this.campaigns = new CampaignService(options.campaignDir ?? null, this.log, options.now);
+    this.campaigns = new CampaignService(options.campaignDir ?? null, this.log, options.now, this.audit);
     this.http = createHttpServer((req, res) => {
       if (req.url === "/campaign" || req.url?.startsWith("/campaign/")) {
         void this.handleCampaign(req, res);

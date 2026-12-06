@@ -90,7 +90,7 @@ export async function verifyAndNarrate(req: ChronicleRequest): Promise<{ ok: tru
 /** Append-only record of every revelation. */
 export class ChronicleAudit {
   constructor(private readonly file: string | null) {}
-  async record(entry: { source: "room" | "save"; kind: Chronicle["kind"]; site: number; player: number; room?: string; tick?: number }) {
+  async record(entry: { source: "room" | "save" | "campaign"; kind: Chronicle["kind"] | "reaction"; site: number; player?: number; room?: string; tick?: number; campaign?: string }) {
     if (!this.file) return;
     await mkdir(dirname(this.file), { recursive: true });
     await appendFile(this.file, `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);

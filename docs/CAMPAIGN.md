@@ -33,7 +33,7 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 7. **Large-scale civilization** — ✅ ages, professions, health and loyalty of every territory's people; the empire's people born, dying and migrating season by season; districts for towns, cities, metropolises and megalopolises; sieges taken ring by ring of districts (see below).
 8. **Imperial administration** — ✅ governors drawn from each territory's peoples; standing orders for a territory or a whole province; automatic appointment; supply depots, supply lines and granaries for the field army (see below). The capital's own settlement keeps its economy automation (auto-assignment and priorities).
 9. **Planetary conquest** — ✅ harbours and landings across the oceans; titles on the road to dominion and victory as Sovereign of Aetheryon; events that sweep continents; the great coalition (see below).
-10. **Divine systems** — Aevaryn reactions and rare encounters on the planet, extending Phase 10's verified chronicle.
+10. **Divine systems** — ✅ rare encounters in the empire's lands; ancient sanctuaries that grant boons and are revealed by the server; the watchers' answer to the empire's rise (see below).
 
 ## Founding the empire (Phase 2)
 
@@ -147,6 +147,28 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
   Each is written to the empire's chronicle and the world's news.
 - **The great coalition**: when the empire rules 3% of the planet's people or has humbled two kingdoms, its three strongest neighbours swear a coalition against it. They go to war with the empire, and their armies strike at occupied land on their borders half again as hard.
 - **On the planet**: the empire panel shows the road to dominion (title, share of the planet's people against the 50% goal, continents held, the list of titles and the coalition). Coasts of the empire offer a harbour. The invasion card shows a landing's passage and penalty ("sail and land").
+
+## Divine systems (Phase 10)
+
+- **Rare encounters** (`world-engine/src/encounters.ts`, public): the first time the empire holds a territory with something old or strange in it, something happens, once:
+  - ancient ruins yield relics (150–400 gold);
+  - the archives of an abandoned civilization raise appeal and speed integration;
+  - pilgrims at sacred lands and religious centres bring stability and loyalty;
+  - old arms on an ancient battlefield bring volunteers;
+  - one of the four primordial creatures guards a legendary habitat, costing soldiers but spreading the empire's fame;
+  - a magical anomaly blesses or harms its people;
+  - a forbidden region costs patrols and stirs unrest.
+- **Sanctuaries and boons**: an ancient sanctuary (75 on the planet) grants one of the twelve public boons, always the same one for that sanctuary, applied across the empire:
+  - faster integration, a harder-fighting army, more recruits;
+  - longer supply lines and cheaper landings;
+  - better health, more taxes, calmer occupied land;
+  - fewer successful counter-attacks, weaker walls against the empire's assaults;
+  - cheaper governors, larger granaries and harvests, an army that eats less.
+- **What is revealed** (`apps/server/src/divine.ts`, server only, the second module besides `chronicle.ts` that reads `@aetheryon/lore/restricted`):
+  - A sanctuary the empire truly holds is told as in single play: the people who raised it, their writing and tongue, the order, and the land beyond every map.
+  - Once a sanctuary has been found, the titles *King*, *High King*, *Emperor of the Seas* and *Sovereign of Aetheryon* are each answered once by *the watchers*: glyphs cut into the capital's gate, strangers speaking the First Tongue on the empire's roads, a light beyond the charted sea, every held sanctuary shining at once.
+  - These tell only of the watchers. Nothing reveals who or what the sovereign is, where he comes from or where he dwells; those facts stay sealed, and a test checks the narrations for them.
+- **Delivery**: revelations are written by the server when an action or season brings them about, kept in the campaign (`revelations`, newest first, the last 50) and audited (`source: "campaign"`). The browser shows them in a dialog as they arrive and lists them in the empire panel with the boons and encounters. Their words exist only in the server's responses, never in the web bundle (the bundle scan checks this).
 
 ## Data model
 

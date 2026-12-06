@@ -8,6 +8,7 @@ import { serverUrl } from "@/game/server";
 import { count, ELIGIBLE_CODE, EMPIRE_SLOT, FOUNDING_PATHS, OCCUPIED_SLOT, PATH_LABEL, STATE_LABEL } from "./format";
 import type { Act } from "./Conquest";
 import { VictoryBanner } from "./Dominion";
+import { RevelationDialog, type Revelation } from "./Revelations";
 import { EmpirePanel, FoundingDialog, type Campaign } from "./Founding";
 import { SettlementView } from "./Settlement";
 import { Inspector, type Selection } from "./Inspector";
@@ -43,6 +44,7 @@ export function CampaignView() {
   const [founding, setFounding] = useState<number | null>(null);
   const [showEligible, setShowEligible] = useState(false);
   const [showLinks, setShowLinks] = useState(true);
+  const [reading, setReading] = useState<Revelation[] | null>(null);
 
   // A campaign begun in this browser is kept on the game server; fetch it with its token.
   useEffect(() => {
@@ -52,8 +54,9 @@ export function CampaignView() {
     const { id, token } = JSON.parse(saved) as { id: string; token: string };
     fetch(`${serverUrl()}/campaign/${id}`, { headers: { "x-campaign-token": token } })
       .then(async (res) => {
-        const body = (await res.json()) as { ok: boolean; reason?: string; campaign?: { createdAt: string; empire: Campaign["empire"]; origin?: Campaign["origin"]; capital?: Campaign["capital"]; politics?: Campaign["politics"] } };
-        if (body.ok && body.campaign) setCampaign({ id, token, createdAt: body.campaign.createdAt, empire: body.campaign.empire, origin: body.campaign.origin, capital: body.campaign.capital, politics: body.campaign.politics });
+        const body = (await res.json()) as { ok: boolean; reason?: string; campaign?: { createdAt: string; empire: Campaign["empire"]; origin?: Campaign["origin"]; capital?: Campaign["capital"]; politics?: Campaign["politics"]; revelations?: Campaign["revelations"] } };
+        if (body.ok && body.campaign)
+          setCampaign({ id, token, createdAt: body.campaign.createdAt, empire: body.campaign.empire, origin: body.campaign.origin, capital: body.campaign.capital, politics: body.campaign.politics, revelations: body.campaign.revelations });
         else {
           localStorage.removeItem(CAMPAIGN_KEY);
           setCampaignNote(`Your saved campaign could not be loaded: ${body.reason ?? "unknown reason"}.`);
@@ -104,8 +107,9 @@ export function CampaignView() {
     if (!campaign) return { ok: false, reason: "no campaign" };
     try {
       const res = await fetch(`${serverUrl()}/campaign/${campaign.id}/act`, { method: "POST", headers: { "content-type": "application/json", "x-campaign-token": campaign.token }, body: JSON.stringify(a) });
-      const body = (await res.json()) as { ok: boolean; reason?: string; text?: string; campaign?: { empire: Campaign["empire"]; politics?: Campaign["politics"] } };
-      if (body.ok && body.campaign) setCampaign((c) => (c ? { ...c, empire: body.campaign!.empire, politics: body.campaign!.politics } : c));
+      const body = (await res.json()) as { ok: boolean; reason?: string; text?: string; revelations?: Revelation[]; campaign?: { empire: Campaign["empire"]; politics?: Campaign["politics"]; revelations?: Campaign["revelations"] } };
+      if (body.ok && body.campaign) setCampaign((c) => (c ? { ...c, empire: body.campaign!.empire, politics: body.campaign!.politics, revelations: body.campaign!.revelations } : c));
+      if (body.revelations?.length) setReading(body.revelations);
       return { ok: body.ok, reason: body.reason, text: body.text };
     } catch {
       return { ok: false, reason: "the game server is not reachable" };
@@ -376,6 +380,7 @@ export function CampaignView() {
                 campaign={campaign}
                 go={(t) => go({ level: "territory", id: t })}
                 act={act}
+                onRead={(r) => setReading([r])}
                 onEnter={() => setInCapital(true)}
                 onRaiseAnew={() => {
                   void fetch(`${serverUrl()}/campaign/${campaign.id}/settlement`, { method: "DELETE", headers: { "x-campaign-token": campaign.token } }).then((res) => {
@@ -431,6 +436,7 @@ export function CampaignView() {
           </footer>
 
           {campaign && <VictoryBanner campaignId={campaign.id} empire={campaign.empire} />}
+          {reading && <RevelationDialog revelations={reading} onClose={() => setReading(null)} />}
           {founding !== null && (
             <FoundingDialog
               world={data.world}

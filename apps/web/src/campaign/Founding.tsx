@@ -25,10 +25,11 @@ import { RealmPanel, type Act } from "./Conquest";
 import { EmpirePeople } from "./People";
 import { AdministrationPanel } from "./Administration";
 import { DominionPanel } from "./Dominion";
+import { MysteriesPanel, type Revelation } from "./Revelations";
 import type { CampaignWorld } from "./world.worker";
 
 /** `origin` is the empire as founded: the capital's settlement is always raised from it. */
-export type Campaign = { id: string; token: string; createdAt: string; empire: EmpireState; origin?: EmpireState; capital?: SettlementSummary; politics?: WorldState };
+export type Campaign = { id: string; token: string; createdAt: string; empire: EmpireState; origin?: EmpireState; capital?: SettlementSummary; politics?: WorldState; revelations?: Revelation[] };
 
 const H = "font-display text-[11px] tracking-widest text-bronze uppercase";
 const field = "frame w-full rounded-none bg-stone-900 px-2 py-1.5 text-sm text-parchment focus-visible:outline focus-visible:outline-gold";
@@ -328,9 +329,11 @@ export function EmpirePanel({
   onEnter,
   onRaiseAnew,
   act,
+  onRead,
 }: {
   world: CampaignWorld;
   campaign: Campaign;
+  onRead: (r: Revelation) => void;
   go: (territory: number) => void;
   onAbandon: () => void;
   onEnter: () => void;
@@ -378,6 +381,7 @@ export function EmpirePanel({
         <dd>{e.territories.length}</dd>
       </dl>
       <DominionPanel world={world} empire={e} />
+      <MysteriesPanel world={world} empire={e} revelations={campaign.revelations ?? []} onRead={onRead} go={go} />
       <CapitalStatus world={world} campaign={campaign} onEnter={onEnter} onRaiseAnew={onRaiseAnew} />
       <RealmPanel world={world} empire={e} politics={campaign.politics} act={act} go={go} />
       <AdministrationPanel world={world} empire={e} act={act} go={go} />

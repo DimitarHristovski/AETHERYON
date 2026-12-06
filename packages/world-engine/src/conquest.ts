@@ -13,6 +13,7 @@ import type { EmpireState } from "./founding";
 import { administrationOf, DEPOT_UPKEEP, foodProduction, seasonOfAdministration, SOLDIER_FOOD, supplyDistance, supplyPenalty, type AdministrationReport, type Focus, type Governor } from "./administration";
 import { HARBOUR_UPKEEP, LANDING_PENALTY, PASSAGE_COST, seaTargets } from "./naval";
 import { dominionOf, TITLES, VICTORY_TITLE } from "./victory";
+import { hasBoon } from "./encounters";
 import { sovereign } from "@aetheryon/lore";
 import { districtsOf, ensureDemography, isSiege, seasonOfPeople, SIEGE_RINGS, type Demography, type DemographyReport } from "./demographics";
 import { armyOf, controllerOf, type WorldState } from "./politics";
@@ -77,6 +78,10 @@ export type Realm = {
   victory?: { season: number };
   /** Kingdoms (slugs) sworn in the great coalition against the empire. */
   coalition?: string[];
+  /** Encounters met in the empire's lands, the boons of its sanctuaries, and the titles the heavens have answered (Phase 10). */
+  encounters?: Record<string, { kind: string; season: number }>;
+  boons?: number[];
+  reactions?: number[];
 };
 
 export type InvasionAssessment = {
@@ -175,7 +180,7 @@ function defence(world: World, t: Territory, politics?: WorldState) {
 }
 
 function armyQuality(empire: EmpireState) {
-  let q = 1;
+  let q = hasBoon(empire, 1) ? 1.1 : 1;
   if (empire.identity.policies.military === "standing-army") q += 0.15;
   if (empire.identity.government === "warlords-court") q += 0.1;
   return q;
@@ -209,14 +214,16 @@ export function assessInvasion(world: World, empire: EmpireState, target: number
     const districts = districtsOf(t).filter((x) => x.ring === ring.ring).length;
     siege = { stage, stages: SIEGE_RINGS.length, ring: ring.name, districts, walls: ring.walls };
     d.defenders = Math.round(d.defenders * ring.share);
-    d.quality += ring.walls;
+    d.quality += ring.walls * (hasBoon(empire, 8) ? 0.5 : 1);
   }
   // Far from its depots and granaries the army fights hungry; landing from the sea, it fights weaker.
   const byLand = frontier(world, empire).includes(target);
   const sea = byLand ? undefined : seaTargets(world, empire).get(target);
   const landing = sea ? { harbour: sea.harbour, distance: sea.distance, cost: realm.army * PASSAGE_COST } : undefined;
   const distance = landing ? 1 : supplyDistance(world, empire, target);
-  const penalty = landing ? LANDING_PENALTY : supplyPenalty(distance);
+  // The boon of distances: supply reaches a step further, landings cost less.
+  const far = hasBoon(empire, 3);
+  const penalty = landing ? (far ? 0.15 : LANDING_PENALTY) : supplyPenalty(far ? distance - 1 : distance);
   const attack = realm.army * armyQuality(empire) * (1 - penalty);
   const defend = d.defenders * d.quality;
   const ratio = attack / (defend + 1);
@@ -347,17 +354,17 @@ export function seasonForecast(empire: EmpireState) {
     const pop = realm.demography?.[id]?.population ?? (h ? h.population : Math.max(0, empire.population - conquered));
     const a = administrationOf(empire, id);
     const due = pop * (h?.status === "occupied" ? (h.policy === "garrison" ? 0.05 : 0.02) : 0.03);
-    taxes += due * a.taxes;
+    taxes += due * a.taxes * (hasBoon(empire, 5) ? 1.1 : 1);
     embezzled += due * a.skim;
     if (h?.status !== "occupied") levy += pop * rate * a.recruits;
   }
-  const recruits = Math.max(0, Math.min(Math.round(levy) + 2, cap - realm.army));
+  const recruits = Math.max(0, Math.min(Math.round(levy * (hasBoon(empire, 2) ? 1.25 : 1)) + 2, cap - realm.army));
   const upkeep = Math.round(realm.army * 0.4);
   const integration = Math.round(occupied.filter((h) => h.policy === "integrate").reduce((s, h) => s + h.population * 0.01 + 10, 0));
   const tribute = Math.round(empire.tribute / 4);
   const salaries = Object.entries(realm.governors ?? {})
     .filter(([id]) => empire.territories.includes(Number(id)))
-    .reduce((s, [, g]) => s + g.salary, 0);
+    .reduce((s, [, g]) => s + Math.round(g.salary * (hasBoon(empire, 9) ? 2 / 3 : 1)), 0);
   const depots = (realm.depots?.length ?? 0) * DEPOT_UPKEEP + (realm.harbours?.length ?? 0) * HARBOUR_UPKEEP;
   const food = foodProduction(empire);
   const roundedTaxes = Math.round(taxes);
@@ -372,7 +379,7 @@ export function seasonForecast(empire: EmpireState) {
     salaries,
     depots,
     food,
-    foodNeeded: realm.army * SOLDIER_FOOD,
+    foodNeeded: Math.round(realm.army * SOLDIER_FOOD * (hasBoon(empire, 11) ? 0.75 : 1)),
     net: roundedTaxes - upkeep - integration - tribute - salaries - depots,
   };
 }
@@ -409,10 +416,10 @@ export function advanceSeason(world: World, empire: EmpireState, roll: Roll, pol
     const id = Number(key);
     const t = world.territories[id]!;
     const adm = administrationOf(next, id);
-    h.unrest = clamp(h.unrest + 8 - cultural / 2 - suppression - (h.policy === "garrison" ? 4 : 0) + adm.unrest);
+    h.unrest = clamp(h.unrest + 8 - cultural / 2 - suppression - (h.policy === "garrison" ? 4 : 0) + adm.unrest - (hasBoon(next, 6) ? 2 : 0));
     // Integration takes seasons, more of them for a populous land.
     const size = 1 + Math.max(0, Math.log10(h.population / 1000));
-    if (h.policy === "integrate" && canIntegrate) h.progress = clamp(h.progress + (6 + next.loyalty / 20 + next.appeal / 40 + cultural * 0.7 + adm.integration) / size);
+    if (h.policy === "integrate" && canIntegrate) h.progress = clamp(h.progress + (6 + next.loyalty / 20 + next.appeal / 40 + cultural * 0.7 + adm.integration + (hasBoon(next, 0) ? 3 : 0)) / size);
     if (h.progress >= 100) {
       h.status = "integrated";
       h.unrest = 0;
@@ -444,7 +451,7 @@ export function advanceSeason(world: World, empire: EmpireState, roll: Roll, pol
       const crown = avenger;
       const strike = armyOf(world, politics, crown.index) * 0.0004 * (realm.coalition?.includes(crown.slug) ? 1.5 : 1);
       const hold = realm.army / Math.max(1, Object.values(realm.holdings).filter((x) => x.status === "occupied").length) + h.population * 0.01;
-      const chance = ((strike * strike) / (strike * strike + hold * hold)) * 0.5;
+      const chance = ((strike * strike) / (strike * strike + hold * hold)) * 0.5 * (hasBoon(next, 7) ? 0.7 : 1);
       if (roll(`counter/${season}/${id}`) < chance) {
         realm.army = Math.max(0, realm.army - Math.round(Math.min(realm.army, hold) * 0.3));
         lose(next, id);
