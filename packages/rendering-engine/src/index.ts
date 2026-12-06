@@ -5,3 +5,6 @@ export * from "./planet";
 export * from "./controller";
 export * from "./renderer3d";
 export * from "./planet3d";
+export * from "./ground3d";
+export * from "./ground-input";
+export * from "./globe-terrain";

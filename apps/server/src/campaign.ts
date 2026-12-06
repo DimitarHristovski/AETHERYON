@@ -183,7 +183,11 @@ export class CampaignService {
     const inspected = inspectSave(data);
     if (!inspected.ok) return { ok: false, status: 422, reason: inspected.reason };
     const expected = this.expectedGround(record, territory);
-    if (stableJson(inspected.save.setup) !== stableJson(expected)) return { ok: false, status: 422, reason: "that is not this campaign's settlement" };
+    // Grounds begun before the world's biomes reached the ground keep their climate-only map.
+    const legacy = { ...expected, map: { ...expected.map } };
+    delete legacy.map.biomes;
+    const given = stableJson(inspected.save.setup);
+    if (given !== stableJson(expected) && given !== stableJson(legacy)) return { ok: false, status: 422, reason: "that is not this campaign's settlement" };
     // Only peoples the empire has integrated may be adopted in the capital.
     const allowed = new Set(record.empire.realm?.cultures ?? []);
     for (const { command } of inspected.save.log) {

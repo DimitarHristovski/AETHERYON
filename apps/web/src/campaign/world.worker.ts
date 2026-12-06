@@ -29,5 +29,5 @@ self.onmessage = (e: MessageEvent<{ seed: string }>) => {
   });
   const kingdomCentres = planet.labels.filter((l) => l.level === "kingdom").map((l) => ({ x: l.x, y: l.y }));
   const result: WorldWorkerResult = { world: { ...world, cells: { territory, province, kingdom } }, planet, kingdomCentres, eligibility, ms: Math.round(performance.now() - t0) };
-  (self as unknown as Worker).postMessage(result, [planet.color.buffer, planet.relief!.buffer, planet.ids.buffer, planet.realm.buffer, planet.palette.buffer, territory.buffer, province.buffer, kingdom.buffer, eligibility.buffer]);
+  (self as unknown as Worker).postMessage(result, [planet.color.buffer, planet.relief!.buffer, planet.biome!.buffer, planet.people!.buffer, planet.ids.buffer, planet.realm.buffer, planet.palette.buffer, territory.buffer, province.buffer, kingdom.buffer, eligibility.buffer]);
 };

@@ -25,6 +25,10 @@ export function buildPlanetData(world: World): PlanetData {
   const realm = new Uint8Array(N * 4);
   // Land elevation for the 3D globe's relief (0 = sea).
   const height = new Uint8Array(N);
+  // The biome of every cell, for the land around a town seen from the ground.
+  const biome = new Uint8Array(N);
+  // How settled every cell's land is (0–255): the chance of a hamlet in each stretch of it.
+  const people = new Uint8Array(N);
   const stateOf = new Uint8Array(world.territories.length);
   world.territories.forEach((t, i) => (stateOf[i] = Math.max(0, STATE_CODES.indexOf(t.ownership.state as (typeof STATE_CODES)[number]))));
 
@@ -63,6 +67,14 @@ export function buildPlanetData(world: World): PlanetData {
       color[i * 4 + 2] = Math.min(255, bl) * landMask;
       color[i * 4 + 3] = landMask * 255;
       height[i] = b.water ? 0 : Math.max(1, e);
+      biome[i] = b.id;
+      const own = cells.territory[i]!;
+      if (!b.water && own !== NONE) {
+        const t = world.territories[own]!;
+        const perCell = t.population / Math.max(1, t.cells);
+        // A hamlet every few kilometres in farmland, closer together about the great cities.
+        people[i] = perCell < 60 ? 0 : Math.round(Math.sqrt(Math.min(1, perCell / 25_000)) * 255);
+      }
 
       const t = cells.territory[i]!;
       const p = cells.province[i]!;
@@ -117,7 +129,7 @@ export function buildPlanetData(world: World): PlanetData {
     if (!Number.isFinite(minZoom)) continue;
     markers.push({ x: t.cx, y: t.cy, tier: s.tier, royal, minZoom, name: s.name });
   }
-  return { width: W, height: H, color, ids, realm, palette, labels, markers, relief: height };
+  return { width: W, height: H, color, ids, realm, palette, labels, markers, relief: height, biome, people, biomes: BIOMES.map((x) => ({ color: x.color, water: x.water, wood: WOOD[x.key] ?? 0, cold: COLD.has(x.key), rock: ROCK[x.key] ?? 0.05, shrub: SHRUB[x.key] ?? 0.1, herd: HERD[x.key] ?? 0 })), radiusKm: (world.totals.kmPerCell * W) / (2 * Math.PI) };
 }
 
 /** Mean position of points on a planet that wraps east–west. */
@@ -138,3 +150,29 @@ function centroidOf(world: World, points: (readonly [number, number, number])[])
   }
   return { x: (((sx / n) % W) + W) % W, y: sy / n };
 }
+
+/** How wooded each biome's land is (the share of it under trees), seen from the ground. */
+const WOOD: Record<string, number> = {
+  forest: 0.55,
+  jungle: 0.7,
+  "enchanted-forest": 0.55,
+  swamp: 0.25,
+  hills: 0.12,
+  tundra: 0.06,
+  grassland: 0.05,
+  moor: 0.04,
+  riftland: 0.05,
+  mountains: 0.05,
+  snow: 0.03,
+  coast: 0.03,
+  steppe: 0.02,
+  volcanic: 0.02,
+};
+/** Biomes whose trees are conifers. */
+const COLD = new Set(["tundra", "snow", "mountains", "peaks", "moor"]);
+/** How strewn with rocks and boulders each biome's land is (0–1). */
+const ROCK: Record<string, number> = { mountains: 0.6, peaks: 0.7, hills: 0.35, volcanic: 0.5, ashlands: 0.3, riftland: 0.35, tundra: 0.25, snow: 0.15, desert: 0.2, steppe: 0.12, moor: 0.3, coast: 0.1, grassland: 0.06, forest: 0.08, "enchanted-forest": 0.08, jungle: 0.03, swamp: 0.02 };
+/** How covered in shrubs and bushes (0–1). */
+const SHRUB: Record<string, number> = { grassland: 0.25, steppe: 0.3, forest: 0.35, jungle: 0.6, swamp: 0.45, "enchanted-forest": 0.4, moor: 0.45, hills: 0.25, tundra: 0.15, coast: 0.15, desert: 0.04, snow: 0.03, mountains: 0.06, volcanic: 0.02, ashlands: 0.05, riftland: 0.15 };
+/** The colour of the beasts that graze each biome (0: none): deer, sheep, reindeer, antelope. */
+const HERD: Record<string, number> = { grassland: 0xe8e2d4, steppe: 0xb08a5a, forest: 0x8a5a36, "enchanted-forest": 0xd8d2f0, hills: 0xe8e2d4, moor: 0x6a5a4a, tundra: 0x9a8a78, snow: 0x9a8a78, desert: 0xc8a46a, coast: 0xe8e2d4, swamp: 0x5a4a3a, riftland: 0x7a6a9a };

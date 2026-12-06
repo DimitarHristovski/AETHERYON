@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Ownership } from "@aetheryon/game-engine";
-import type { GameRenderer, GameRenderer3D, SimulationDriver } from "@aetheryon/rendering-engine";
+import type { CommandMode, Formation, GameRenderer, GameRenderer3D, PlacementMode, RendererCallbacks, RendererSettings, SimulationDriver } from "@aetheryon/rendering-engine";
 import {
   ageName,
   nextAgeStatus,
@@ -21,6 +21,7 @@ import { MagicPanel } from "./MagicPanel";
 import { DiplomacyScreen, KingdomScreen, politicsSnapshot } from "./Statecraft";
 import { EconomyPanel } from "./EconomyPanel";
 import { BuildMenu } from "./BuildMenu";
+import type { LandMap } from "@aetheryon/rendering-engine/planet3d";
 import { Minimap } from "./Minimap";
 import { SelectionPanel } from "./SelectionPanel";
 import { useGameUi, type TileInfo } from "./store";
@@ -170,13 +171,42 @@ export type GameViewProps = {
   onZoomOutLimit?: () => void;
   /** Arriving from the planet above: the view swoops down from the sky. */
   arriving?: boolean;
+  /**
+   * Draw with a renderer someone else owns (the campaign's globe, landed on its ground): the game
+   * view is then a transparent overlay of controls over it.
+   */
+  overlayRenderer?: (callbacks: RendererCallbacks, settings: RendererSettings) => OverlayRenderer | null;
+};
+
+/** What the game view needs of a renderer it does not create. */
+export type OverlayRenderer = {
+  mount(host: HTMLElement): Promise<void>;
+  destroy(): void;
+  updateSettings(s: Partial<RendererSettings>): void;
+  centerOn(x: number, y: number): void;
+  focusSelected(): boolean;
+  jumpToCapital(): void;
+  zoomBy(factor: number): void;
+  getSelection(): number[];
+  setPlacement(mode: PlacementMode | null): void;
+  setCommandMode(mode: CommandMode | null): void;
+  orderSelected(order: "hold" | "stop" | "retreat"): void;
+  setFormation(f: Formation): void;
+  /** The land around the town, for the minimap (on the globe). */
+  landMap?(span: number): LandMap;
 };
 
 const NO_NAMES: Record<number, string> = {};
 
-export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, status, menu, exitLabel = "NEW GAME", onDiscovery, watch = false, onZoomOutLimit, arriving = false }: GameViewProps) {
+export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, status, menu, exitLabel = "NEW GAME", onDiscovery, watch = false, onZoomOutLimit, arriving = false, overlayRenderer }: GameViewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const rendererRef = useRef<GameRenderer | GameRenderer3D | null>(null);
+  const rendererRef = useRef<GameRenderer | GameRenderer3D | OverlayRenderer | null>(null);
+  const overlayRef = useRef(overlayRenderer);
+  // The land around the town for the minimap, when the game is played on the globe.
+  const landOf = useCallback((span: number) => {
+    const r = rendererRef.current as OverlayRenderer | null;
+    return r?.landMap?.(span) ?? null;
+  }, []);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dismissedOutcome, setDismissedOutcome] = useState(false);
@@ -290,18 +320,12 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
 
   useEffect(() => {
     let cancelled = false;
-    let renderer: GameRenderer | GameRenderer3D | null = null;
+    let renderer: GameRenderer | GameRenderer3D | OverlayRenderer | null = null;
     (async () => {
       try {
-        // Pixi and three.js touch window/WebGL, so they are loaded only in the browser.
-        const { GameRenderer, GameRenderer3D } = await import("@aetheryon/rendering-engine");
-        if (cancelled || !hostRef.current) return;
         const ui = useGameUi.getState();
-        const Renderer = ui.view3d ? GameRenderer3D : GameRenderer;
-        renderer = new Renderer(
-          session,
-          { cameraSpeed: ui.cameraSpeed, edgeScroll: ui.edgeScroll, ...(arriving ? { arrival: "descend" as const } : {}) },
-          {
+        const settings = { cameraSpeed: ui.cameraSpeed, edgeScroll: ui.edgeScroll, ...(arriving ? { arrival: "descend" as const } : {}) };
+        const callbacks: RendererCallbacks = {
             onHover: (t) => useGameUi.getState().set({ hover: describeTile(t) }),
             onSelect: (entities, t) => {
               useGameUi.getState().set({ inspected: entities.length === 0 ? describeTile(t) : null });
@@ -318,11 +342,16 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
             },
             onCommandMode: (mode) => useGameUi.getState().set({ commandMode: mode }),
             onZoomOutLimit: () => riseRef.current?.(),
-          },
-          undefined,
-          me,
-          driver,
-        );
+        };
+        if (overlayRef.current) renderer = overlayRef.current(callbacks, settings);
+        else {
+          // Pixi and three.js touch window/WebGL, so they are loaded only in the browser.
+          const { GameRenderer, GameRenderer3D } = await import("@aetheryon/rendering-engine");
+          if (cancelled || !hostRef.current) return;
+          const Renderer = ui.view3d ? GameRenderer3D : GameRenderer;
+          renderer = new Renderer(session, settings, callbacks, undefined, me, driver);
+        }
+        if (!renderer || !hostRef.current) return;
         await renderer.mount(hostRef.current);
         if (cancelled) {
           renderer.destroy();
@@ -356,8 +385,8 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
   const pickBuilding = (building: string | null, civ?: string) => rendererRef.current?.setPlacement(building ? { building, rotated: false, ...(civ ? { civ } : {}) } : null);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-stone-950 text-parchment">
-      <div ref={hostRef} className="absolute inset-0" />
+    <div className={`fixed inset-0 z-50 overflow-hidden text-parchment ${overlayRenderer ? "pointer-events-none" : "bg-stone-950"}`}>
+      <div ref={hostRef} className={`absolute inset-0 ${overlayRenderer ? "pointer-events-none" : ""}`} />
       {error && (
         <p role="alert" className="absolute inset-x-0 top-1/2 text-center text-ember">
           Could not start the renderer: {error}
@@ -365,7 +394,7 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
       )}
 
       {economy?.outcome && !dismissedOutcome && (
-        <div role="dialog" aria-modal="true" aria-label={economy.outcome === "victory" ? "Victory" : "Defeat"} className="absolute inset-0 z-20 flex items-center justify-center bg-stone-950/70">
+        <div role="dialog" aria-modal="true" aria-label={economy.outcome === "victory" ? "Victory" : "Defeat"} className="pointer-events-auto absolute inset-0 z-20 flex items-center justify-center bg-stone-950/70">
           <div className="frame max-w-md bg-stone-900 p-8 text-center">
             <p className="font-display text-xs tracking-[0.4em] text-bronze">{economy.outcome === "victory" ? "THE WAR IS WON" : "THE WAR IS LOST"}</p>
             <h2 className="title-gilded mt-2 text-4xl font-bold">{economy.outcome === "victory" ? "Victory" : "Defeat"}</h2>
@@ -539,7 +568,12 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
           }}
         />
         <Panel title="Minimap" className="w-52 shrink-0">
-          <Minimap session={session} mapVersion={economy?.mapVersion ?? 0} onNavigate={(x, y) => rendererRef.current?.centerOn(x, y)} />
+          <Minimap
+            session={session}
+            mapVersion={economy?.mapVersion ?? 0}
+            onNavigate={(x, y) => rendererRef.current?.centerOn(x, y)}
+            land={overlayRenderer ? landOf : undefined}
+          />
         </Panel>
       </div>
     </div>

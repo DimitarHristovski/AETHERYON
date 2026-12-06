@@ -25,6 +25,13 @@ export type PlanetData = {
   sky?: PlanetSky;
   /** Land elevation per cell (0 = sea), for the 3D globe's relief. */
   relief?: Uint8Array;
+  /** Biome id per cell, and each biome's ground colour, woodland share and tree kind (for the land around a town). */
+  biome?: Uint8Array;
+  biomes?: { color: number; water: boolean; wood: number; cold: boolean; rock?: number; shrub?: number; herd?: number }[];
+  /** How settled each cell's land is (0–255): the chance of a hamlet in each stretch of it seen from the ground. */
+  people?: Uint8Array;
+  /** The planet's radius, so the 3D globe can come down to true scale. */
+  radiusKm?: number;
 };
 
 /** Most moons and sister worlds the sky shader draws. */

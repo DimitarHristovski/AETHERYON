@@ -11,7 +11,8 @@
     "./planet3d": "./src/planet3d.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@aetheryon/camera-engine": "workspace:*",
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@aetheryon/tsconfig": "workspace:*",
     "@types/three": "^0.180.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   }
 }

@@ -61,4 +61,32 @@ describe("map generation", () => {
     expect(validateMap(g.map, g.starts, g.config)).toEqual([]);
     expect(performance.now() - t0).toBeLessThan(20_000);
   }, 60_000);
+
+  it("covers the land in the world's biomes when given them, and stays as before without", () => {
+    const share = (g: ReturnType<typeof generateMap>, keys: string[]) => {
+      let n = 0;
+      let land = 0;
+      for (let i = 0; i < g.map.size; i++) {
+        const t = TERRAINS[g.map.terrain[i]!]!;
+        if (t.water) continue;
+        land++;
+        if (keys.includes(t.key)) n++;
+      }
+      return n / land;
+    };
+    const plain = generateMap({ seed: "bramvale", size: 128 });
+    expect(generateMap({ seed: "bramvale", size: 128, biomes: undefined }).map.checksum()).toBe(plain.map.checksum());
+    // A snowfield is snow even where the climate alone would not make it so.
+    const snowfield = generateMap({ seed: "bramvale", size: 128, biomes: [{ terrain: "snow", share: 1 }] });
+    expect(validateMap(snowfield.map, snowfield.starts, snowfield.config)).toEqual([]);
+    expect(share(snowfield, ["snow", "ice"])).toBeGreaterThan(0.5);
+    expect(share(snowfield, ["snow", "ice"])).toBeGreaterThan(share(plain, ["snow", "ice"]) + 0.2);
+    const desert = generateMap({ seed: "dunes", size: 128, climate: "arid", biomes: [{ terrain: "desert", share: 0.7 }, { terrain: "grassland", share: 0.3 }] });
+    expect(validateMap(desert.map, desert.starts, desert.config)).toEqual([]);
+    expect(share(desert, ["desert"])).toBeGreaterThan(0.35);
+    // Mixed biomes each take land.
+    const mixed = generateMap({ seed: "border", size: 128, biomes: [{ terrain: "snow", share: 0.5 }, { terrain: "forest", share: 0.5 }] });
+    expect(share(mixed, ["snow"])).toBeGreaterThan(0.1);
+    expect(share(mixed, ["forest"])).toBeGreaterThan(0.1);
+  }, 60_000);
 });

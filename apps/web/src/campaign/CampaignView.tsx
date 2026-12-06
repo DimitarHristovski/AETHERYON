@@ -12,7 +12,7 @@ import type { Act } from "./Conquest";
 import { VictoryBanner } from "./Dominion";
 import { RevelationDialog, type Revelation } from "./Revelations";
 import { EmpirePanel, FoundingDialog, type Campaign } from "./Founding";
-import { GroundView, type GroundKind } from "./Settlement";
+import { GroundView, openGround, saveGround, type GroundKind, type OpenedGround } from "./Settlement";
 import { Inspector, type Selection } from "./Inspector";
 import { STATE_CODES, STATE_COLORS } from "./planetData";
 import type { CampaignWorld, WorldWorkerResult } from "./world.worker";
@@ -33,6 +33,13 @@ export function CampaignView() {
   const rendererRef = useRef<PlanetRenderer | PlanetRenderer3D | null>(null);
   // Rising from the ground: the globe keeps climbing once it appears.
   const rising = useRef(false);
+  // The territory's living ground set into the 3D globe as you come down to it, and whether the
+  // camera is down on it (the game is then played on the globe itself).
+  const opened = useRef<OpenedGround | null>(null);
+  const opening = useRef<number | null>(null);
+  const [landed, setLanded] = useState<OpenedGround | null>(null);
+  // A territory chosen to go down to (its ground is opened at its town, then the globe lands there).
+  const goingDown = useRef<number | null>(null);
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sel, setSel] = useState<Selection>({ level: "planet" });
@@ -110,6 +117,55 @@ export function CampaignView() {
     );
   }, [ready, data, campaign, showLinks]);
 
+  // The 3D globe opens the ground of the territory under the view as you come down to it, and puts
+  // it away again (saved, if it is the empire's) when you fly off.
+  const campaignRef = useRef(campaign);
+  useEffect(() => {
+    campaignRef.current = campaign;
+  });
+  useEffect(() => {
+    const r = rendererRef.current;
+    if (!ready || !r || !data || !campaign || !("setGround" in r)) return;
+    const W = data.world.width;
+    // A flight down that the player interrupted no longer chooses the land.
+    if (goingDown.current !== null && !r.isGoingDown() && !r.isLanded()) goingDown.current = null;
+    const chosen = goingDown.current;
+    const t = chosen ?? data.world.cells.territory[Math.floor(view.cy) * W + Math.floor(view.cx)] ?? NONE;
+    const close = (g: OpenedGround) => {
+      void saveGround(campaign, g);
+      r.setGround(null);
+      opened.current = null;
+    };
+    if (chosen === null && view.zoom < 200 && opened.current && !r.isLanded()) return close(opened.current);
+    // Down on the ground, crossing into another territory opens that land in turn (the camera stays down).
+    const down = r.isLanded();
+    if ((chosen === null && !down && view.zoom < 400) || t === NONE || opening.current === t || opened.current?.territory === t) return;
+    opening.current = t;
+    const kind: GroundKind = t === campaign.empire.founding ? "capital" : campaign.empire.territories.includes(t) ? "play" : "watch";
+    // The whole territory is ground: its town stands at its own place in it, wherever the view comes down.
+    const at = { x: data.world.territories[t]!.cx, y: data.world.territories[t]!.cy };
+    openGround(data.world, campaign, t, kind)
+      .then((g) => {
+        if (opening.current !== t) return;
+        const prev = opened.current;
+        if (prev && r.isLanded()) void saveGround(campaign, prev);
+        else if (prev) close(prev);
+        opened.current = g;
+        r.setGround({ session: g.session, driver: g.driver, player: 0, territory: t, x: at.x, y: at.y });
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (opening.current === t) opening.current = null;
+      });
+  }, [ready, data, campaign, view]);
+  // The empire's land set into the globe is saved every minute.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (opened.current && opened.current.kind !== "watch" && campaignRef.current) void saveGround(campaignRef.current, opened.current);
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   /**
    * Goes down to the ground in a territory: the capital and the empire's other lands are played,
    * anyone else's land is watched. Without a campaign there is no empire to play, so every land is watched.
@@ -117,6 +173,14 @@ export function CampaignView() {
   const descend = (territory: number) => {
     if (!data) return;
     if (!campaign) return setCampaignNote("Found your empire first: the ground opens to a sovereign.");
+    // On the 3D globe there is no cut: fly down, open the land at its town and land on it.
+    const r = rendererRef.current;
+    if (r && "goDown" in r) {
+      const t = data.world.territories[territory]!;
+      goingDown.current = territory;
+      r.goDown(t.cx, t.cy);
+      return;
+    }
     const kind: GroundKind = territory === campaign.empire.founding ? "capital" : campaign.empire.territories.includes(territory) ? "play" : "watch";
     setGround({ territory, kind });
   };
@@ -195,12 +259,22 @@ export function CampaignView() {
             const t = territoryAt(cell);
             if (t !== NONE) descendRef.current(t);
           },
+          onLanded: (on: boolean) => {
+            goingDown.current = null;
+            if (on) setLanded(opened.current);
+            else {
+              setLanded(null);
+              if (opened.current && campaignRef.current) void saveGround(campaignRef.current, opened.current);
+            }
+          },
         },
         lastView.current ?? { cx: home.cx, cy: home.cy, zoom: 0.55 },
       );
       await renderer.mount(hostRef.current);
       if (cancelled) return renderer.destroy();
       rendererRef.current = renderer;
+      // Development aid: inspect the globe from the browser console. Never in production.
+      if (process.env.NODE_ENV !== "production") (window as unknown as { __planet?: unknown }).__planet = renderer;
       if (rising.current) {
         rising.current = false;
         renderer.zoomBy(0.35);
@@ -300,6 +374,25 @@ export function CampaignView() {
 
   const hovered = hover && data ? data.world.territories[hover.territory] : null;
 
+  // Landed on the globe: the game is played on the globe itself, its controls over it.
+  const landedView =
+    // (Only the 3D globe reports landing, so its renderer is the one in use.)
+    landed && data && campaign ? (
+      <GroundView
+        key={`landed-${landed.territory}`}
+        world={data.world}
+        campaign={campaign}
+        territory={landed.territory}
+        kind={landed.kind}
+        prepared={landed}
+        overlayRenderer={(callbacks, settings) => (rendererRef.current as PlanetRenderer3D).groundControls(callbacks, settings)}
+        onSaved={(territory, summary) =>
+          setCampaign((c) => (c ? (territory === c.empire.founding ? { ...c, capital: summary } : { ...c, grounds: { ...(c.grounds ?? {}), [territory]: summary } }) : c))
+        }
+        onExit={() => (rendererRef.current as PlanetRenderer3D).liftOff()}
+      />
+    ) : null;
+
   // A territory at ground level replaces the planet while open.
   if (ground && data && campaign)
     return (
@@ -330,7 +423,7 @@ export function CampaignView() {
       }}
     >
       {/* On wide screens the map ends where the inspector begins, so the globe stays in view. */}
-      <div ref={hostRef} className="absolute inset-0 lg:right-[23rem]" aria-label="Planet map" />
+      <div ref={hostRef} className={`absolute inset-0 ${landed ? "" : "lg:right-[23rem]"}`} aria-label="Planet map" />
       {!data && !error && (
         <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-3">
           <p className="title-gilded font-display text-3xl font-bold">Aetheryon</p>
@@ -346,7 +439,8 @@ export function CampaignView() {
         </p>
       )}
 
-      {data && (
+      {landedView}
+      {data && !landed && (
         <>
           {/* Top: breadcrumbs, search and view controls */}
           <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-2 p-2">

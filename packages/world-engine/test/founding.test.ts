@@ -152,4 +152,24 @@ describe("any territory on the ground", () => {
     const wild = world.territories.find((x) => x.population < 50)!;
     expect(new GameSession(groundPlan(world, wild.id, "watch")).players[0]!.defeated).toBe(false);
   });
+
+  it("lies in the biomes the world map has there: a snowfield's ground is snow", async () => {
+    const { groundPlan, groundBiomes } = await import("../src/index");
+    const { GameSession } = await import("@aetheryon/simulation");
+    const cold = world.territories.find((x) => x.biome === "snow" && x.population >= 100)!;
+    expect(groundBiomes(cold)[0]).toMatchObject({ terrain: "snow" });
+    const plan = groundPlan(world, cold.id, "watch");
+    expect(plan.map.biomes).toEqual(groundBiomes(cold));
+    const m = new GameSession(plan).map;
+    let snow = 0;
+    let land = 0;
+    for (let i = 0; i < m.size; i++) {
+      // Terrain ids: 0–2 are ocean, lake and river; 11 and 12 snow and ice.
+      const k = m.terrain[i]!;
+      if (k <= 2) continue;
+      land++;
+      if (k === 11 || k === 12) snow++;
+    }
+    expect(snow / land).toBeGreaterThan(0.4);
+  });
 });

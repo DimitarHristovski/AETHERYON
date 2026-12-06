@@ -16,7 +16,16 @@ export type MapConfig = {
   players: number;
   /** Footprint of the starting Town Hall, in tiles. */
   startFootprint: number;
+  /**
+   * The world map's biomes at this place, as settlement terrains with their shares (e.g. a snowfield
+   * with some forest): the land is covered in them, so the ground matches the world it lies in.
+   * Without it the land follows the climate alone.
+   */
+  biomes?: MapBiome[];
 };
+
+/** A world biome as played at settlement scale: its terrain key (snow, forest, desert…) and share of the land. */
+export type MapBiome = { terrain: string; share: number };
 
 export type StartPosition = { x: number; y: number; player: number };
 
@@ -76,6 +85,9 @@ function tryGenerate(cfg: MapConfig, seed: string) {
   const tempN = new ValueNoise(rng.nextUint32());
   const magicN = new ValueNoise(rng.nextUint32());
   const detailN = new ValueNoise(rng.nextUint32());
+  // Drawn only when biomes are given, so maps without them stay as they always were.
+  const biomeN = cfg.biomes?.length ? new ValueNoise(rng.nextUint32()) : null;
+  const cover = biomeN ? coverOf(cfg.biomes!) : null;
   const climate = CLIMATE[cfg.climate];
   // Feature scale: about 24 tiles per base noise cell regardless of map size.
   const s = 1 / 24;
@@ -97,8 +109,9 @@ function tryGenerate(cfg: MapConfig, seed: string) {
       map.elevation[i] = Math.round((e - 0.3) * 3000);
       map.magic[i] = Math.round(clamp01((magic - 0.45) * 2.2) * 100);
       map.terrain[i] = classify(e, moisture, temperature, magic, cfg.climate);
+      if (cover && OPEN_LAND.has(map.terrain[i]!)) map.terrain[i] = cover(biomeN!.fbm(x * s * 0.6, y * s * 0.6, 3), e, moisture, magic, map.terrain[i]!);
       if (map.terrain[i] === TerrainId.forest && detailN.sample(x * 0.7, y * 0.7) > 0.86) {
-        map.terrain[i] = TerrainId.grassland!; // natural clearings
+        map.terrain[i] = cover ? openGround(cfg) : TerrainId.grassland!; // natural clearings
       }
     }
   }
@@ -130,6 +143,57 @@ function classify(e: number, m: number, t: number, magic: number, climate: Clima
   if (m > 0.72 && e < 0.42) return TerrainId.swamp!;
   if (m > 0.52) return magic > 0.8 ? TerrainId["enchanted-forest"]! : TerrainId.forest!;
   return TerrainId.grassland!;
+}
+
+/** Land cover the biomes may replace: not water, shores, high hills or mountains (the relief stays). */
+const OPEN_LAND = new Set(["grassland", "forest", "swamp", "jungle", "desert", "snow", "enchanted-forest", "ashlands"].map((k) => TerrainId[k]!));
+
+/** The terrain a start is cleared to and its fields are found on: the biome's open ground. */
+export function openGround(cfg: Pick<MapConfig, "biomes">): number {
+  const main = cfg.biomes?.length ? [...cfg.biomes].sort((a, b) => b.share - a.share)[0]!.terrain : "grassland";
+  if (main === "snow" || main === "desert" || main === "ashlands") return TerrainId[main]!;
+  if (main === "volcanic") return TerrainId.ashlands!;
+  return TerrainId.grassland!;
+}
+
+/**
+ * Covers open land with the world's biomes: a slow noise field picks the biome at each place (each
+ * taking its share of the land), and the biome decides the cover from moisture, height and magic.
+ */
+function coverOf(biomes: MapBiome[]) {
+  const total = biomes.reduce((a, b) => a + Math.max(0, b.share), 0) || 1;
+  let acc = 0;
+  const bands = biomes.map((b) => ({ terrain: b.terrain, upTo: (acc += Math.max(0, b.share) / total) }));
+  const id = (k: string) => TerrainId[k]!;
+  return (field: number, e: number, m: number, magic: number, natural: number): number => {
+    // fbm clusters around one half; spread it so the shares come out about right.
+    const u = clamp01((field - 0.5) * 2.6 + 0.5);
+    const terrain = (bands.find((b) => u <= b.upTo) ?? bands[bands.length - 1]!).terrain;
+    switch (terrain) {
+      case "forest":
+        return m > 0.36 ? (magic > 0.86 ? id("enchanted-forest") : id("forest")) : id("grassland");
+      case "enchanted-forest":
+        return m > 0.38 ? id("enchanted-forest") : id("grassland");
+      case "snow":
+        return m > 0.8 ? id("ice") : m > 0.6 ? id("forest") : id("snow");
+      case "desert":
+        return m > 0.78 ? id("grassland") : id("desert");
+      case "jungle":
+        return m > 0.74 ? id("swamp") : m > 0.38 ? id("jungle") : id("grassland");
+      case "swamp":
+        return m > 0.5 ? id("swamp") : m > 0.42 ? id("forest") : id("grassland");
+      case "hills":
+        return e > 0.47 ? id("hills") : natural;
+      case "mountains":
+        return e > 0.6 ? id("mountains") : e > 0.44 ? id("hills") : natural;
+      case "volcanic":
+        return e > 0.62 ? id("volcanic") : id("ashlands");
+      case "ashlands":
+        return m > 0.72 ? id("grassland") : id("ashlands");
+      default:
+        return natural;
+    }
+  };
 }
 
 /** Rivers flow downhill from highland springs to standing water by steepest descent. */
@@ -348,12 +412,13 @@ function prepareStart(map: TileMap, st: StartPosition, cfg: MapConfig, rng: Rng)
   const f = cfg.startFootprint;
   const cx = st.x + f / 2;
   const cy = st.y + f / 2;
+  const open = openGround(cfg);
   // Clear a buildable plaza around the Town Hall.
   for (let y = st.y - 3; y < st.y + f + 3; y++)
     for (let x = st.x - 3; x < st.x + f + 3; x++) {
       if (!map.inBounds(x, y)) continue;
       const i = map.idx(x, y);
-      map.terrain[i] = TerrainId.grassland!;
+      map.terrain[i] = open;
       map.deposit[i] = 0;
       map.depositAmount[i] = 0;
       map.fertility[i] = Math.max(map.fertility[i]!, 55);
@@ -367,7 +432,7 @@ function prepareStart(map: TileMap, st: StartPosition, cfg: MapConfig, rng: Rng)
       const d = Math.hypot(x - cx, y - cy);
       if (d < f / 2 + 5 || d > START_RADIUS) continue;
       const i = map.idx(x, y);
-      if (map.deposit[i] === 0 && map.terrain[i] === TerrainId.grassland) ring.push(i);
+      if (map.deposit[i] === 0 && map.terrain[i] === open) ring.push(i);
     }
 
   const topUp = (missing: number, place: (i: number) => void) => {

@@ -7,6 +7,7 @@
  */
 import type { GameSetup, Invasion } from "@aetheryon/simulation";
 import { CAMPAIGN_SEED, type Territory, type World } from "./types";
+import { BIOME, BIOMES } from "./biomes";
 import { assessFounding, type EmpireState } from "./founding";
 
 /** Shares below this are too small a community to raise their own buildings yet. */
@@ -80,6 +81,7 @@ export function settlementPlan(world: World, empire: EmpireState, territoryId: n
         size: t.tier >= 4 || t.population > 50_000 ? 192 : 128,
         climate: t.climate,
         abundance: rich ? "rich" : poor ? "scarce" : "normal",
+        biomes: groundBiomes(t),
       },
       players: [
         {
@@ -188,7 +190,7 @@ export function groundPlan(world: World, territoryId: number, mode: GroundMode, 
     ...(soldiers > 0 ? [{ unit: "militia", count: soldiers }] : []),
   ];
   return {
-    map: { seed: `${CAMPAIGN_SEED}/territory/${t.id}`, size: t.tier >= 4 || t.population > 50_000 ? 192 : 128, climate: t.climate, abundance: rich ? "rich" : poor ? "scarce" : "normal" },
+    map: { seed: `${CAMPAIGN_SEED}/territory/${t.id}`, size: t.tier >= 4 || t.population > 50_000 ? 192 : 128, climate: t.climate, abundance: rich ? "rich" : poor ? "scarce" : "normal", biomes: groundBiomes(t) },
     players: [
       {
         kingdom: majority,
@@ -268,4 +270,20 @@ export function threatFor(world: World, empire: EmpireState, t: Territory): Thre
     firstSeconds: kind === "outlaws" ? 420 : 360,
     intervalSeconds: 300,
   };
+}
+
+/**
+ * The territory's biomes as the world map has them, played at settlement scale: each land biome's
+ * terrain with its share (sea and lakes are left to the map's own shores).
+ */
+export function groundBiomes(t: Territory): { terrain: string; share: number }[] {
+  const out = new Map<string, number>();
+  for (const { biome, share } of t.biomes) {
+    const b = BIOMES[BIOME[biome] ?? -1];
+    if (!b || b.water) continue;
+    const terrain = b.key === "tundra" ? "snow" : b.key === "volcanic" ? "volcanic" : b.settlementTerrain === "beach" ? "grassland" : b.settlementTerrain;
+    out.set(terrain, (out.get(terrain) ?? 0) + share);
+  }
+  if (out.size === 0) out.set("grassland", 1);
+  return [...out].map(([terrain, share]) => ({ terrain, share: Math.round(share * 1000) / 1000 }));
 }
