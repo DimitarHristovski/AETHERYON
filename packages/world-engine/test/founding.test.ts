@@ -127,3 +127,29 @@ describe("threats to the capital", () => {
     expect(nt?.kind === "outlaws" || nt?.reason.includes("border")).toBe(true);
   });
 });
+
+describe("any territory on the ground", () => {
+  it("is raised from its own data: played in the empire, watched elsewhere, the same every time", async () => {
+    const { groundPlan } = await import("../src/index");
+    const { GameSession } = await import("@aetheryon/simulation");
+    const t = world.territories.find((x) => x.tier === 3)!;
+    const play = groundPlan(world, t.id, "play");
+    expect(groundPlan(world, t.id, "play")).toEqual(play);
+    expect(play.players[0]).toMatchObject({ controller: "human", kingdom: [...t.groups].sort((a, b) => b.share - a.share)[0]!.kingdom });
+    expect(play.ai).toEqual({ enabled: false });
+    const watch = groundPlan(world, t.id, "watch", (t.kingdom + 1) % world.kingdoms.length);
+    expect(watch.players[0]).toMatchObject({ controller: "ai", kingdom: world.kingdoms[(t.kingdom + 1) % world.kingdoms.length]!.slug });
+    expect(watch.ai).toEqual({ enabled: true });
+    // The town stands, its people work, and the land's creatures roam.
+    const g = new GameSession(play);
+    g.runTicks(100);
+    const kinds = g.world.query().map((e) => g.describe(e)?.category);
+    expect(kinds.filter((k) => k === "building").length).toBeGreaterThan(3);
+    expect(kinds.filter((k) => k === "unit").length).toBeGreaterThan(3);
+    expect(kinds.filter((k) => k === "creature").length).toBeGreaterThan(0);
+    expect(g.players[0]!.defeated).toBe(false);
+    // Even empty wilderness can be visited.
+    const wild = world.territories.find((x) => x.population < 50)!;
+    expect(new GameSession(groundPlan(world, wild.id, "watch")).players[0]!.defeated).toBe(false);
+  });
+});

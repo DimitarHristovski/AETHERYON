@@ -235,20 +235,23 @@ export class GameServer {
     };
     if (req.method === "OPTIONS") return void (res.writeHead(allowed ? 204 : 403, headers), res.end());
     if (!allowed) return reply(403, { ok: false, reason: "origin not allowed" });
-    const [id, sub] = req.url!.slice("/campaign/".length).split("/");
+    const [id, sub, place] = req.url!.slice("/campaign/".length).split("/");
+    // /campaign/:id/settlement/:territory addresses one of the empire's settlements (the capital without it).
+    const at = place !== undefined && /^\d+$/.test(place) ? Number(place) : undefined;
+    if (place !== undefined && at === undefined) return reply(404, { ok: false, reason: "not found" });
     const token = req.headers["x-campaign-token"];
     try {
       if (sub === "settlement") {
         if (typeof token !== "string" || !id) return reply(401, { ok: false, reason: "campaign token required" });
         if (req.method === "GET") {
-          const r = await this.campaigns.loadSettlement(id, token);
+          const r = await this.campaigns.loadSettlement(id, token, at);
           return reply(r.ok ? 200 : r.status, r);
         }
         if (req.method === "PUT") {
-          const r = await this.campaigns.saveSettlement(id, token, JSON.parse(await readBody(req, MAX_CHRONICLE_BODY)));
+          const r = await this.campaigns.saveSettlement(id, token, JSON.parse(await readBody(req, MAX_CHRONICLE_BODY)), at);
           return reply(r.ok ? 200 : r.status, r);
         }
-        if (req.method === "DELETE") return reply((await this.campaigns.resetSettlement(id, token)) ? 200 : 404, { ok: true });
+        if (req.method === "DELETE") return reply((await this.campaigns.resetSettlement(id, token, at)) ? 200 : 404, { ok: true });
         return reply(405, { ok: false, reason: "method not allowed" });
       }
       if (sub === "act") {

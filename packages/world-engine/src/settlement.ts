@@ -47,25 +47,7 @@ export function settlementPlan(world: World, empire: EmpireState, territoryId: n
 
   const workers = clamp(empire.workers / 40, 5, 25);
   const peoplePerWorker = Math.max(1, Math.round(empire.workers / workers));
-  const b = empire.buildings;
-  // Standing buildings, shared out among the peoples who live here.
-  const buildings: { building: string; civ?: string; count: number }[] = [];
-  const share = (building: string, count: number) => {
-    if (count <= 0) return;
-    cultures.forEach((civ, i) => {
-      const n = Math.round(count / cultures.length) + (i < count % cultures.length ? 1 : 0);
-      if (n > 0) buildings.push({ building, civ: i === 0 ? undefined : civ, count: Math.min(n, count) });
-    });
-  };
-  share("house", clamp((b.residences ?? 0) / 40, (b.residences ?? 0) > 0 ? 2 : 0, 10));
-  buildings.push({ building: "farm", count: clamp((b.farms ?? 0) / 6, (b.farms ?? 0) > 0 ? 1 : 0, 4) });
-  if ((b.warehouses ?? 0) > 0) buildings.push({ building: "warehouse", count: 1 });
-  if ((b.markets ?? 0) > 0) buildings.push({ building: "marketplace", count: 1 });
-  if ((b.workshops ?? 0) >= 3) buildings.push({ building: "blacksmith", count: 1 });
-  if ((b.barracks ?? 0) > 0) buildings.push({ building: "barracks", count: 1 });
-  if ((b.mines ?? 0) > 0) buildings.push({ building: "mine", count: 1 });
-  if ((b["lumber camps"] ?? 0) > 0) buildings.push({ building: "lumber-camp", count: 1 });
-  buildings.push({ building: "well", count: 1 });
+  const buildings = standingBuildings(empire.buildings, cultures);
 
   const units = [
     ...cultures.map((civ, i) => ({ unit: "worker", civ: i === 0 ? undefined : civ, count: i === 0 ? Math.max(3, workers - (cultures.length - 1) * 2) : 2 })),
@@ -122,6 +104,72 @@ export function settlementPlan(world: World, empire: EmpireState, territoryId: n
       ai: { enabled: false },
       diplomacy: { startAtWar: false },
     },
+  };
+}
+
+/** Standing buildings of a town at settlement scale, shared out among the peoples who live there. */
+function standingBuildings(b: Record<string, number>, cultures: string[]) {
+  const buildings: { building: string; civ?: string; count: number }[] = [];
+  const share = (building: string, count: number) => {
+    if (count <= 0) return;
+    cultures.forEach((civ, i) => {
+      const n = Math.round(count / cultures.length) + (i < count % cultures.length ? 1 : 0);
+      if (n > 0) buildings.push({ building, civ: i === 0 ? undefined : civ, count: Math.min(n, count) });
+    });
+  };
+  share("house", clamp((b.residences ?? 0) / 40, (b.residences ?? 0) > 0 ? 2 : 0, 10));
+  buildings.push({ building: "farm", count: clamp((b.farms ?? 0) / 6, (b.farms ?? 0) > 0 ? 1 : 0, 4) });
+  if ((b.warehouses ?? 0) > 0) buildings.push({ building: "warehouse", count: 1 });
+  if ((b.markets ?? 0) > 0) buildings.push({ building: "marketplace", count: 1 });
+  if ((b.workshops ?? 0) >= 3) buildings.push({ building: "blacksmith", count: 1 });
+  if ((b.barracks ?? 0) > 0) buildings.push({ building: "barracks", count: 1 });
+  if ((b.mines ?? 0) > 0) buildings.push({ building: "mine", count: 1 });
+  if ((b["lumber camps"] ?? 0) > 0) buildings.push({ building: "lumber-camp", count: 1 });
+  buildings.push({ building: "well", count: 1 });
+  return buildings;
+}
+
+/** How a territory is seen on the ground: played (the empire's) or watched (anyone else's). */
+export type GroundMode = "play" | "watch";
+
+/**
+ * Any territory at settlement scale, from its own data alone (so a save made in it stays valid
+ * however the empire changes): its town raised as it stands, its peoples as the cultures that build
+ * there, its workers, scouts and garrison, and the creatures of its lands. Played when the empire
+ * holds it (other than the capital, which has `settlementPlan`); otherwise its own people go about
+ * their lives under the kingdom that holds it now.
+ */
+export function groundPlan(world: World, territoryId: number, mode: GroundMode, holder?: number): GameSetup {
+  const t: Territory = world.territories[territoryId]!;
+  const peoples = [...t.groups].sort((a, b) => b.share - a.share);
+  const owner = holder !== undefined && holder >= 0 ? world.kingdoms[holder]!.slug : undefined;
+  const majority = mode === "watch" && owner ? owner : (peoples[0]?.kingdom ?? world.kingdoms[t.kingdom]!.slug);
+  const cultures = [majority, ...peoples.filter((g) => g.kingdom !== majority && g.share >= CULTURE_SHARE).map((g) => g.kingdom)];
+  const workers = clamp(t.workforce / 300, 4, 20);
+  const soldiers = clamp(t.garrison / 40, t.garrison > 0 ? 1 : 0, 8);
+  const rich = t.resources.length >= 6 || t.fertility >= 60;
+  const poor = t.resources.length <= 3 && t.fertility < 30;
+  const units = [
+    ...cultures.map((civ, i) => ({ unit: "worker", civ: i === 0 ? undefined : civ, count: i === 0 ? workers : 2 })),
+    { unit: "scout", count: 1 },
+    ...(soldiers > 0 ? [{ unit: "militia", count: soldiers }] : []),
+  ];
+  return {
+    map: { seed: `${CAMPAIGN_SEED}/territory/${t.id}`, size: t.tier >= 4 || t.population > 50_000 ? 192 : 128, climate: t.climate, abundance: rich ? "rich" : poor ? "scarce" : "normal" },
+    players: [
+      {
+        kingdom: majority,
+        controller: mode === "play" ? "human" : "ai",
+        cultures: cultures.slice(1),
+        start: {
+          resources: { gold: 300, food: 400, wood: 300, stone: 200, iron: t.resources.includes("iron") ? 80 : 20, mana: t.magic >= 45 ? 50 : 0 },
+          buildings: t.population >= 100 ? standingBuildings(t.buildings, cultures) : [],
+          units,
+        },
+      },
+    ],
+    ai: { enabled: mode === "watch" },
+    diplomacy: { startAtWar: false },
   };
 }
 

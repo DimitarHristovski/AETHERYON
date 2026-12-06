@@ -8,7 +8,8 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 | --- | --- |
 | Player role | The player is **Vael'Unar** by name and title. His name and titles are published as `sovereign` in the public lore (unsealed in Phase 2); his power, origin, age, domain and residence, the people he comes from, their land and their orders stay sealed and server-only. The secrecy scans check exactly those. |
 | "2.5D" | A **top-down camera with depth**: relief shading, shadows, layered roofs and towers, elevation, depth sorting and animation. No isometric or tilted camera, so the top-down art presets stay valid. |
-| Server | **One persistent world per player**, hosted by the game server; AI kingdoms keep running while the player is away. Skirmish and multiplayer matches remain as separate modes. |
+| Server | **One persistent world per player**, hosted by the game server; AI kingdoms keep running while the player is away. |
+| Modes | **The campaign is the main mode**: one zoom from orbit to the ground of any land (December 2026). Skirmish and multiplayer matches remain as a side option (*Skirmish* in the menu). |
 | Phase 1 scope | The living planet: hierarchy, data, navigation. |
 
 ## What already exists (reused)
@@ -34,6 +35,15 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 8. **Imperial administration** — ✅ governors drawn from each territory's peoples; standing orders for a territory or a whole province; automatic appointment; supply depots, supply lines and granaries for the field army (see below). The capital's own settlement keeps its economy automation (auto-assignment and priorities).
 9. **Planetary conquest** — ✅ harbours and landings across the oceans; titles on the road to dominion and victory as Sovereign of Aetheryon; events that sweep continents; the great coalition (see below).
 10. **Divine systems** — ✅ rare encounters in the empire's lands; ancient sanctuaries that grant boons and are revealed by the server; the watchers' answer to the empire's rise (see below).
+
+## From orbit to the ground
+
+The campaign is one continuous view. Zooming in on the planet past its closest view (or the zoom-in button there, or *Go down* on a territory's panel) goes down to that territory at ground level. Zooming out past the ground's farthest view (or *To the planet*) rises back to the planet above it.
+
+- **The capital** is played as before (`settlementPlan`, raised from the empire as founded).
+- **The empire's other lands** are played too. Each is raised from its own data the first time (`groundPlan(world, territory, "play")`: its town as it stands, shared among its peoples, its workers, scouts and garrison, and its creatures), and kept on the game server with its own verified save (`/campaign/:id/settlement/:territory`). Peoples the empire has integrated join it by `adopt-culture`, as in the capital.
+- **Anyone else's land** is watched: the same plan run by the kingdom that holds it now (the AI rules it), with the land's creatures, while every order is refused. Nothing is saved, so the land is the same each time it is visited.
+- The ground fades in on the way down. The planet comes back above the land just left.
 
 ## Founding the empire (Phase 2)
 

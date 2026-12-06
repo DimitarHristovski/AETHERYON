@@ -164,11 +164,15 @@ export type GameViewProps = {
   exitLabel?: string;
   /** A discovery happened that the game server can narrate (single player asks it; multiplayer is told). */
   onDiscovery?: (d: { kind: "sanctuary" | "presence"; site: number }) => void;
+  /** Watching a land the player does not rule: no build, economy, magic or court controls. */
+  watch?: boolean;
+  /** Zooming out past the farthest view (the campaign rises back to the planet). */
+  onZoomOutLimit?: () => void;
 };
 
 const NO_NAMES: Record<number, string> = {};
 
-export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, status, menu, exitLabel = "NEW GAME", onDiscovery }: GameViewProps) {
+export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, status, menu, exitLabel = "NEW GAME", onDiscovery, watch = false, onZoomOutLimit }: GameViewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<GameRenderer | null>(null);
   const [ready, setReady] = useState(false);
@@ -182,11 +186,15 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
     useGameUi.getState().set({ me, names });
   }, [me, names]);
 
-  // Kept in a ref so a new callback never restarts the renderer.
+  // Kept in refs so a new callback never restarts the renderer.
   const discoveryRef = useRef(onDiscovery);
   useEffect(() => {
     discoveryRef.current = onDiscovery;
   }, [onDiscovery]);
+  const riseRef = useRef(onZoomOutLimit);
+  useEffect(() => {
+    riseRef.current = onZoomOutLimit;
+  }, [onZoomOutLimit]);
 
   const describeTile = useCallback((t: { x: number; y: number } | null) => (t ? (session.map.describe(t.x, t.y) as TileInfo) : null), [session]);
 
@@ -306,6 +314,7 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
               refresh();
             },
             onCommandMode: (mode) => useGameUi.getState().set({ commandMode: mode }),
+            onZoomOutLimit: () => riseRef.current?.(),
           },
           undefined,
           me,
@@ -431,15 +440,19 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
           <button type="button" disabled={!ready} onClick={() => rendererRef.current?.zoomBy(0.8)} className={`${actionButton} bg-stone-900/90`} aria-label="Zoom out">
             −
           </button>
+          {!watch && (
           <button type="button" onClick={() => setScreen(screen === "diplomacy" ? null : "diplomacy")} className={`${actionButton} relative bg-stone-900/90`}>
             DIPLOMACY
             {(economy?.politics.proposals.length ?? 0) > 0 && (
               <span className="absolute -top-2 -right-2 rounded-full bg-ember px-1.5 text-[10px] text-parchment">{economy!.politics.proposals.length}</span>
             )}
           </button>
-          <button type="button" onClick={() => setScreen(screen === "kingdom" ? null : "kingdom")} className={`${actionButton} bg-stone-900/90`}>
-            KINGDOM
-          </button>
+          )}
+          {!watch && (
+            <button type="button" onClick={() => setScreen(screen === "kingdom" ? null : "kingdom")} className={`${actionButton} bg-stone-900/90`}>
+              KINGDOM
+            </button>
+          )}
           {chronicle.length > 0 && (
             <button type="button" onClick={() => set({ chronicleOpen: chronicle.length - 1 })} className={`${actionButton} bg-stone-900/90 text-gold-bright`}>
               CHRONICLE
@@ -472,8 +485,8 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
 
       {/* Left: terrain + notifications */}
       <div className="pointer-events-none absolute top-24 left-2 max-h-[calc(100vh-14rem)] w-56 space-y-2 overflow-y-auto sm:top-16">
-        <EconomyPanel run={run} />
-        <MagicPanel onCast={(spell) => rendererRef.current?.setCommandMode(spell ? `cast:${spell}` : null)} />
+        {!watch && <EconomyPanel run={run} />}
+        {!watch && <MagicPanel onCast={(spell) => rendererRef.current?.setCommandMode(spell ? `cast:${spell}` : null)} />}
         {tile && (
           <Panel title={hover ? "Terrain" : "Inspected tile"}>
             <TileDetails t={tile} me={me} />
@@ -493,7 +506,7 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
 
       {/* Right: construction menu */}
       <div className="pointer-events-none absolute top-24 right-2 w-60 sm:top-16">
-        <BuildMenu session={session} onPick={pickBuilding} />
+        {!watch && <BuildMenu session={session} onPick={pickBuilding} />}
       </div>
 
       {/* Bottom: selection + minimap */}

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 const nav = [
   { href: "/campaign", label: "Campaign" },
-  { href: "/play", label: "Play" },
+  { href: "/play", label: "Skirmish" },
   { href: "/world", label: "Atlas" },
   { href: "/codex", label: "Codex" },
 ] as const;

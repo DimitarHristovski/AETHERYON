@@ -240,3 +240,43 @@ describe("planetary conquest on the server", () => {
     expect(after.realm!.title ?? 0).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe("the empire's other lands on the ground", () => {
+  it("keeps a save for each territory the empire holds, checked against that land's own plan", async () => {
+    const { assessInvasion, foundEmpire, frontier, groundPlan } = await import("@aetheryon/world-engine");
+    // A founding whose frontier holds an undefended land (taken for certain).
+    let territory = -1;
+    let target = -1;
+    for (const t of world.territories) {
+      if (!assessFounding(world, t.id).eligible) continue;
+      const r = foundEmpire(world, t.id, suggestIdentity(world, t.id));
+      if (!r.ok) continue;
+      const free = frontier(world, r.empire).find((f) => assessInvasion(world, r.empire, f).defenders === 0 && world.territories[f]!.tier < 4);
+      if (free !== undefined && r.empire.realm!.army > 0) {
+        territory = t.id;
+        target = free;
+        break;
+      }
+    }
+    expect(target).toBeGreaterThanOrEqual(0);
+    const res = await call("POST", "/campaign", { seed: CAMPAIGN_SEED, worldVersion: WORLD_VERSION, territory, identity: suggestIdentity(world, territory) });
+    const { campaign, token } = (await res.json()) as { campaign: { id: string }; token: string };
+    // Not the empire's yet: no settlement there.
+    expect((await call("GET", `/campaign/${campaign.id}/settlement/${target}`, undefined, token)).status).toBe(422);
+    const won = (await (await call("POST", `/campaign/${campaign.id}/act`, { type: "invade", territory: target, policy: "integrate" }, token)).json()) as { victory: boolean };
+    expect(won.victory).toBe(true);
+    expect(await (await call("GET", `/campaign/${campaign.id}/settlement/${target}`, undefined, token)).json()).toEqual({ ok: true, save: null });
+
+    const g = new GameSession(groundPlan(world, target, "play"));
+    g.runTicks(60);
+    const put = await call("PUT", `/campaign/${campaign.id}/settlement/${target}`, createSave(g, { name: "outpost", player: 0, savedAt: 1 }), token);
+    expect(await put.json()).toMatchObject({ ok: true, tick: 60 });
+    const got = (await (await call("GET", `/campaign/${campaign.id}/settlement/${target}`, undefined, token)).json()) as { save: { tick: number } };
+    expect(got.save.tick).toBe(60);
+    // The capital's save is separate, and a save of one land is refused for another.
+    expect(await (await call("GET", `/campaign/${campaign.id}/settlement`, undefined, token)).json()).toEqual({ ok: true, save: null });
+    expect((await call("PUT", `/campaign/${campaign.id}/settlement`, createSave(g, { name: "x", player: 0, savedAt: 1 }), token)).status).toBe(422);
+    const read = (await (await call("GET", `/campaign/${campaign.id}`, undefined, token)).json()) as { campaign: { grounds: Record<string, { tick: number }> } };
+    expect(read.campaign.grounds[target]!.tick).toBe(60);
+  });
+});

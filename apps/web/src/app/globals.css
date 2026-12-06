@@ -113,3 +113,13 @@ body {
     color: transparent;
   }
 }
+
+/* Going down from the planet to the ground: the land fades in (opacity only, so fixed layouts stay put). */
+@keyframes descend {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

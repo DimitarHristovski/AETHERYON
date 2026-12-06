@@ -12,7 +12,7 @@ import { hashString } from "@aetheryon/game-engine";
 import { pendingReactions, resolveEncounters } from "@aetheryon/world-engine";
 import { reactionRevelation, sanctuaryRevelation, type Revelation } from "./divine";
 import type { ChronicleAudit } from "./chronicle";
-import { advanceSeason, advanceWorld, appointGovernor, buildDepot, buildHarbour, campaignEvents, dismissGovernor, setAutoAppoint, setOrders, type Focus, CAMPAIGN_SEED, foundEmpire, generateWorld, initialWorldState, invade, raiseTroops, setHoldingPolicy, settlementPlan, WORLD_VERSION, type EmpireState, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
+import { advanceSeason, advanceWorld, appointGovernor, buildDepot, buildHarbour, campaignEvents, dismissGovernor, setAutoAppoint, setOrders, type Focus, CAMPAIGN_SEED, foundEmpire, generateWorld, initialWorldState, invade, raiseTroops, setHoldingPolicy, settlementPlan, groundPlan, WORLD_VERSION, type EmpireState, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
 
 export type CampaignRecord = {
   format: "aetheryon-campaign";
@@ -35,6 +35,8 @@ export type CampaignRecord = {
   worldAdvancedAt?: string;
   /** What the server has revealed in this campaign (sanctuaries, the watchers), newest first. */
   revelations?: Revelation[];
+  /** The empire's other settlements as of their last verified saves, by territory. */
+  grounds?: Record<string, SettlementSummary>;
   /** The capital as of its last verified save (absent until first saved). */
   capital?: SettlementSummary;
 };
@@ -158,13 +160,29 @@ export class CampaignService {
    * settlement this campaign's territory yields (no invented resources or buildings), and must
    * replay to the checksum it claims. Replays a slice at a time so other games keep running.
    */
-  async saveSettlement(id: string, token: string, data: unknown): Promise<{ ok: true; tick: number; capital: SettlementSummary } | { ok: false; status: number; reason: string }> {
+  /** The save file of one of the empire's settlements (the capital keeps its original name). */
+  private groundFile(record: CampaignRecord, territory: number) {
+    return territory === record.empire.founding ? `${record.id}.settlement.json` : `${record.id}.settlement.${territory}.json`;
+  }
+
+  /** What a settlement of the empire must start from: the capital as founded, any other land from its own data. */
+  private expectedGround(record: CampaignRecord, territory: number) {
+    const world = this.planet();
+    if (territory === record.empire.founding) {
+      const origin = record.origin ?? record.empire;
+      return settlementPlan(world, origin, origin.founding).setup;
+    }
+    return groundPlan(world, territory, "play");
+  }
+
+  async saveSettlement(id: string, token: string, data: unknown, at?: number): Promise<{ ok: true; tick: number; capital: SettlementSummary } | { ok: false; status: number; reason: string }> {
     const record = await this.load(id);
     if (!record || record.tokenHash !== hash(token)) return { ok: false, status: 404, reason: "no such campaign" };
+    const territory = at ?? record.empire.founding;
+    if (!record.empire.territories.includes(territory)) return { ok: false, status: 422, reason: "the empire does not hold that land" };
     const inspected = inspectSave(data);
     if (!inspected.ok) return { ok: false, status: 422, reason: inspected.reason };
-    const origin = record.origin ?? record.empire;
-    const expected = settlementPlan(this.planet(), origin, origin.founding).setup;
+    const expected = this.expectedGround(record, territory);
     if (stableJson(inspected.save.setup) !== stableJson(expected)) return { ok: false, status: 422, reason: "that is not this campaign's settlement" };
     // Only peoples the empire has integrated may be adopted in the capital.
     const allowed = new Set(record.empire.realm?.cultures ?? []);
@@ -182,12 +200,14 @@ export class CampaignService {
       }
       await new Promise((resolve) => setImmediate(resolve));
     }
-    await this.write(`${id}.settlement.json`, inspected.save);
-    // What the replay shows is what the campaign records: battles fought, the capital standing or fallen.
-    record.capital = settlementSummary(session);
+    await this.write(this.groundFile(record, territory), inspected.save);
+    // What the replay shows is what the campaign records: battles fought, the settlement standing or fallen.
+    const summary = settlementSummary(session);
+    if (territory === record.empire.founding) record.capital = summary;
+    else record.grounds = { ...(record.grounds ?? {}), [territory]: summary };
     record.updatedAt = new Date().toISOString();
     await this.save(record);
-    return { ok: true, tick: inspected.save.tick, capital: record.capital };
+    return { ok: true, tick: inspected.save.tick, capital: summary };
   }
 
   /** Campaign actions on the planet, applied with the shared rules; the server rolls the dice. */
@@ -258,20 +278,25 @@ export class CampaignService {
     return { ok: true, campaign: publicView(record), text: result.text, victory: result.victory, revelations };
   }
 
-  async loadSettlement(id: string, token: string): Promise<{ ok: true; save: SaveGame | null } | { ok: false; status: number; reason: string }> {
+  async loadSettlement(id: string, token: string, at?: number): Promise<{ ok: true; save: SaveGame | null } | { ok: false; status: number; reason: string }> {
     const record = await this.load(id);
     if (!record || record.tokenHash !== hash(token)) return { ok: false, status: 404, reason: "no such campaign" };
-    const save = await this.read<SaveGame>(`${id}.settlement.json`);
+    const territory = at ?? record.empire.founding;
+    if (!record.empire.territories.includes(territory)) return { ok: false, status: 422, reason: "the empire does not hold that land" };
+    const save = await this.read<SaveGame>(this.groundFile(record, territory));
     return { ok: true, save: save ?? null };
   }
 
   /** Raises the capital anew from its territory (after it fell, or to start over). */
-  async resetSettlement(id: string, token: string): Promise<boolean> {
+  async resetSettlement(id: string, token: string, at?: number): Promise<boolean> {
     const record = await this.load(id);
     if (!record || record.tokenHash !== hash(token)) return false;
-    if (this.dir) await rm(join(this.dir, `${id}.settlement.json`), { force: true });
-    else this.files.delete(`${id}.settlement.json`);
-    delete record.capital;
+    const territory = at ?? record.empire.founding;
+    const file = this.groundFile(record, territory);
+    if (this.dir) await rm(join(this.dir, file), { force: true });
+    else this.files.delete(file);
+    if (territory === record.empire.founding) delete record.capital;
+    else if (record.grounds) delete record.grounds[territory];
     record.updatedAt = new Date().toISOString();
     await this.save(record);
     this.log(`campaign ${id}: capital raised anew`);
@@ -281,12 +306,13 @@ export class CampaignService {
   async abandon(id: string, token: string): Promise<boolean> {
     const record = await this.load(id);
     if (!record || record.tokenHash !== hash(token)) return false;
+    const files = record.empire.territories.map((t) => this.groundFile(record, t));
     if (this.dir) {
       await rm(join(this.dir, `${id}.json`), { force: true });
-      await rm(join(this.dir, `${id}.settlement.json`), { force: true });
+      for (const f of files) await rm(join(this.dir, f), { force: true });
     } else {
       this.memory.delete(id);
-      this.files.delete(`${id}.settlement.json`);
+      for (const f of files) this.files.delete(f);
     }
     this.log(`campaign ${id} abandoned`);
     return true;

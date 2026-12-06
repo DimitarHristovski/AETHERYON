@@ -10,7 +10,7 @@ import type { Act } from "./Conquest";
 import { VictoryBanner } from "./Dominion";
 import { RevelationDialog, type Revelation } from "./Revelations";
 import { EmpirePanel, FoundingDialog, type Campaign } from "./Founding";
-import { SettlementView } from "./Settlement";
+import { GroundView, type GroundKind } from "./Settlement";
 import { Inspector, type Selection } from "./Inspector";
 import { STATE_CODES, STATE_COLORS } from "./planetData";
 import type { CampaignWorld, WorldWorkerResult } from "./world.worker";
@@ -37,7 +37,11 @@ export function CampaignView() {
   const [political, setPolitical] = useState(true);
   const [query, setQuery] = useState("");
   const pointer = useRef({ x: 0, y: 0 });
-  const [inCapital, setInCapital] = useState(false);
+  // The territory seen at ground level (the planet's renderer is unmounted meanwhile).
+  const [ground, setGround] = useState<{ territory: number; kind: GroundKind } | null>(null);
+  const inGround = ground !== null;
+  // Where the planet view was, so rising from the ground returns to it.
+  const lastView = useRef<PlanetView | null>(null);
   const [ready, setReady] = useState(false);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [campaignNote, setCampaignNote] = useState<string | null>(null);
@@ -102,6 +106,21 @@ export function CampaignView() {
     );
   }, [ready, data, campaign, showLinks]);
 
+  /**
+   * Goes down to the ground in a territory: the capital and the empire's other lands are played,
+   * anyone else's land is watched. Without a campaign there is no empire to play, so every land is watched.
+   */
+  const descend = (territory: number) => {
+    if (!data) return;
+    if (!campaign) return setCampaignNote("Found your empire first: the ground opens to a sovereign.");
+    const kind: GroundKind = territory === campaign.empire.founding ? "capital" : campaign.empire.territories.includes(territory) ? "play" : "watch";
+    setGround({ territory, kind });
+  };
+  const descendRef = useRef(descend);
+  useEffect(() => {
+    descendRef.current = descend;
+  });
+
   /** Sends a campaign action to the game server and takes the empire it returns. */
   const act: Act = async (a) => {
     if (!campaign) return { ok: false, reason: "no campaign" };
@@ -139,7 +158,7 @@ export function CampaignView() {
 
   // Mount the planet renderer once the world exists (and again on returning from the capital).
   useEffect(() => {
-    if (!data || inCapital || !hostRef.current) return;
+    if (!data || inGround || !hostRef.current) return;
     let cancelled = false;
     let renderer: PlanetRenderer | null = null;
     const territoryAt = (cell: number | null) => (cell === null ? NONE : data.world.cells.territory[cell]!);
@@ -163,9 +182,16 @@ export function CampaignView() {
             if (zoom < 2.5) setSel({ level: "kingdom", id: data.world.territories[t]!.kingdom });
             else setSel({ level: "territory", id: t });
           },
-          onView: (v) => setView(v),
+          onView: (v) => {
+            lastView.current = { cx: v.cx, cy: v.cy, zoom: v.zoom };
+            setView(v);
+          },
+          onDescend: (cell) => {
+            const t = territoryAt(cell);
+            if (t !== NONE) descendRef.current(t);
+          },
         },
-        { cx: home.cx, cy: home.cy, zoom: 0.55 },
+        lastView.current ?? { cx: home.cx, cy: home.cy, zoom: 0.55 },
       );
       await renderer.mount(hostRef.current);
       if (cancelled) return renderer.destroy();
@@ -178,7 +204,7 @@ export function CampaignView() {
       rendererRef.current = null;
       setReady(false);
     };
-  }, [data, inCapital]);
+  }, [data, inGround]);
 
   // Selection drives the highlight.
   useEffect(() => {
@@ -265,14 +291,24 @@ export function CampaignView() {
 
   const hovered = hover && data ? data.world.territories[hover.territory] : null;
 
-  // The capital replaces the planet while open (the planet's renderer is unmounted meanwhile).
-  if (inCapital && data && campaign)
+  // A territory at ground level replaces the planet while open.
+  if (ground && data && campaign)
     return (
-      <SettlementView
+      <GroundView
+        key={`${ground.territory}-${ground.kind}`}
         world={data.world}
         campaign={campaign}
-        onSaved={(capital) => setCampaign((c) => (c ? { ...c, capital } : c))}
-        onExit={() => setInCapital(false)}
+        territory={ground.territory}
+        kind={ground.kind}
+        onSaved={(territory, summary) =>
+          setCampaign((c) => (c ? (territory === c.empire.founding ? { ...c, capital: summary } : { ...c, grounds: { ...(c.grounds ?? {}), [territory]: summary } }) : c))
+        }
+        onExit={() => {
+          // Rise back to the planet above the land just left.
+          const t = data.world.territories[ground.territory]!;
+          lastView.current = { cx: t.cx, cy: t.cy, zoom: Infinity }; // the planet clamps this to its closest view
+          setGround(null);
+        }}
       />
     );
 
@@ -354,7 +390,22 @@ export function CampaignView() {
                   {showEligible ? "HIDE ELIGIBLE LANDS" : "ELIGIBLE LANDS"}
                 </button>
               )}
-              <button type="button" className={button} aria-label="Zoom in" onClick={() => rendererRef.current?.zoomBy(1.6)}>
+              <button
+                type="button"
+                className={button}
+                aria-label="Zoom in"
+                title="Zoom in; at the closest view, go down to the ground"
+                onClick={() => {
+                  const r = rendererRef.current;
+                  if (!r) return;
+                  if (r.atClosest() && data) {
+                    const v = r.getView();
+                    const cell = Math.floor(v.cy) * data.world.width + Math.floor(v.cx);
+                    const t = data.world.cells.territory[cell]!;
+                    if (t !== NONE) descend(t);
+                  } else r.zoomBy(1.6);
+                }}
+              >
                 +
               </button>
               <button type="button" className={button} aria-label="Zoom out" onClick={() => rendererRef.current?.zoomBy(1 / 1.6)}>
@@ -381,7 +432,7 @@ export function CampaignView() {
                 go={(t) => go({ level: "territory", id: t })}
                 act={act}
                 onRead={(r) => setReading([r])}
-                onEnter={() => setInCapital(true)}
+                onEnter={() => campaign && descend(campaign.empire.founding)}
                 onRaiseAnew={() => {
                   void fetch(`${serverUrl()}/campaign/${campaign.id}/settlement`, { method: "DELETE", headers: { "x-campaign-token": campaign.token } }).then((res) => {
                     if (res.ok) setCampaign({ ...campaign, capital: undefined });
@@ -399,7 +450,7 @@ export function CampaignView() {
                 world={data.world}
                 sel={sel}
                 go={go}
-                founding={{ empireTerritories: campaign ? campaign.empire.territories : null, empireName: campaign?.empire.identity.name ?? null, onFound: setFounding, empire: campaign?.empire ?? null, act, politics: campaign?.politics ?? null }}
+                founding={{ empireTerritories: campaign ? campaign.empire.territories : null, empireName: campaign?.empire.identity.name ?? null, onFound: setFounding, empire: campaign?.empire ?? null, act, politics: campaign?.politics ?? null, descend }}
               />
             )}
           </aside>
@@ -407,7 +458,7 @@ export function CampaignView() {
           {/* Bottom left: legend and view */}
           <footer className="frame pointer-events-auto absolute bottom-2 left-2 bg-stone-900/90 px-3 py-2 text-xs">
             <p className="font-display tracking-widest text-bronze">
-              {view.mode === "globe" ? "ORBIT · DRAG TO TURN, SCROLL TO DESCEND" : `MAP · ×${view.zoom.toFixed(1)} · DRAG TO PAN`}
+              {view.mode === "globe" ? "ORBIT · DRAG TO TURN, SCROLL TO DESCEND" : `MAP · ×${view.zoom.toFixed(1)} · DRAG TO PAN · KEEP ZOOMING IN TO GO DOWN TO THE GROUND`}
             </p>
             {showEligible && (
               <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">

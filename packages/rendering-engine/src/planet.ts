@@ -51,6 +51,8 @@ export type PlanetCallbacks = {
   onHover?: (cell: number | null) => void;
   onSelect?: (cell: number | null) => void;
   onView?: (view: PlanetView & { mode: "globe" | "map" }) => void;
+  /** Zooming in past the closest view: go down to the ground at this cell. */
+  onDescend?: (cell: number) => void;
 };
 
 /** Below this zoom (screen pixels per cell) the planet is shown as a globe. */
@@ -426,6 +428,7 @@ export class PlanetRenderer {
   private labelsDirty = true;
   private time = 0;
   private lastHoverEmit = 0;
+  private descendPull = 0;
   private destroyed = false;
 
   constructor(
@@ -434,6 +437,7 @@ export class PlanetRenderer {
     initial?: Partial<PlanetView>,
   ) {
     this.view = { cx: data.width / 2, cy: data.height / 2, zoom: 0.5, ...initial };
+    this.view.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.view.zoom));
   }
 
   get mode(): "globe" | "map" {
@@ -509,6 +513,11 @@ export class PlanetRenderer {
   /** Smoothly travel to a place. */
   flyTo(cx: number, cy: number, zoom: number) {
     this.target = { cx, cy, zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) };
+  }
+
+  /** At the closest view of the planet (zooming further goes down to the ground). */
+  atClosest(): boolean {
+    return (this.target?.zoom ?? this.view.zoom) >= MAX_ZOOM * 0.999;
   }
 
   zoomBy(factor: number) {
@@ -874,6 +883,19 @@ export class PlanetRenderer {
       e.preventDefault();
       const p = local(e);
       const before = this.unproject(p.x, p.y);
+      // At the closest view, keep scrolling in to go down to the ground there.
+      if (e.deltaY < 0 && (this.target?.zoom ?? this.view.zoom) >= MAX_ZOOM * 0.999) {
+        this.descendPull += -e.deltaY;
+        if (this.descendPull > 240 && before) {
+          this.descendPull = 0;
+          const { width: W, height: H } = this.data;
+          const x = Math.floor(((before.x % W) + W) % W);
+          const y = Math.max(0, Math.min(H - 1, Math.floor(before.y)));
+          this.callbacks.onDescend?.(y * W + x);
+        }
+        return;
+      }
+      if (e.deltaY > 0) this.descendPull = 0;
       const factor = Math.exp(-e.deltaY * 0.0015);
       const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (this.target?.zoom ?? this.view.zoom) * factor));
       this.target = null;

@@ -29,7 +29,7 @@ import { MysteriesPanel, type Revelation } from "./Revelations";
 import type { CampaignWorld } from "./world.worker";
 
 /** `origin` is the empire as founded: the capital's settlement is always raised from it. */
-export type Campaign = { id: string; token: string; createdAt: string; empire: EmpireState; origin?: EmpireState; capital?: SettlementSummary; politics?: WorldState; revelations?: Revelation[] };
+export type Campaign = { id: string; token: string; createdAt: string; empire: EmpireState; origin?: EmpireState; capital?: SettlementSummary; politics?: WorldState; revelations?: Revelation[]; grounds?: Record<string, SettlementSummary> };
 
 const H = "font-display text-[11px] tracking-widest text-bronze uppercase";
 const field = "frame w-full rounded-none bg-stone-900 px-2 py-1.5 text-sm text-parchment focus-visible:outline focus-visible:outline-gold";

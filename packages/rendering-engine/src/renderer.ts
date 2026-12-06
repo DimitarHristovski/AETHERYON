@@ -3,6 +3,7 @@ import {
   centerOn,
   createCamera,
   edgeScrollDir,
+  MIN_ZOOM,
   moveBy,
   panByScreen,
   resize,
@@ -67,6 +68,8 @@ export type RendererCallbacks = {
   onCommand?: (ok: boolean, message: string) => void;
   /** Targeted-command mode changed (null when cleared). */
   onCommandMode?: (mode: CommandMode | null) => void;
+  /** Zooming out past the farthest view (the campaign rises back to the planet). */
+  onZoomOutLimit?: () => void;
 };
 
 /** Optional approved art. Keys come from definitions' `assetKey`; missing keys draw placeholders. */
@@ -314,6 +317,7 @@ export class GameRenderer {
   private entityLayer = new Container();
   private overlay = new Graphics();
   private chunks = new Map<number, ChunkEntry>();
+  private ascendPull = 0;
   private entityGfx = new Map<Entity, EntityGfx>();
   private prevPos = new Map<Entity, { x: number; y: number }>();
   private alpha = 0;
@@ -425,6 +429,7 @@ export class GameRenderer {
   }
 
   zoomBy(factor: number) {
+    if (factor < 1 && this.camera.zoom <= MIN_ZOOM * 1.001 && this.callbacks.onZoomOutLimit) return this.callbacks.onZoomOutLimit();
     this.camera = zoomAt(this.camera, this.camera.viewW / 2, this.camera.viewH / 2, factor);
     this.emitCamera(true);
   }
@@ -1263,6 +1268,16 @@ export class GameRenderer {
 
     on(canvas, "wheel", (e) => {
       e.preventDefault();
+      // At the farthest view, keep scrolling out to rise above the land.
+      if (e.deltaY > 0 && this.camera.zoom <= MIN_ZOOM * 1.001 && this.callbacks.onZoomOutLimit) {
+        this.ascendPull += e.deltaY;
+        if (this.ascendPull > 240) {
+          this.ascendPull = 0;
+          this.callbacks.onZoomOutLimit();
+        }
+        return;
+      }
+      if (e.deltaY < 0) this.ascendPull = 0;
       const p = this.local(e);
       this.camera = zoomAt(this.camera, p.x, p.y, Math.exp(-e.deltaY * 0.0015));
       this.emitCamera(true);

@@ -15,7 +15,7 @@ import { FoundingCard } from "./Founding";
 export type Selection = { level: "planet" } | { level: "empire" } | { level: "continent" | "kingdom" | "province" | "territory"; id: number };
 
 /** Founding context for territory panels. */
-export type FoundingContext = { empireTerritories: number[] | null; empireName: string | null; onFound: (territory: number) => void; empire: EmpireState | null; act: Act; politics: WorldState | null };
+export type FoundingContext = { empireTerritories: number[] | null; empireName: string | null; onFound: (territory: number) => void; empire: EmpireState | null; act: Act; politics: WorldState | null; descend: (territory: number) => void };
 
 type Nav = (s: Selection) => void;
 
@@ -259,6 +259,16 @@ function TerritoryPanel({ world, id, go, founding }: { world: CampaignWorld; id:
         <p className="text-sm text-parchment-dim">
           {world.continents[t.continent]!.name} · {t.classes.population} · {biomeName(t.biome)}
         </p>
+        {founding.empireTerritories && (
+          <button
+            type="button"
+            onClick={() => founding.descend(t.id)}
+            className="frame mt-2 w-full px-3 py-2 font-display text-xs tracking-widest text-gold-bright hover:bg-stone-800"
+            title="Or zoom in on the planet past its closest view"
+          >
+            {founding.empireTerritories.includes(t.id) ? "GO DOWN AND RULE IT" : "GO DOWN AND WATCH IT"}
+          </button>
+        )}
       </div>
       {founding.empireTerritories?.includes(t.id) ? (
         <>
