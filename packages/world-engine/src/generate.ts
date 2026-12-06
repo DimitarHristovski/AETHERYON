@@ -657,7 +657,11 @@ export function generateWorld(partial: Partial<WorldConfig> = {}): World {
     if (state === "contested") {
       const rival = t.neighbors.map((n) => territories[n]!.kingdom).find((kk) => kk !== t.kingdom);
       if (rival !== undefined) t.ownership.controller = rival;
-      else t.ownership.state = "rebellious";
+      else {
+        // No neighbour to dispute it: the unrest is a rebellion, held by the rebels.
+        t.ownership.state = "rebellious";
+        t.ownership.controller = -1;
+      }
     }
   }
 

@@ -110,7 +110,7 @@ Every lore record has `visibility: public | discoverable | restricted | sealed`:
 
 The Aevaryn, Aevyra and Vael'Unar live in `packages/lore/src/restricted/` behind a separate export (`@aetheryon/lore/restricted`). `apps/web` is forbidden by an ESLint rule from importing it, and a test asserts the public export contains no Aevyra data. There is **no** `/world/aevyra` route; unknown continents 404.
 
-Vael'Unar's unknowns (origin, power, domain, age) are stored as `{ revealed: false }` sentinels rather than values, so future expansions can fill them without schema changes, and nothing exists to leak today.
+Vael'Unar's unknowns (origin, power, domain, age) are stored as `{ revealed: false }` sentinels rather than values, so future expansions can fill them without schema changes, and nothing exists to leak today. Since the campaign (December 2026) the player rules as Vael'Unar, so his name and titles alone are public (`sovereign` in `@aetheryon/lore`); everything else about him stays sealed.
 
 ## 6. Database relationships (target model)
 

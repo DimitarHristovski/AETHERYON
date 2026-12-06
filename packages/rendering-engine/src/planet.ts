@@ -76,6 +76,7 @@ uniform float uSelProvince;
 uniform float uSelKingdom;
 uniform float uHover;
 uniform float uPolitical;
+uniform float uOwnSlot;
 
 const float PI = 3.14159265;
 
@@ -132,12 +133,16 @@ vec3 shadeWorld(vec2 uv, float pxUV, float facing) {
   if (!sea && uPolitical > 0.0) {
     vec3 kc = texture(uPalette, vec2((king + 0.5) / 256.0, 0.25)).rgb;
     float a = uPolitical * clamp(0.42 - uZoom * 0.03, 0.12, 0.42);
+    // The player's own lands stay boldly coloured at every zoom, with a gentle shimmer.
+    if (king == uOwnSlot) a = 0.42 + 0.06 * sin(uTime * 1.5);
     col = mix(col, kc, a);
     float state = byte(realm.b);
     if (state > 0.5) {
       vec3 sc = texture(uPalette, vec2((state + 0.5) / 256.0, 0.75)).rgb;
       float stripes = step(0.5, fract((uv.x * uWorld.x + uv.y * uWorld.y) * 0.5 * max(uZoom, 1.0) / 4.0));
-      col = mix(col, sc, 0.35 * stripes * uPolitical);
+      // Overlays (codes 8 and up, e.g. eligible lands) are bolder than ownership states.
+      float strength = state > 7.5 ? 0.7 : 0.35;
+      col = mix(col, sc, strength * (state > 7.5 ? 0.45 + 0.55 * stripes : stripes) * uPolitical);
     }
   }
 
@@ -228,7 +233,16 @@ void main() {
 }`;
 
 function texFrom(data: Uint8Array, width: number, height: number, nearest: boolean, repeat = false): Texture {
-  const tex = Texture.from({ resource: data, width, height, format: "rgba8unorm", scaleMode: nearest ? "nearest" : "linear", addressMode: repeat ? "repeat" : "clamp-to-edge" } as never);
+  // These textures carry data (ids, codes) in every channel: they must never be premultiplied by alpha.
+  const tex = Texture.from({
+    resource: data,
+    width,
+    height,
+    format: "rgba8unorm",
+    alphaMode: "no-premultiply-alpha",
+    scaleMode: nearest ? "nearest" : "linear",
+    addressMode: repeat ? "repeat" : "clamp-to-edge",
+  } as never);
   return tex;
 }
 
@@ -285,6 +299,12 @@ export class PlanetRenderer {
   private shader: Shader | null = null;
   /** The shader's uniform values (Pixi syncs them every frame). */
   private u: Record<string, number | Float32Array> = {};
+  private realmSource: Texture["source"] | null = null;
+  private paletteSource: Texture["source"] | null = null;
+  /** Each cell's territory id (decoded once from the id texture). */
+  private cellTerritory: Uint16Array | null = null;
+  /** Original ownership-state codes, restored when an overlay is removed. */
+  private baseStates: Uint8Array | null = null;
   private labelLayer = new Container();
   private markerLayer = new Container();
   private labelPool: Text[] = [];
@@ -321,8 +341,8 @@ export class PlanetRenderer {
     const resources = {
       uColor: texFrom(this.data.color, W, H, false).source,
       uIds: texFrom(this.data.ids, W, H, true).source,
-      uRealm: texFrom(this.data.realm, W, H, true).source,
-      uPalette: texFrom(this.data.palette, 256, 2, true).source,
+      uRealm: (this.realmSource = texFrom(this.data.realm, W, H, true).source),
+      uPalette: (this.paletteSource = texFrom(this.data.palette, 256, 2, true).source),
       uClouds: texFrom(cloudNoise(256, 256), 256, 256, false, true).source,
       planetUniforms: {
         uScreen: { value: [1, 1], type: "vec2<f32>" },
@@ -336,6 +356,7 @@ export class PlanetRenderer {
         uSelKingdom: { value: -1, type: "f32" },
         uHover: { value: -1, type: "f32" },
         uPolitical: { value: 1, type: "f32" },
+        uOwnSlot: { value: -1, type: "f32" },
       },
     };
     this.shader = new Shader({ glProgram: GlProgram.from({ vertex: VERTEX, fragment: FRAGMENT, name: "planet" }), resources });
@@ -640,5 +661,71 @@ export class PlanetRenderer {
 
   setHover(territory: number) {
     this.hover = territory;
+  }
+
+  /** The texture's own pixel buffers (Pixi may keep its own copy of the data it was given). */
+  private realmBuffer(): Uint8Array {
+    return ((this.realmSource as unknown as { resource?: Uint8Array })?.resource ?? this.data.realm) as Uint8Array;
+  }
+  private paletteBuffer(): Uint8Array {
+    return ((this.paletteSource as unknown as { resource?: Uint8Array })?.resource ?? this.data.palette) as Uint8Array;
+  }
+
+  private territoryOfCells(): Uint16Array {
+    if (!this.cellTerritory) {
+      const ids = this.data.ids;
+      const out = new Uint16Array(ids.length / 4);
+      for (let i = 0; i < out.length; i++) out[i] = ids[i * 4]! | (ids[i * 4 + 1]! << 8);
+      this.cellTerritory = out;
+      this.baseStates = Uint8Array.from({ length: out.length }, (_, i) => this.data.realm[i * 4 + 2]!);
+    }
+    return this.cellTerritory;
+  }
+
+  /**
+   * Replaces the striped ownership overlay with per-territory codes (palette row 1), e.g. to show
+   * which lands are eligible; pass null to restore the real ownership states.
+   */
+  setStateOverlay(codes: Uint8Array | null) {
+    const cells = this.territoryOfCells();
+    const realm = this.realmBuffer();
+    for (let i = 0; i < cells.length; i++) {
+      const t = cells[i]!;
+      realm[i * 4 + 2] = codes ? (t === 0xffff ? 0 : codes[t]!) : this.baseStates![i]!;
+    }
+    this.realmSource?.update();
+  }
+
+  /** Paints territories as one realm (palette slot `slot`, row 0) in `color`, e.g. the player's empire. */
+  setRealm(territories: readonly number[], slot: number, color: number) {
+    const set = new Set(territories);
+    const cells = this.territoryOfCells();
+    const realm = this.realmBuffer();
+    for (let i = 0; i < cells.length; i++) {
+      if (!set.has(cells[i]!)) continue;
+      realm[i * 4] = slot;
+      // Its own lands are no longer rebellious or contested.
+      realm[i * 4 + 2] = 0;
+      this.baseStates![i] = 0;
+    }
+    this.u.uOwnSlot = slot;
+    const p = this.paletteBuffer();
+    p[slot * 4] = (color >> 16) & 255;
+    p[slot * 4 + 1] = (color >> 8) & 255;
+    p[slot * 4 + 2] = color & 255;
+    p[slot * 4 + 3] = 255;
+    this.realmSource?.update();
+    this.paletteSource?.update();
+  }
+
+  /** Sets a palette colour of the state overlay (row 1). */
+  setStateColor(code: number, color: number) {
+    const p = this.paletteBuffer();
+    const o = (256 + code) * 4;
+    p[o] = (color >> 16) & 255;
+    p[o + 1] = (color >> 8) & 255;
+    p[o + 2] = color & 255;
+    p[o + 3] = 255;
+    this.paletteSource?.update();
   }
 }

@@ -3,13 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "scripts": { "typecheck": "tsc --noEmit", "test": "vitest run" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
   "dependencies": {
     "@aetheryon/game-config": "workspace:*",
     "@aetheryon/game-engine": "workspace:*",
     "@aetheryon/lore": "workspace:*",
-    "@aetheryon/map-engine": "workspace:*"
+    "@aetheryon/map-engine": "workspace:*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@aetheryon/tsconfig": "workspace:*",

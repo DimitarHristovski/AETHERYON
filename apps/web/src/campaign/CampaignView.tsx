@@ -3,14 +3,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlanetRenderer, PlanetView } from "@aetheryon/rendering-engine/planet";
 import { NONE } from "@aetheryon/world-engine";
-import { count, STATE_LABEL } from "./format";
+import { serverUrl } from "@/game/server";
+import { count, ELIGIBLE_CODE, EMPIRE_SLOT, FOUNDING_PATHS, PATH_LABEL, STATE_LABEL } from "./format";
+import { EmpirePanel, FoundingDialog, type Campaign } from "./Founding";
 import { Inspector, type Selection } from "./Inspector";
 import { STATE_COLORS } from "./planetData";
 import type { CampaignWorld, WorldWorkerResult } from "./world.worker";
 
 const WORLD_SEED = "aetheryon";
 
-type Loaded = { world: CampaignWorld; planet: WorldWorkerResult["planet"]; centres: WorldWorkerResult["kingdomCentres"]; ms: number };
+type Loaded = { world: CampaignWorld; planet: WorldWorkerResult["planet"]; centres: WorldWorkerResult["kingdomCentres"]; eligibility: Uint8Array; ms: number };
+const CAMPAIGN_KEY = "aetheryon.campaign";
 
 const button = "frame bg-stone-900/90 px-2.5 py-1.5 font-display text-[11px] tracking-widest hover:text-gold-bright disabled:opacity-40";
 
@@ -29,12 +32,50 @@ export function CampaignView() {
   const [political, setPolitical] = useState(true);
   const [query, setQuery] = useState("");
   const pointer = useRef({ x: 0, y: 0 });
+  const [ready, setReady] = useState(false);
+  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [campaignNote, setCampaignNote] = useState<string | null>(null);
+  const [founding, setFounding] = useState<number | null>(null);
+  const [showEligible, setShowEligible] = useState(false);
+
+  // A campaign begun in this browser is kept on the game server; fetch it with its token.
+  useEffect(() => {
+    if (!data) return;
+    const saved = localStorage.getItem(CAMPAIGN_KEY);
+    if (!saved) return;
+    const { id, token } = JSON.parse(saved) as { id: string; token: string };
+    fetch(`${serverUrl()}/campaign/${id}`, { headers: { "x-campaign-token": token } })
+      .then(async (res) => {
+        const body = (await res.json()) as { ok: boolean; reason?: string; campaign?: { createdAt: string; empire: Campaign["empire"] } };
+        if (body.ok && body.campaign) setCampaign({ id, token, createdAt: body.campaign.createdAt, empire: body.campaign.empire });
+        else {
+          localStorage.removeItem(CAMPAIGN_KEY);
+          setCampaignNote(`Your saved campaign could not be loaded: ${body.reason ?? "unknown reason"}.`);
+        }
+      })
+      .catch(() => setCampaignNote("The game server is not reachable, so your campaign cannot be loaded. Start it with pnpm dev."));
+  }, [data]);
+
+  // The empire's lands in its own colours.
+  useEffect(() => {
+    if (!ready || !campaign) return;
+    rendererRef.current?.setRealm(campaign.empire.territories, EMPIRE_SLOT, parseInt(campaign.empire.identity.colors.primary.slice(1), 16));
+  }, [ready, campaign]);
+
+  // Eligible lands overlay, coloured by how the empire could be founded there.
+  useEffect(() => {
+    const r = rendererRef.current;
+    if (!ready || !r || !data) return;
+    if (!showEligible) return r.setStateOverlay(null);
+    FOUNDING_PATHS.forEach((p, i) => r.setStateColor(ELIGIBLE_CODE + i, PATH_LABEL[p].color));
+    r.setStateOverlay(Uint8Array.from(data.eligibility, (c) => (c ? ELIGIBLE_CODE + c - 1 : 0)));
+  }, [ready, showEligible, data]);
 
   // Generate the planet in a worker.
   useEffect(() => {
     const worker = new Worker(new URL("./world.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (e: MessageEvent<WorldWorkerResult>) => {
-      setData({ world: e.data.world, planet: e.data.planet, centres: e.data.kingdomCentres, ms: e.data.ms });
+      setData({ world: e.data.world, planet: e.data.planet, centres: e.data.kingdomCentres, eligibility: e.data.eligibility, ms: e.data.ms });
       worker.terminate();
     };
     worker.onerror = (e) => setError(e.message || "the world could not be generated");
@@ -75,11 +116,13 @@ export function CampaignView() {
       await renderer.mount(hostRef.current);
       if (cancelled) return renderer.destroy();
       rendererRef.current = renderer;
+      setReady(true);
     })().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
     return () => {
       cancelled = true;
       renderer?.destroy();
       rendererRef.current = null;
+      setReady(false);
     };
   }, [data]);
 
@@ -103,6 +146,10 @@ export function CampaignView() {
     if (!r || !data) return;
     const w = data.world;
     if (s.level === "planet") return r.flyTo(r.getView().cx, w.height / 2, 0.5);
+    if (s.level === "empire") {
+      const seat = campaign ? w.territories[campaign.empire.founding] : undefined;
+      return seat ? r.flyTo(seat.cx, seat.cy, 14) : undefined;
+    }
     if (s.level === "continent") {
       const c = w.continents[s.id]!;
       return r.flyTo(c.cx, c.cy, 0.75);
@@ -124,6 +171,7 @@ export function CampaignView() {
     if (!data) return [];
     const w = data.world;
     const out: { label: string; sel: Selection }[] = [{ label: "Aetheryon", sel: { level: "planet" } }];
+    if (sel.level === "empire" && campaign) return [...out, { label: campaign.empire.identity.name, sel }];
     let territory = -1;
     let province = -1;
     let kingdom = -1;
@@ -140,7 +188,7 @@ export function CampaignView() {
     if (province >= 0) out.push({ label: w.provinces[province]!.name, sel: { level: "province", id: province } });
     if (territory >= 0) out.push({ label: w.territories[territory]!.name, sel: { level: "territory", id: territory } });
     return out;
-  }, [data, sel]);
+  }, [data, sel, campaign]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -232,6 +280,15 @@ export function CampaignView() {
               <button type="button" className={button} onClick={() => go({ level: "planet" })}>
                 PLANET
               </button>
+              {campaign ? (
+                <button type="button" className={`${button} text-gold-bright`} onClick={() => go({ level: "empire" })}>
+                  EMPIRE
+                </button>
+              ) : (
+                <button type="button" className={button} aria-pressed={showEligible} onClick={() => setShowEligible(!showEligible)}>
+                  {showEligible ? "HIDE ELIGIBLE LANDS" : "ELIGIBLE LANDS"}
+                </button>
+              )}
               <button type="button" className={button} aria-label="Zoom in" onClick={() => rendererRef.current?.zoomBy(1.6)}>
                 +
               </button>
@@ -246,7 +303,27 @@ export function CampaignView() {
 
           {/* Right: inspector */}
           <aside className="frame pointer-events-auto absolute top-16 right-2 bottom-2 w-[22rem] max-w-[calc(100vw-1rem)] overflow-y-auto bg-stone-900/92 p-4 backdrop-blur" aria-label="Inspector">
-            <Inspector world={data.world} sel={sel} go={go} />
+            {campaignNote && <p className="mb-3 text-sm text-ember">{campaignNote}</p>}
+            {sel.level === "empire" && campaign ? (
+              <EmpirePanel
+                world={data.world}
+                campaign={campaign}
+                go={(t) => go({ level: "territory", id: t })}
+                onAbandon={() => {
+                  void fetch(`${serverUrl()}/campaign/${campaign.id}`, { method: "DELETE", headers: { "x-campaign-token": campaign.token } }).finally(() => {
+                    localStorage.removeItem(CAMPAIGN_KEY);
+                    window.location.reload();
+                  });
+                }}
+              />
+            ) : (
+              <Inspector
+                world={data.world}
+                sel={sel}
+                go={go}
+                founding={{ empireTerritories: campaign ? campaign.empire.territories : null, empireName: campaign?.empire.identity.name ?? null, onFound: setFounding }}
+              />
+            )}
           </aside>
 
           {/* Bottom left: legend and view */}
@@ -254,7 +331,17 @@ export function CampaignView() {
             <p className="font-display tracking-widest text-bronze">
               {view.mode === "globe" ? "ORBIT · DRAG TO TURN, SCROLL TO DESCEND" : `MAP · ×${view.zoom.toFixed(1)} · DRAG TO PAN`}
             </p>
-            <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+            {showEligible && (
+              <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                {FOUNDING_PATHS.map((p) => (
+                  <li key={p} className="flex items-center gap-1">
+                    <span className="inline-block h-2.5 w-2.5" style={{ background: `#${PATH_LABEL[p].color.toString(16).padStart(6, "0")}` }} />
+                    {PATH_LABEL[p].name}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ul className={`mt-1 flex flex-wrap gap-x-3 gap-y-0.5 ${showEligible ? "hidden" : ""}`}>
               {Object.entries(STATE_COLORS)
                 .filter(([s]) => s !== "integrated" && s !== "vassalized" && s !== "allied" && s !== "occupied")
                 .map(([s, c]) => (
@@ -269,6 +356,23 @@ export function CampaignView() {
             </ul>
             <p className="mt-1 text-parchment-dim">World generated in {(data.ms / 1000).toFixed(1)} s</p>
           </footer>
+
+          {founding !== null && (
+            <FoundingDialog
+              world={data.world}
+              territory={founding}
+              onClose={() => setFounding(null)}
+              onFounded={(c) => {
+                localStorage.setItem(CAMPAIGN_KEY, JSON.stringify({ id: c.id, token: c.token }));
+                setCampaign(c);
+                setFounding(null);
+                setShowEligible(false);
+                setSel({ level: "empire" });
+                const seat = data.world.territories[c.empire.founding]!;
+                rendererRef.current?.flyTo(seat.cx, seat.cy, 14);
+              }}
+            />
+          )}
 
           {hovered && hover && (
             <div className="frame pointer-events-none fixed z-10 bg-stone-900/95 px-2 py-1 text-xs" style={{ left: hover.x + 14, top: hover.y + 14 }}>

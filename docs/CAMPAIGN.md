@@ -6,7 +6,7 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 
 | Topic | Decision |
 | --- | --- |
-| Player role | The player is **Vael'Unar** by name and title. His power, origin, age and allegiances stay unrevealed; Aevyra, the Aevaryn orders and divine narration stay server-only. The name is unsealed in Phase 2, when founding first needs it; until then the secrecy scan still forbids it in browser code. |
+| Player role | The player is **Vael'Unar** by name and title. His name and titles are published as `sovereign` in the public lore (unsealed in Phase 2); his power, origin, age, domain and residence, the people he comes from, their land and their orders stay sealed and server-only. The secrecy scans check exactly those. |
 | "2.5D" | A **top-down camera with depth**: relief shading, shadows, layered roofs and towers, elevation, depth sorting and animation. No isometric or tilted camera, so the top-down art presets stay valid. |
 | Server | **One persistent world per player**, hosted by the game server; AI kingdoms keep running while the player is away. Skirmish and multiplayer matches remain as separate modes. |
 | Phase 1 scope | The living planet: hierarchy, data, navigation. |
@@ -25,7 +25,7 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 ## What is missing (by phase)
 
 1. **Existing world integration** — ✅ this phase: planet hierarchy, territories, settlements, populations, ownership, rulers, planet navigation.
-2. **Founding the empire** — eligible territories with willing supporters (local support, ownership, independence, negotiated permission, political risk), Vael'Unar's empire identity (name, flag, crest, colours, capital, government and policies), unsealing his name in the client.
+2. **Founding the empire** — ✅ eligibility, willing supporters, political risks, the founding dialog and server-verified, persistent campaigns (see below).
 3. **Construction and economy** — opening a territory as a settlement map generated from its persistent data (biome → terrain, existing buildings placed), multiracial building catalogues from the resident subraces, workers and production chains (silver, copper; processing).
 4. **Military and defence** — mixed-race recruitment from resident populations, defending the founding territory against AI invasions, persistent damage.
 5. **Territorial conquest** — invading neighbours on the territory graph, occupation vs integration, preserving captured buildings and peoples, cultural integration unlocking their buildings and units.
@@ -34,6 +34,18 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 8. **Imperial administration** — governors and automation policies per settlement/territory/province, supply logistics for campaigns.
 9. **Planetary conquest** — victory tracking, campaign-scale events.
 10. **Divine systems** — Aevaryn reactions and rare encounters on the planet, extending Phase 10's verified chronicle.
+
+## Founding the empire (Phase 2)
+
+`packages/world-engine/src/founding.ts` holds the rules; the browser previews with them and the server verifies with them.
+
+- **Support** for Vael'Unar in a territory comes from circumstance: who rules it (free, rebellious, contested or integrated), the crown's stability, distance from the throne, the size of the place (great cities stay bound to their crowns), civil war and famine, and each community's own temper (a stable per-territory value). Ancestry never enters it.
+- **Paths**: *settlement* (empty land; 600 supporters arrive with him), *independent* (≥35% support), *rebellion* (rebels invite him; ≥40%), *contested* (≥45%) and *negotiated* (a frontier village or hamlet a stable crown cedes for yearly tribute; never a capital, province seat, military site or interior land). About one territory in five qualifies.
+- **Assessment** for every territory: supporters by people, workers, recruits, political risk (low to severe, with reasons: hostile crowns, superpower or great-army neighbours, nearby garrisons, civil war, unwilling inhabitants), defences, connections and economic potential.
+- **Identity**: name, capital, arms (division, field, charge, tinctures, using the lore's heraldry), banner and trim colours, government (4) and administrative, economic, military and cultural policies. Each choice changes the starting stability, loyalty, appeal to newcomers, treasury, food and recruits, shown before founding.
+- **The empire starts** with the territory's people (supporters are its loyal core), buildings and resources; a negotiated founding owes tribute.
+- **Server**: `POST /campaign` checks the seed and world version, regenerates nothing (the server keeps its planet in memory after the first use), re-runs the founding rules and stores the campaign in `CAMPAIGN_DIR` (default `.data/campaigns`). `GET` and `DELETE /campaign/:id` need the campaign's token (`x-campaign-token`); only its SHA-256 hash is stored. Origins are allow-listed and foundings rate-limited.
+- **Map**: an *eligible lands* overlay coloured by path; the empire's territories painted in its banner colour with its own border.
 
 ## Data model
 

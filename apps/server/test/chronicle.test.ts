@@ -40,7 +40,9 @@ function claimed(index = 4) {
   return s;
 }
 
-const restrictedWords = [aevaryn.race.name, aevaryn.homeland.name, vaelUnar.name, vaelUnar.residence.name, ...divineOrders.map((o) => o.name)];
+// Vael'Unar's name and titles are public since the campaign (the player rules as him); everything
+// else about him and his people stays sealed.
+const restrictedWords = [aevaryn.race.name, aevaryn.homeland.name, aevaryn.language.name, vaelUnar.residence.name, ...divineOrders.map((o) => o.name)];
 
 describe("chronicle narration", () => {
   it("a sanctuary reveals the Aevaryn, its order and the land beyond the maps", () => {

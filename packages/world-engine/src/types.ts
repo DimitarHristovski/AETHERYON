@@ -1,5 +1,11 @@
 /** The established world, as it exists before the player's empire is founded. */
 
+/** Bump whenever generation changes the planet a seed produces (stored campaigns record it). */
+export const WORLD_VERSION = 1;
+
+/** The seed of the one planet campaigns are played on. */
+export const CAMPAIGN_SEED = "aetheryon";
+
 export type WorldConfig = {
   seed: string;
   /** Planet grid (equirectangular; wraps east–west). */

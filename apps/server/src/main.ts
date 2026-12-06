@@ -10,7 +10,8 @@ const origins = (process.env.CORS_ORIGINS ?? "http://localhost:3000").split(",")
 const dir = resolve(process.env.GAME_SAVE_DIR ?? ".data/rooms");
 
 const auditFile = resolve(process.env.CHRONICLE_AUDIT_FILE ?? ".data/audit/chronicle.log");
-const server = new GameServer({ port, origins, store: new FileRoomStore(dir, log), log, auditFile });
+const campaignDir = resolve(process.env.CAMPAIGN_DIR ?? ".data/campaigns");
+const server = new GameServer({ port, origins, store: new FileRoomStore(dir, log), log, auditFile, campaignDir });
 const actual = await server.listen();
 log(`Aetheryon game server on :${actual} (origins: ${origins.join(", ")}; saves: ${dir})`);
 

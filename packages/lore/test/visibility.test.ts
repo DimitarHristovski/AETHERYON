@@ -4,6 +4,7 @@ import { aevaryn, aevarynVisual, divineOrders, vaelUnar } from "../src/restricte
 import { visualFiles } from "../src/visual-index";
 
 const publicDump = JSON.stringify({
+  sovereign: publicLore.sovereign,
   races: publicLore.races,
   languages: publicLore.languages,
   continents: publicLore.continents,
@@ -17,8 +18,7 @@ describe("restricted divine lore", () => {
       "Aevaryn",
       "Aevareth",
       "Elar'Aevon",
-      "Vael'Unar",
-      "Silent Dominion",
+      vaelUnar.residence.name,
       ...divineOrders.map((o) => o.name),
     ]) {
       expect(publicDump).not.toContain(secret);
@@ -40,6 +40,18 @@ describe("restricted divine lore", () => {
     expect(vaelUnar.gameplay.recruitableAsCompanion).toBe(false);
     expect(vaelUnar.gameplay.showPowerLevel).toBe(false);
     expect(vaelUnar.visibility).toBe("sealed");
+  });
+});
+
+describe("the player's sovereign", () => {
+  it("publishes only his name and titles, matching the sealed record", () => {
+    expect(publicLore.sovereign.name).toBe(vaelUnar.name);
+    expect([...publicLore.sovereign.titles]).toEqual(vaelUnar.titles);
+    expect(Object.keys(publicLore.sovereign).sort()).toEqual(["description", "epithet", "name", "titles"]);
+    // His people, homeland and residence stay sealed.
+    for (const secret of [aevaryn.race.name, aevaryn.homeland.name, vaelUnar.residence.name, vaelUnar.alignment]) {
+      expect(JSON.stringify(publicLore.sovereign)).not.toContain(secret);
+    }
   });
 });
 

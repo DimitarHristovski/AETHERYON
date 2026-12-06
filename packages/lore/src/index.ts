@@ -110,3 +110,4 @@ export const kingdoms: KingdomWithRace[] = races.flatMap((race) =>
 export const getRace = (s: string) => races.find((r) => r.slug === s);
 export const getRaceByContinent = (s: string) => races.find((r) => r.continent.slug === s);
 export const getKingdom = (s: string) => kingdoms.find((k) => k.slug === s);
+export { sovereign } from "./sovereign";

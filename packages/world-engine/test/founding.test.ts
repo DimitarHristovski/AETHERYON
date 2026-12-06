@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { assessFounding, foundEmpire, generateWorld, suggestIdentity, supportFor, type World } from "../src/index";
+
+const world: World = generateWorld();
+const all = world.territories.map((t) => assessFounding(world, t.id));
+const first = (path: string) => all.find((a) => a.path === path)!;
+
+describe("where the empire may be founded", () => {
+  it("allows every founding path somewhere, but only a minority of the planet", () => {
+    const eligible = all.filter((a) => a.eligible);
+    for (const p of ["settlement", "independent", "rebellion", "contested", "negotiated"]) expect(all.some((a) => a.path === p), p).toBe(true);
+    expect(eligible.length).toBeGreaterThan(500);
+    expect(eligible.length / all.length).toBeLessThan(0.3);
+  });
+
+  it("never allows a royal capital, a province seat ceded by a crown, or a city by negotiation", () => {
+    for (const k of world.kingdoms) expect(all[k.capital.territory]!.eligible).toBe(false);
+    for (const a of all.filter((x) => x.path === "negotiated")) {
+      const t = world.territories[a.territory]!;
+      expect(t.tier).toBeLessThanOrEqual(2);
+      expect(world.provinces[t.province]!.seat).not.toBe(t.id);
+      expect(t.classes.military).toBeNull();
+    }
+  });
+
+  it("explains every decision, and lists supporters, risks, defences and connections", () => {
+    for (const a of all.slice(0, 3000)) {
+      expect(a.reasons.length).toBeGreaterThan(0);
+      expect(a.defences.length).toBeGreaterThan(0);
+      expect(a.connections.length).toBeGreaterThan(0);
+      expect(a.supporterGroups.reduce((s, g) => s + g.count, 0)).toBeGreaterThanOrEqual(a.supporters - a.supporterGroups.length);
+    }
+    expect(first("rebellion").risks.join(" ")).toContain("rebels");
+    expect(first("negotiated").risks.join(" ")).toContain("tribute");
+    // Empty land: supporters arrive with him.
+    expect(first("settlement").supporters).toBeGreaterThan(0);
+  });
+
+  it("does not decide support by ancestry", () => {
+    // Two territories alike in every circumstance but people get the same base support; only the
+    // community's temper (a per-territory seed) separates them, never a race.
+    const t = world.territories.find((x) => x.population > 1000 && x.ownership.state === "integrated")!;
+    const swapped = { ...t, groups: t.groups.map((g) => ({ ...g, race: "orcs", subrace: "Green Orcs", kingdom: "grom-kar" })) };
+    expect(supportFor(world, swapped)).toBe(supportFor(world, t));
+  });
+});
+
+describe("founding the empire", () => {
+  it("starts with the territory's people, buildings and resources, shaped by the chosen policies", () => {
+    const a = first("independent");
+    const id = suggestIdentity(world, a.territory);
+    const calm = foundEmpire(world, a.territory, { ...id, government: "divine-autocracy", policies: { ...id.policies, cultural: "imperial-unity" } });
+    const open = foundEmpire(world, a.territory, { ...id, government: "council-of-peoples", policies: { ...id.policies, cultural: "pluralism" } });
+    expect(calm.ok && open.ok).toBe(true);
+    if (!calm.ok || !open.ok) return;
+    const t = world.territories[a.territory]!;
+    expect(calm.empire.population).toBe(t.population);
+    expect(calm.empire.buildings).toEqual(t.buildings);
+    expect(calm.empire.territories).toEqual([t.id]);
+    expect(calm.empire.stability).toBeGreaterThan(open.empire.stability);
+    expect(open.empire.loyalty).toBeGreaterThan(calm.empire.loyalty);
+    expect(open.empire.appeal).toBeGreaterThan(calm.empire.appeal);
+    // A levy raises more recruits than a defensive doctrine.
+    const levy = foundEmpire(world, a.territory, { ...id, policies: { ...id.policies, military: "levy" } });
+    expect(levy.ok && levy.empire.recruits).toBeGreaterThan(calm.empire.recruits);
+  });
+
+  it("owes tribute only when a crown ceded the land", () => {
+    const n = first("negotiated");
+    const r = foundEmpire(world, n.territory, suggestIdentity(world, n.territory));
+    expect(r.ok && r.empire.tribute).toBeGreaterThan(0);
+    const s = first("settlement");
+    const q = foundEmpire(world, s.territory, suggestIdentity(world, s.territory));
+    expect(q.ok && q.empire.tribute).toBe(0);
+  });
+
+  it("refuses ineligible land and invalid identities, with reasons", () => {
+    const capital = world.kingdoms[3]!.capital.territory;
+    expect(foundEmpire(world, capital, suggestIdentity(world, capital))).toMatchObject({ ok: false, reasons: [expect.stringContaining("capital")] });
+    const t = first("settlement").territory;
+    const bad = foundEmpire(world, t, { ...suggestIdentity(world, t), name: "", colors: { primary: "purple", secondary: "#000000" } });
+    expect(bad.ok).toBe(false);
+    expect(foundEmpire(world, 999_999, suggestIdentity(world, t))).toMatchObject({ ok: false });
+  });
+});

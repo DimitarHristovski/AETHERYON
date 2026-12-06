@@ -4,8 +4,12 @@ import { ecosystemFor } from "@aetheryon/game-config";
 import { SETTLEMENT_TIERS, type Territory } from "@aetheryon/world-engine";
 import type { CampaignWorld } from "./world.worker";
 import { biomeName, count, pct, STATE_LABEL, tierName } from "./format";
+import { FoundingCard } from "./Founding";
 
-export type Selection = { level: "planet" } | { level: "continent" | "kingdom" | "province" | "territory"; id: number };
+export type Selection = { level: "planet" } | { level: "empire" } | { level: "continent" | "kingdom" | "province" | "territory"; id: number };
+
+/** Founding context for territory panels. */
+export type FoundingContext = { empireTerritories: number[] | null; empireName: string | null; onFound: (territory: number) => void };
 
 type Nav = (s: Selection) => void;
 
@@ -28,12 +32,12 @@ function Link({ onClick, children }: { onClick: () => void; children: React.Reac
   );
 }
 
-export function Inspector({ world, sel, go }: { world: CampaignWorld; sel: Selection; go: Nav }) {
-  if (sel.level === "planet") return <PlanetPanel world={world} go={go} />;
+export function Inspector({ world, sel, go, founding }: { world: CampaignWorld; sel: Selection; go: Nav; founding: FoundingContext }) {
+  if (sel.level === "planet" || sel.level === "empire") return <PlanetPanel world={world} go={go} />;
   if (sel.level === "continent") return <ContinentPanel world={world} id={sel.id} go={go} />;
   if (sel.level === "kingdom") return <KingdomPanel world={world} id={sel.id} go={go} />;
   if (sel.level === "province") return <ProvincePanel world={world} id={sel.id} go={go} />;
-  return <TerritoryPanel world={world} id={sel.id} go={go} />;
+  return <TerritoryPanel world={world} id={sel.id} go={go} founding={founding} />;
 }
 
 function PlanetPanel({ world, go }: { world: CampaignWorld; go: Nav }) {
@@ -191,7 +195,7 @@ function ProvincePanel({ world, id, go }: { world: CampaignWorld; id: number; go
   );
 }
 
-function TerritoryPanel({ world, id, go }: { world: CampaignWorld; id: number; go: Nav }) {
+function TerritoryPanel({ world, id, go, founding }: { world: CampaignWorld; id: number; go: Nav; founding: FoundingContext }) {
   const t: Territory = world.territories[id]!;
   const k = world.kingdoms[t.kingdom]!;
   const p = world.provinces[t.province]!;
@@ -210,6 +214,11 @@ function TerritoryPanel({ world, id, go }: { world: CampaignWorld; id: number; g
           {world.continents[t.continent]!.name} · {t.classes.population} · {biomeName(t.biome)}
         </p>
       </div>
+      {founding.empireTerritories?.includes(t.id) ? (
+        <p className="frame bg-stone-950/60 p-2 text-sm text-gold-bright">Part of {founding.empireName}.</p>
+      ) : founding.empireTerritories === null ? (
+        <FoundingCard world={world} territory={t.id} onFound={() => founding.onFound(t.id)} />
+      ) : null}
       <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1 text-sm">
         <Row k="Status" v={<span className={t.ownership.state === "integrated" ? "" : "text-gold-bright"}>{STATE_LABEL[t.ownership.state]}</span>} />
         <Row k="Sovereign" v={sovereign} />
@@ -276,6 +285,7 @@ function TerritoryPanel({ world, id, go }: { world: CampaignWorld; id: number; g
           <h3 className={H}>Existing buildings</h3>
           <p className="text-sm">
             {Object.entries(t.buildings)
+              .filter(([, n]) => n > 0)
               .map(([b, n]) => `${n.toLocaleString("en-GB")} ${b}`)
               .join(" · ")}
           </p>

@@ -3,6 +3,7 @@
  * second, persists games so they survive a restart, and removes abandoned rooms.
  */
 import { createServer as createHttpServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
+import { CampaignService } from "./campaign";
 import { ChronicleAudit, verifyAndNarrate, type ChronicleRequest } from "./chronicle";
 import { Server, type Socket } from "socket.io";
 import {
@@ -34,6 +35,8 @@ export type GameServerOptions = {
   log?: (msg: string) => void;
   /** Where every revelation is recorded (append-only JSON lines); null disables. */
   auditFile?: string | null;
+  /** Where campaigns are stored; null keeps them in memory (tests). */
+  campaignDir?: string | null;
 };
 
 /** Largest save accepted for verification (long games carry long command logs). */
@@ -52,12 +55,19 @@ export class GameServer {
   private lastSave = 0;
   private readonly log: (msg: string) => void;
   readonly audit: ChronicleAudit;
+  readonly campaigns: CampaignService;
   private chronicleCalls = new Map<string, number[]>();
+  private campaignCalls = new Map<string, number[]>();
 
   constructor(private readonly options: GameServerOptions) {
     this.log = options.log ?? (() => {});
     this.audit = new ChronicleAudit(options.auditFile ?? null);
+    this.campaigns = new CampaignService(options.campaignDir ?? null, this.log);
     this.http = createHttpServer((req, res) => {
+      if (req.url === "/campaign" || req.url?.startsWith("/campaign/")) {
+        void this.handleCampaign(req, res);
+        return;
+      }
       if (req.url === "/chronicle") {
         void this.handleChronicle(req, res);
         return;
@@ -197,6 +207,55 @@ export class GameServer {
     if (!result.ok) return reply(422, result);
     await this.audit.record({ source: "save", kind: result.chronicle.kind, site: result.chronicle.site, player: result.player });
     reply(200, { ok: true, chronicle: result.chronicle });
+  }
+
+  // ───────────── Campaigns ─────────────
+
+  /**
+   * POST /campaign { seed, worldVersion, territory, identity } founds an empire (verified against
+   * the server's own planet); GET and DELETE /campaign/:id with the x-campaign-token header read
+   * or abandon it.
+   */
+  private async handleCampaign(req: IncomingMessage, res: ServerResponse) {
+    const origin = req.headers.origin;
+    const allowed = typeof origin === "string" && this.options.origins.includes(origin);
+    const headers: Record<string, string> = { "content-type": "application/json", vary: "origin" };
+    if (allowed)
+      Object.assign(headers, {
+        "access-control-allow-origin": origin,
+        "access-control-allow-methods": "GET, POST, DELETE",
+        "access-control-allow-headers": "content-type, x-campaign-token",
+      });
+    const reply = (status: number, body: unknown) => {
+      res.writeHead(status, headers);
+      res.end(JSON.stringify(body));
+    };
+    if (req.method === "OPTIONS") return void (res.writeHead(allowed ? 204 : 403, headers), res.end());
+    if (!allowed) return reply(403, { ok: false, reason: "origin not allowed" });
+    const id = req.url!.slice("/campaign/".length);
+    const token = req.headers["x-campaign-token"];
+    try {
+      if (req.method === "POST" && req.url === "/campaign") {
+        const ip = req.socket.remoteAddress ?? "?";
+        const now = Date.now();
+        const calls = (this.campaignCalls.get(ip) ?? []).filter((t) => now - t < 60_000);
+        if (calls.length >= 10) return reply(429, { ok: false, reasons: ["too many foundings; wait a minute"] });
+        calls.push(now);
+        this.campaignCalls.set(ip, calls);
+        const body = JSON.parse(await readBody(req, 64 * 1024)) as Record<string, unknown>;
+        const r = await this.campaigns.found(body ?? {});
+        return reply(r.ok ? 201 : 422, r);
+      }
+      if (typeof token !== "string" || !id) return reply(401, { ok: false, reason: "campaign token required" });
+      if (req.method === "GET") {
+        const r = await this.campaigns.get(id, token);
+        return reply(r.ok ? 200 : r.status, r);
+      }
+      if (req.method === "DELETE") return reply((await this.campaigns.abandon(id, token)) ? 200 : 404, { ok: true });
+      reply(405, { ok: false, reason: "method not allowed" });
+    } catch (e) {
+      reply(400, { ok: false, reasons: [e instanceof Error && e.message === "too large" ? "request too large" : "unreadable request"] });
+    }
   }
 
   // ───────────── Connections ─────────────

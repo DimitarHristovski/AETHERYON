@@ -15,6 +15,7 @@
     "@aetheryon/lore": "workspace:*",
     "@aetheryon/networking": "workspace:*",
     "@aetheryon/simulation": "workspace:*",
+    "@aetheryon/world-engine": "workspace:*",
     "socket.io": "^4.8.4",
     "tsx": "^4.23.15"
   },

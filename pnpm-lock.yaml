@@ -35,6 +35,9 @@ importers:
       '@aetheryon/simulation':
         specifier: workspace:*
         version: link:../../packages/simulation
+      '@aetheryon/world-engine':
+        specifier: workspace:*
+        version: link:../../packages/world-engine
       socket.io:
         specifier: ^4.8.4
         version: 4.8.4
@@ -407,6 +410,9 @@ importers:
       '@aetheryon/map-engine':
         specifier: workspace:*
         version: link:../map-engine
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@aetheryon/tsconfig':
         specifier: workspace:*
