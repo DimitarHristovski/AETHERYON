@@ -158,3 +158,34 @@ describe("conquest on the server", () => {
     expect(((await forged.json()) as { reason: string }).reason).toContain("not joined");
   });
 });
+
+describe("the living world on the server", () => {
+  it("moves the kingdoms on with every season, and while the player is away", async () => {
+    let clock = Date.parse("2026-12-06T12:00:00Z");
+    const timed = new GameServer({ port: 0, origins: [ORIGIN], campaignDir: null, now: () => clock });
+    const base = `http://localhost:${await timed.listen()}`;
+    const req = (method: string, path: string, body?: unknown, token?: string) =>
+      fetch(`${base}${path}`, { method, headers: { origin: ORIGIN, "content-type": "application/json", ...(token ? { "x-campaign-token": token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    try {
+      const territory = pick("independent");
+      const res = await req("POST", "/campaign", { seed: CAMPAIGN_SEED, worldVersion: WORLD_VERSION, territory, identity: suggestIdentity(world, territory) });
+      const { campaign, token } = (await res.json()) as { campaign: { id: string; politics: { season: number; owners: object } }; token: string };
+      expect(campaign.politics).toMatchObject({ season: 0, owners: {} });
+
+      // Ending a season moves the world too.
+      const s1 = (await (await req("POST", `/campaign/${campaign.id}/act`, { type: "season" }, token)).json()) as { campaign: { politics: { season: number; trade: unknown[] } } };
+      expect(s1.campaign.politics.season).toBe(1);
+      expect(s1.campaign.politics.trade.length).toBeGreaterThan(0);
+
+      // Three hours away: three seasons pass in the world, none in the empire.
+      clock += 3 * 60 * 60 * 1000 + 1000;
+      const back = (await (await req("GET", `/campaign/${campaign.id}`, undefined, token)).json()) as { campaign: { politics: { season: number }; empire: EmpireState } };
+      expect(back.campaign.politics.season).toBe(4);
+      expect(back.campaign.empire.realm!.season).toBe(1);
+      // And no more on the next look in the same hour.
+      expect(((await (await req("GET", `/campaign/${campaign.id}`, undefined, token)).json()) as { campaign: { politics: { season: number } } }).campaign.politics.season).toBe(4);
+    } finally {
+      await timed.close();
+    }
+  });
+});

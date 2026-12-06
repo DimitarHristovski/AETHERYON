@@ -42,6 +42,8 @@ export type PlanetLabel = { text: string; x: number; y: number; level: "continen
 export type PlanetMarker = { x: number; y: number; tier: number; royal: boolean; minZoom: number; name: string };
 
 export type PlanetView = { cx: number; cy: number; zoom: number };
+/** A line between two places on the planet: a trade route (weight 0–1) or a war. */
+export type PlanetLink = { ax: number; ay: number; bx: number; by: number; kind: "trade" | "war"; weight: number };
 export type PlanetSelection = { territory: number; province: number; kingdom: number };
 
 export type PlanetCallbacks = {
@@ -411,6 +413,9 @@ export class PlanetRenderer {
   private markerLayer = new Container();
   private labelPool: Text[] = [];
   private markerGfx = new Graphics();
+  private linkGfx = new Graphics();
+  private links: readonly PlanetLink[] = [];
+  private linksVisible = true;
   private view: PlanetView;
   private target: PlanetView | null = null;
   private selection: PlanetSelection = { territory: -1, province: -1, kingdom: -1 };
@@ -474,7 +479,7 @@ export class PlanetRenderer {
     this.mesh = new Mesh({ geometry: this.quad(1, 1), shader: this.shader });
     this.app.stage.addChild(this.skyLayer, this.mesh, this.skyNames, this.markerLayer, this.labelLayer);
     this.setupSky();
-    this.markerLayer.addChild(this.markerGfx);
+    this.markerLayer.addChild(this.linkGfx, this.markerGfx);
     this.bindInput();
     this.app.ticker.add((t) => this.frame(t.elapsedMS));
   }
@@ -732,6 +737,34 @@ export class PlanetRenderer {
     this.skyLayer.alpha = 0.85 + 0.15 * Math.sin(t * 0.7);
   }
 
+  private drawLinks(sw: number, sh: number) {
+    const g = this.linkGfx;
+    g.clear();
+    if (!this.linksVisible) return;
+    const W = this.data.width;
+    for (const l of this.links) {
+      const a = this.project(l.ax, l.ay);
+      // Take the short way round the planet.
+      let bx = l.bx;
+      if (bx - l.ax > W / 2) bx -= W;
+      if (l.ax - bx > W / 2) bx += W;
+      const b = this.project(bx, l.by);
+      if (!a || !b) continue;
+      if (Math.max(a.x, b.x) < -50 || Math.min(a.x, b.x) > sw + 50 || Math.max(a.y, b.y) < -50 || Math.min(a.y, b.y) > sh + 50) continue;
+      // On the flat map the two ends may wrap to opposite edges: skip rather than draw across the world.
+      if (this.mode === "map" && Math.abs(a.x - b.x) > (W * this.view.zoom) / 2) continue;
+      if (l.kind === "war") {
+        g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 3, color: 0xc0392b, alpha: 0.85 });
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        g.circle(mx, my, 6).fill({ color: 0x2a0d0a, alpha: 0.9 }).stroke({ width: 1.5, color: 0xe74c3c });
+        g.moveTo(mx - 3, my - 3).lineTo(mx + 3, my + 3).moveTo(mx + 3, my - 3).lineTo(mx - 3, my + 3).stroke({ width: 1.5, color: 0xf5d6a0 });
+      } else {
+        g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 1 + l.weight * 2.5, color: 0xe8c66a, alpha: 0.35 + l.weight * 0.4 });
+      }
+    }
+  }
+
   private emitView() {
     this.callbacks.onView?.({ ...this.view, mode: this.mode });
   }
@@ -770,6 +803,7 @@ export class PlanetRenderer {
     }
     for (let i = used; i < this.labelPool.length; i++) this.labelPool[i]!.visible = false;
 
+    this.drawLinks(sw, sh);
     const g = this.markerGfx;
     g.clear();
     for (const m of this.data.markers) {
@@ -912,6 +946,32 @@ export class PlanetRenderer {
       realm[i * 4 + 2] = codes ? (t === 0xffff ? 0 : codes[t]!) : this.baseStates![i]!;
     }
     this.realmSource?.update();
+  }
+
+  /**
+   * Repaints territories whose kingdom changed in the campaign's wars (`kingdom` −1: its own people),
+   * with an ownership-state code (row 1 of the palette), and restores every other territory to how
+   * it was generated. Call before `setRealm`, which paints the player's empire on top.
+   */
+  setOwners(changes: readonly { territory: number; kingdom: number; state: number }[]) {
+    const cells = this.territoryOfCells();
+    const realm = this.realmBuffer();
+    const byTerritory = new Map(changes.map((c) => [c.territory, c]));
+    for (let i = 0; i < cells.length; i++) {
+      const c = byTerritory.get(cells[i]!);
+      const kingdom = c ? (c.kingdom >= 0 ? c.kingdom : this.originalKingdom![i]!) : this.originalKingdom![i]!;
+      const state = c ? c.state : this.originalStates![i]!;
+      realm[i * 4] = kingdom;
+      realm[i * 4 + 2] = this.baseStates![i] = state;
+    }
+    this.realmSource?.update();
+  }
+
+  /** Trade routes (gold) and wars (red) drawn between kingdoms, in planet cell coordinates. */
+  setLinks(links: readonly PlanetLink[], visible = true) {
+    this.links = links;
+    this.linksVisible = visible;
+    this.labelsDirty = true;
   }
 
   /** Paints territories as one realm (palette slot `slot`, row 0) in `color`, e.g. the player's empire. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { assessInvasion, frontier, seasonForecast, SOLDIER_COST, type EmpireState, type HoldingPolicy, type World } from "@aetheryon/world-engine";
+import { assessInvasion, frontier, seasonForecast, SOLDIER_COST, type EmpireState, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
 import { count, pct } from "./format";
 import type { CampaignWorld } from "./world.worker";
 
@@ -19,12 +19,12 @@ const POLICY_TEXT: Record<HoldingPolicy, { name: string; detail: string }> = {
 };
 
 /** Odds and stakes of invading a territory on the empire's frontier. */
-export function InvasionCard({ world, empire, territory, act }: { world: CampaignWorld; empire: EmpireState; territory: number; act: Act }) {
+export function InvasionCard({ world, empire, politics, territory, act }: { world: CampaignWorld; empire: EmpireState; politics?: WorldState; territory: number; act: Act }) {
   const [policy, setPolicy] = useState<HoldingPolicy>("integrate");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   if (!empire.realm || !frontier(asWorld(world), empire).includes(territory)) return null;
-  const a = assessInvasion(asWorld(world), empire, territory);
+  const a = assessInvasion(asWorld(world), empire, territory, politics);
   const tone = a.odds >= 0.75 ? "text-[#9fd49a]" : a.odds >= 0.45 ? "text-gold-bright" : "text-ember";
   return (
     <section className="frame space-y-2 bg-stone-950/60 p-3" aria-label="Invasion">
@@ -138,7 +138,7 @@ function Meter({ label, value, tone }: { label: string; value: number; tone: str
 }
 
 /** The empire's army, seasons, wars, conquests and chronicle. */
-export function RealmPanel({ world, empire, act, go }: { world: CampaignWorld; empire: EmpireState; act: Act; go: (territory: number) => void }) {
+export function RealmPanel({ world, empire, politics, act, go }: { world: CampaignWorld; empire: EmpireState; politics?: WorldState; act: Act; go: (territory: number) => void }) {
   const [busy, setBusy] = useState(false);
   const [hire, setHire] = useState(10);
   const [note, setNote] = useState<string | null>(null);
@@ -185,6 +185,7 @@ export function RealmPanel({ world, empire, act, go }: { world: CampaignWorld; e
         {busy ? "…" : `END SEASON ${realm.season + 1}`}
       </button>
       {note && <p className="text-xs text-ember">{note}</p>}
+      {politics && <p className="text-xs text-parchment-dim">The world has lived {politics.season} seasons{politics.wars.length ? `; ${politics.wars.length} wars rage between the kingdoms` : ""}.</p>}
       {realm.wars.length > 0 && (
         <p className="text-xs">
           <span className="text-ember">At war with</span> {realm.wars.map(kingdomName).join(", ")}

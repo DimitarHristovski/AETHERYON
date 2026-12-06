@@ -14,6 +14,7 @@ import {
   type EmpireIdentity,
   type EmpireState,
   type World,
+  type WorldState,
 } from "@aetheryon/world-engine";
 import type { SettlementSummary } from "@aetheryon/simulation";
 import { Heraldry } from "@/components/Heraldry";
@@ -24,7 +25,7 @@ import { RealmPanel, type Act } from "./Conquest";
 import type { CampaignWorld } from "./world.worker";
 
 /** `origin` is the empire as founded: the capital's settlement is always raised from it. */
-export type Campaign = { id: string; token: string; createdAt: string; empire: EmpireState; origin?: EmpireState; capital?: SettlementSummary };
+export type Campaign = { id: string; token: string; createdAt: string; empire: EmpireState; origin?: EmpireState; capital?: SettlementSummary; politics?: WorldState };
 
 const H = "font-display text-[11px] tracking-widest text-bronze uppercase";
 const field = "frame w-full rounded-none bg-stone-900 px-2 py-1.5 text-sm text-parchment focus-visible:outline focus-visible:outline-gold";
@@ -150,8 +151,8 @@ export function FoundingDialog({ world, territory, onClose, onFounded }: { world
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ seed: CAMPAIGN_SEED, worldVersion: WORLD_VERSION, territory, identity: id }),
       });
-      const body = (await res.json()) as { ok: boolean; reasons?: string[]; token?: string; campaign?: { id: string; createdAt: string; empire: EmpireState; origin?: EmpireState } };
-      if (body.ok && body.token && body.campaign) onFounded({ id: body.campaign.id, token: body.token, createdAt: body.campaign.createdAt, empire: body.campaign.empire, origin: body.campaign.origin });
+      const body = (await res.json()) as { ok: boolean; reasons?: string[]; token?: string; campaign?: { id: string; createdAt: string; empire: EmpireState; origin?: EmpireState; politics?: WorldState } };
+      if (body.ok && body.token && body.campaign) onFounded({ id: body.campaign.id, token: body.token, createdAt: body.campaign.createdAt, empire: body.campaign.empire, origin: body.campaign.origin, politics: body.campaign.politics });
       else setProblems(body.reasons ?? ["the server refused the founding"]);
     } catch {
       setProblems(["The game server is not reachable, and the world's campaigns are kept there. Start it with pnpm dev."]);
@@ -374,7 +375,7 @@ export function EmpirePanel({
         <dd>{e.territories.length}</dd>
       </dl>
       <CapitalStatus world={world} campaign={campaign} onEnter={onEnter} onRaiseAnew={onRaiseAnew} />
-      <RealmPanel world={world} empire={e} act={act} go={go} />
+      <RealmPanel world={world} empire={e} politics={campaign.politics} act={act} go={go} />
       <EmpireStats empire={e} />
       <div>
         <h3 className={H}>Peoples of the empire</h3>

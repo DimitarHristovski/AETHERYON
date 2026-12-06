@@ -9,7 +9,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inspectSave, SaveLoader, settlementSummary, stableJson, type SaveGame, type SettlementSummary } from "@aetheryon/simulation";
 import { hashString } from "@aetheryon/game-engine";
-import { advanceSeason, CAMPAIGN_SEED, foundEmpire, generateWorld, invade, raiseTroops, setHoldingPolicy, settlementPlan, WORLD_VERSION, type EmpireState, type HoldingPolicy, type World } from "@aetheryon/world-engine";
+import { advanceSeason, advanceWorld, CAMPAIGN_SEED, foundEmpire, generateWorld, initialWorldState, invade, raiseTroops, setHoldingPolicy, settlementPlan, WORLD_VERSION, type EmpireState, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
 
 export type CampaignRecord = {
   format: "aetheryon-campaign";
@@ -26,6 +26,10 @@ export type CampaignRecord = {
   origin?: EmpireState;
   /** Secret salt of the campaign's dice (never sent to the browser). */
   salt?: string;
+  /** The kingdoms of the planet as they stand in this campaign (Phase 6). */
+  politics?: WorldState;
+  /** When the world last moved on (ISO time): it keeps living while the player is away. */
+  worldAdvancedAt?: string;
   /** The capital as of its last verified save (absent until first saved). */
   capital?: SettlementSummary;
 };
@@ -33,6 +37,10 @@ export type CampaignRecord = {
 export type PublicCampaign = Omit<CampaignRecord, "tokenHash" | "format" | "salt">;
 
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** While the player is away, the kingdoms live a season every hour, up to a day and a half's worth. */
+export const WORLD_SEASON_MS = 60 * 60 * 1000;
+const MAX_CATCH_UP = 36;
 const ID = /^[0-9a-f-]{36}$/;
 
 export class CampaignService {
@@ -41,7 +49,34 @@ export class CampaignService {
   constructor(
     private readonly dir: string | null,
     private readonly log: (msg: string) => void = () => {},
+    /** The clock (tests move it on). */
+    private readonly now: () => number = Date.now,
   ) {}
+
+  private dice(record: CampaignRecord) {
+    const salt = (record.salt ??= randomBytes(16).toString("hex"));
+    return (key: string) => (hashString(`${salt}/${key}`) % 1_000_003) / 1_000_003;
+  }
+
+  /** The world lived on while the player was away: one season per hour since it last moved. */
+  private catchUp(record: CampaignRecord): boolean {
+    const world = this.planet();
+    let changed = false;
+    if (!record.politics) {
+      record.politics = initialWorldState(world);
+      record.worldAdvancedAt = new Date(this.now()).toISOString();
+      changed = true;
+    }
+    const since = this.now() - Date.parse(record.worldAdvancedAt ?? new Date(this.now()).toISOString());
+    const seasons = Math.min(MAX_CATCH_UP, Math.floor(since / WORLD_SEASON_MS));
+    if (seasons > 0) {
+      const roll = this.dice(record);
+      for (let i = 0; i < seasons; i++) record.politics = advanceWorld(world, record.politics, roll, record.empire.territories);
+      record.worldAdvancedAt = new Date(this.now()).toISOString();
+      changed = true;
+    }
+    return changed;
+  }
 
   /** The campaign planet, generated on first use (a few seconds) and kept in memory. */
   planet(): World {
@@ -73,6 +108,8 @@ export class CampaignService {
       empire: result.empire,
       origin: result.empire,
       salt: randomBytes(16).toString("hex"),
+      politics: initialWorldState(this.planet()),
+      worldAdvancedAt: new Date(this.now()).toISOString(),
     };
     await this.save(record);
     this.log(`campaign ${record.id}: "${record.empire.identity.name}" founded in territory ${territory} (${record.empire.path})`);
@@ -83,6 +120,7 @@ export class CampaignService {
     const record = await this.load(id);
     if (!record || record.tokenHash !== hash(token)) return { ok: false, status: 404, reason: "no such campaign" };
     if (record.worldVersion !== WORLD_VERSION) return { ok: false, status: 409, reason: "this campaign was made for an older world" };
+    if (this.catchUp(record)) await this.save(record);
     return { ok: true, campaign: publicView(record) };
   }
 
@@ -135,13 +173,14 @@ export class CampaignService {
     const world = this.planet();
     const empire = record.empire;
     if (!empire.realm) return { ok: false, status: 409, reason: "this campaign predates conquest" };
-    const salt = (record.salt ??= randomBytes(16).toString("hex"));
-    const roll = (key: string) => (hashString(`${salt}/${key}`) % 1_000_003) / 1_000_003;
+    this.catchUp(record);
+    const politics = record.politics!;
+    const roll = this.dice(record);
     const policy = (action.policy === "garrison" ? "garrison" : "integrate") as HoldingPolicy;
     let result: { ok: true; empire: EmpireState; text?: string; victory?: boolean } | { ok: false; reasons: string[] };
     switch (action.type) {
       case "invade":
-        result = invade(world, empire, Number(action.territory), policy, roll);
+        result = invade(world, empire, Number(action.territory), policy, roll, politics);
         break;
       case "policy":
         result = setHoldingPolicy(empire, Number(action.territory), action.policy as HoldingPolicy);
@@ -149,9 +188,14 @@ export class CampaignService {
       case "troops":
         result = raiseTroops(empire, Number(action.count));
         break;
-      case "season":
-        result = { ok: true, empire: advanceSeason(world, empire, roll) };
+      case "season": {
+        // The empire's season, then the world's: the kingdoms trade, march and make peace.
+        const next = advanceSeason(world, empire, roll, politics);
+        record.politics = advanceWorld(world, politics, roll, next.territories);
+        record.worldAdvancedAt = new Date(this.now()).toISOString();
+        result = { ok: true, empire: next };
         break;
+      }
       default:
         return { ok: false, status: 400, reason: "unknown action" };
     }

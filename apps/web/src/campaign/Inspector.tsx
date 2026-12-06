@@ -2,7 +2,8 @@
 
 import { ecosystemFor } from "@aetheryon/game-config";
 import { heavens } from "@aetheryon/lore/heavens";
-import { SETTLEMENT_TIERS, type EmpireState, type Territory } from "@aetheryon/world-engine";
+import { SETTLEMENT_TIERS, type EmpireState, type Territory, type WorldState } from "@aetheryon/world-engine";
+import { KingdomAffairs, TerritoryHolder, WorldAffairs } from "./Politics";
 import { HoldingCard, InvasionCard, type Act } from "./Conquest";
 import type { CampaignWorld } from "./world.worker";
 import { biomeName, count, pct, STATE_LABEL, tierName } from "./format";
@@ -11,7 +12,7 @@ import { FoundingCard } from "./Founding";
 export type Selection = { level: "planet" } | { level: "empire" } | { level: "continent" | "kingdom" | "province" | "territory"; id: number };
 
 /** Founding context for territory panels. */
-export type FoundingContext = { empireTerritories: number[] | null; empireName: string | null; onFound: (territory: number) => void; empire: EmpireState | null; act: Act };
+export type FoundingContext = { empireTerritories: number[] | null; empireName: string | null; onFound: (territory: number) => void; empire: EmpireState | null; act: Act; politics: WorldState | null };
 
 type Nav = (s: Selection) => void;
 
@@ -35,9 +36,9 @@ function Link({ onClick, children }: { onClick: () => void; children: React.Reac
 }
 
 export function Inspector({ world, sel, go, founding }: { world: CampaignWorld; sel: Selection; go: Nav; founding: FoundingContext }) {
-  if (sel.level === "planet" || sel.level === "empire") return <PlanetPanel world={world} go={go} />;
+  if (sel.level === "planet" || sel.level === "empire") return <PlanetPanel world={world} go={go} politics={founding.politics} />;
   if (sel.level === "continent") return <ContinentPanel world={world} id={sel.id} go={go} />;
-  if (sel.level === "kingdom") return <KingdomPanel world={world} id={sel.id} go={go} />;
+  if (sel.level === "kingdom") return <KingdomPanel world={world} id={sel.id} go={go} politics={founding.politics} />;
   if (sel.level === "province") return <ProvincePanel world={world} id={sel.id} go={go} />;
   return <TerritoryPanel world={world} id={sel.id} go={go} founding={founding} />;
 }
@@ -71,7 +72,7 @@ function Heavens() {
   );
 }
 
-function PlanetPanel({ world, go }: { world: CampaignWorld; go: Nav }) {
+function PlanetPanel({ world, go, politics }: { world: CampaignWorld; go: Nav; politics: WorldState | null }) {
   const s = world.totals.settlements;
   const circumference = world.width * world.totals.kmPerCell;
   const km = (v: number) => `${Math.round(v).toLocaleString("en-GB")} km`;
@@ -109,6 +110,7 @@ function PlanetPanel({ world, go }: { world: CampaignWorld; go: Nav }) {
             ))}
         </ul>
       </div>
+      {politics && <WorldAffairs world={world} politics={politics} goKingdom={(k) => go({ level: "kingdom", id: k })} goTerritory={(t) => go({ level: "territory", id: t })} />}
       <Heavens />
       <div>
         <h3 className={H}>Continents</h3>
@@ -155,7 +157,7 @@ function ContinentPanel({ world, id, go }: { world: CampaignWorld; id: number; g
   );
 }
 
-function KingdomPanel({ world, id, go }: { world: CampaignWorld; id: number; go: Nav }) {
+function KingdomPanel({ world, id, go, politics }: { world: CampaignWorld; id: number; go: Nav; politics: WorldState | null }) {
   const k = world.kingdoms[id]!;
   const capital = world.territories[k.capital.territory]!;
   const provinces = k.provinces.map((p) => world.provinces[p]!).sort((a, b) => b.population - a.population);
@@ -190,6 +192,7 @@ function KingdomPanel({ world, id, go }: { world: CampaignWorld; id: number; go:
         <Row k="Age reached" v={["", "I", "II", "III", "IV", "V"][k.age]} />
         <Row k="Territories" v={`${k.territories} in ${k.provinces.length} provinces`} />
       </dl>
+      {politics && <KingdomAffairs world={world} politics={politics} kingdom={id} goKingdom={(x) => go({ level: "kingdom", id: x })} />}
       <div>
         <h3 className={H}>Provinces</h3>
         <ul className="mt-1 max-h-48 space-y-0.5 overflow-y-auto text-sm">
@@ -263,8 +266,9 @@ function TerritoryPanel({ world, id, go, founding }: { world: CampaignWorld; id:
       ) : founding.empireTerritories === null ? (
         <FoundingCard world={world} territory={t.id} onFound={() => founding.onFound(t.id)} />
       ) : founding.empire ? (
-        <InvasionCard key={t.id} world={world} empire={founding.empire} territory={t.id} act={founding.act} />
+        <InvasionCard key={t.id} world={world} empire={founding.empire} politics={founding.politics ?? undefined} territory={t.id} act={founding.act} />
       ) : null}
+      {founding.politics && !founding.empireTerritories?.includes(t.id) && <TerritoryHolder world={world} politics={founding.politics} territory={t.id} goKingdom={(x) => go({ level: "kingdom", id: x })} />}
       <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1 text-sm">
         <Row k="Status" v={<span className={t.ownership.state === "integrated" ? "" : "text-gold-bright"}>{STATE_LABEL[t.ownership.state]}</span>} />
         <Row k="Sovereign" v={sovereign} />

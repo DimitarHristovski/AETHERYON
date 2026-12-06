@@ -10,6 +10,7 @@
  */
 import { getCivilization } from "@aetheryon/game-config";
 import type { EmpireState } from "./founding";
+import { armyOf, controllerOf, type WorldState } from "./politics";
 import type { Territory, World } from "./types";
 
 export type HoldingPolicy = "garrison" | "integrate";
@@ -115,16 +116,17 @@ export function frontier(world: World, empire: EmpireState): number[] {
 }
 
 /** Who holds a territory, and with what. */
-function defence(world: World, t: Territory) {
+function defence(world: World, t: Territory, politics?: WorldState) {
   const k = world.kingdoms[t.kingdom]!;
-  const state = t.ownership.state;
-  const crownIndex = state === "contested" ? t.ownership.controller : state === "integrated" || state === "occupied" || state === "vassalized" || state === "allied" ? t.kingdom : -1;
+  // Whoever holds it now: borders move as the kingdoms fight (Phase 6).
+  const crownIndex = controllerOf(world, politics, t.id);
+  const state = crownIndex < 0 && politics?.owners[t.id] === -1 ? "rebellious" : t.ownership.state;
   const crown = crownIndex >= 0 ? world.kingdoms[crownIndex]! : null;
   // Local fighters: the garrison and a tenth of those who could be called to arms.
   let defenders = t.garrison + t.recruits * 0.1;
   if (crown) {
     // A crown sends part of its standing army; the throne's own land is defended in strength.
-    defenders += crown.army.standing * 0.0005;
+    defenders += armyOf(world, politics, crown.index) * 0.0005;
     if (t.id === crown.capital.territory) defenders *= 3;
   } else if (state === "rebellious") defenders *= 0.8;
   if (world.provinces[t.province]!.seat === t.id) defenders *= 1.4;
@@ -145,7 +147,7 @@ function armyQuality(empire: EmpireState) {
 }
 
 /** Odds and stakes of sending the whole field army against territory `target`. */
-export function assessInvasion(world: World, empire: EmpireState, target: number): InvasionAssessment {
+export function assessInvasion(world: World, empire: EmpireState, target: number, politics?: WorldState): InvasionAssessment {
   const realm = realmOf(empire);
   const t = world.territories[target];
   const reasons: string[] = [];
@@ -162,7 +164,7 @@ export function assessInvasion(world: World, empire: EmpireState, target: number
     preserved: { population: 0, buildings: 0, peoples: [] },
   };
   if (!t) return (reasons.push("unknown territory"), empty);
-  const d = defence(world, t);
+  const d = defence(world, t, politics);
   const attack = realm.army * armyQuality(empire);
   const defend = d.defenders * d.quality;
   const ratio = attack / (defend + 1);
@@ -204,8 +206,9 @@ export function invade(
   target: number,
   policy: HoldingPolicy,
   roll: Roll,
+  politics?: WorldState,
 ): { ok: true; empire: EmpireState; victory: boolean; losses: number; text: string } | { ok: false; reasons: string[] } {
-  const a = assessInvasion(world, empire, target);
+  const a = assessInvasion(world, empire, target, politics);
   if (!a.ok) return { ok: false, reasons: a.reasons };
   const next = structuredClone(empire);
   const realm = realmOf(next);
@@ -272,7 +275,7 @@ export function seasonForecast(empire: EmpireState) {
  * One season passes: taxes and upkeep, recruits, integration of occupied lands, unrest and revolts,
  * and counter-attacks by crowns at war with the empire.
  */
-export function advanceSeason(world: World, empire: EmpireState, roll: Roll): EmpireState {
+export function advanceSeason(world: World, empire: EmpireState, roll: Roll, politics?: WorldState): EmpireState {
   const next = structuredClone(empire);
   const realm = realmOf(next);
   const f = seasonForecast(next);
@@ -327,7 +330,7 @@ export function advanceSeason(world: World, empire: EmpireState, roll: Roll): Em
     // Counter-attack by the crown it was taken from, while at war.
     if (h.from && realm.wars.includes(h.from)) {
       const crown = world.kingdoms.find((k) => k.slug === h.from)!;
-      const strike = crown.army.standing * 0.0004;
+      const strike = armyOf(world, politics, crown.index) * 0.0004;
       const hold = realm.army / Math.max(1, Object.values(realm.holdings).filter((x) => x.status === "occupied").length) + h.population * 0.01;
       const chance = ((strike * strike) / (strike * strike + hold * hold)) * 0.5;
       if (roll(`counter/${season}/${id}`) < chance) {

@@ -29,7 +29,7 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 3. **Construction and economy** — ✅ the capital opens as a settlement generated from its territory, with multiracial building and training and server-kept saves (see below). Still to come: processing chains (silver, copper, goods) and opening further territories.
 4. **Military and defence** — ✅ invasions of the capital by its real enemies, defensive battles with persistent results, spike traps (see below).
 5. **Territorial conquest** — ✅ the field army invades neighbouring territories season by season; conquered land is occupied (people and buildings kept) and either garrisoned or integrated; integration brings its peoples' buildings and units to the empire (see below). Still to come: leading an assault in person on the settlement map.
-6. **Established world simulation** — aggregated kingdom economies, armies and trade routes on the territory graph; AI wars between kingdoms; borders that move.
+6. **Established world simulation** — ✅ aggregated kingdom economies, armies and trade routes on the territory graph; wars between the kingdoms; borders that move; the world lives on while the player is away (see below).
 7. **Large-scale civilization** — demographic groups (ages, professions, health, loyalty, migration), districts for cities, metropolises and megalopolises, multi-district sieges.
 8. **Imperial administration** — governors and automation policies per settlement/territory/province, supply logistics for campaigns.
 9. **Planetary conquest** — victory tracking, campaign-scale events.
@@ -72,6 +72,18 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 - **Unrest and loss**: occupied land grows restless; the army suppresses it in proportion to the occupied people it watches, and a garrison more so. From 60 unrest a territory may revolt each season. Crowns at war try to take back what was theirs, more likely against a thin army.
 - **The capital and new peoples**: the capital's settlement is always raised from the empire as founded (`origin`), so conquests never invalidate its saves. Peoples who join through integration enter the capital with the `adopt-culture` command, and the server accepts a capital save only if every people it adopts has really joined the empire. The command is refused in multiplayer.
 - **The map** paints integrated land in the empire's colour and occupied land in a paler shade with its own border. The empire panel shows the army, the season's forecast, wars, conquests and a chronicle of the last 40 events.
+
+## The living world (Phase 6)
+
+`packages/world-engine/src/politics.ts` holds the rules. Each campaign keeps its own world state (`politics`): only what has changed since generation (who controls each territory that has changed hands, every kingdom's treasury, army, stability and war weariness, the wars, the trade routes and the last 80 events), about 35 KB after 40 seasons. A season of the whole planet takes about 30 ms.
+
+- **Economies**: each kingdom taxes the people it rules now (more when stable), earns from trade and pays its army (0.2 gold per soldier). Recruits refill the army towards its strength at the start, scaled by the people it now rules; an unpaid army melts away and costs stability. Stability settles back towards its original level, less a point a season for each war.
+- **Trade** runs between kingdoms whose territories touch and who are at peace. A route's value grows with both peoples (merchant powers more), and each kingdom keeps its four best routes. War closes trade at once.
+- **War**: a stable, rested kingdom without a war may declare one on a neighbour whose army is at least 30% weaker. Great armies and ancient superpowers are the most ambitious, merchant powers less so, and realms in civil war or famine never. Each season the attacker strikes at up to two of the defender's border territories, weakest first; the odds follow the armies (a² / (a² + d²)), and both sides lose soldiers. The defender may retake the last territory it lost. Taking the defender's royal capital ends the war in capitulation. Wars end in peace at 60 war weariness or after 12 seasons, and the land taken is kept. At most 14 wars burn at once.
+- **Free land and revolts**: kingdoms at peace annex unruled neighbouring land (free, abandoned or in revolt). A kingdom whose stability falls below 25 may lose a territory to its own people.
+- **The player's empire**: the kingdoms never take the empire's land; the empire's own wars are fought by the conquest rules. Invasions, defences and counter-attacks use who holds each territory now and the crowns' current armies, so a frontier that changed hands is defended by its new master.
+- **Time**: the world moves a season whenever the player ends one, and while the player is away it lives a season every hour (up to 36), so the kingdoms keep running when no one is playing. The server rolls every die with the campaign's secret salt.
+- **On the planet**: territories that changed hands are painted in their new kingdom's colour and marked occupied, or marked in revolt; trade routes are drawn as gold lines between the kingdoms' heartlands and wars as red lines (*Trade & wars* toggles them). The planet panel lists the wars, the richest routes and the news; each kingdom's panel shows its treasury, army, stability, war weariness, gains and losses, enemies and trading partners as they stand now.
 
 ## Data model
 

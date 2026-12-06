@@ -10,7 +10,7 @@ import type { Act } from "./Conquest";
 import { EmpirePanel, FoundingDialog, type Campaign } from "./Founding";
 import { SettlementView } from "./Settlement";
 import { Inspector, type Selection } from "./Inspector";
-import { STATE_COLORS } from "./planetData";
+import { STATE_CODES, STATE_COLORS } from "./planetData";
 import type { CampaignWorld, WorldWorkerResult } from "./world.worker";
 
 const WORLD_SEED = "aetheryon";
@@ -41,6 +41,7 @@ export function CampaignView() {
   const [campaignNote, setCampaignNote] = useState<string | null>(null);
   const [founding, setFounding] = useState<number | null>(null);
   const [showEligible, setShowEligible] = useState(false);
+  const [showLinks, setShowLinks] = useState(true);
 
   // A campaign begun in this browser is kept on the game server; fetch it with its token.
   useEffect(() => {
@@ -50,8 +51,8 @@ export function CampaignView() {
     const { id, token } = JSON.parse(saved) as { id: string; token: string };
     fetch(`${serverUrl()}/campaign/${id}`, { headers: { "x-campaign-token": token } })
       .then(async (res) => {
-        const body = (await res.json()) as { ok: boolean; reason?: string; campaign?: { createdAt: string; empire: Campaign["empire"]; origin?: Campaign["origin"]; capital?: Campaign["capital"] } };
-        if (body.ok && body.campaign) setCampaign({ id, token, createdAt: body.campaign.createdAt, empire: body.campaign.empire, origin: body.campaign.origin, capital: body.campaign.capital });
+        const body = (await res.json()) as { ok: boolean; reason?: string; campaign?: { createdAt: string; empire: Campaign["empire"]; origin?: Campaign["origin"]; capital?: Campaign["capital"]; politics?: Campaign["politics"] } };
+        if (body.ok && body.campaign) setCampaign({ id, token, createdAt: body.campaign.createdAt, empire: body.campaign.empire, origin: body.campaign.origin, capital: body.campaign.capital, politics: body.campaign.politics });
         else {
           localStorage.removeItem(CAMPAIGN_KEY);
           setCampaignNote(`Your saved campaign could not be loaded: ${body.reason ?? "unknown reason"}.`);
@@ -64,6 +65,13 @@ export function CampaignView() {
   useEffect(() => {
     const r = rendererRef.current;
     if (!ready || !campaign || !r) return;
+    // Borders the kingdoms' wars have moved, then the empire on top.
+    const politics = campaign.politics;
+    if (politics) {
+      r.setOwners(
+        Object.entries(politics.owners).map(([t, k]) => ({ territory: Number(t), kingdom: k, state: STATE_CODES.indexOf(k >= 0 ? "occupied" : "rebellious") })),
+      );
+    }
     const e = campaign.empire;
     const holdings = e.realm?.holdings ?? {};
     const occupied = e.territories.filter((t) => holdings[t]?.status === "occupied");
@@ -74,13 +82,29 @@ export function CampaignView() {
     r.setRealm(own, EMPIRE_SLOT, primary);
   }, [ready, campaign]);
 
+  // Trade routes and wars between the kingdoms' heartlands.
+  useEffect(() => {
+    const r = rendererRef.current;
+    const politics = campaign?.politics;
+    if (!ready || !r || !data || !politics) return;
+    const at = (k: number) => data.centres[k]!;
+    const top = Math.max(1, ...politics.trade.map((t) => t.value));
+    r.setLinks(
+      [
+        ...politics.trade.map((t) => ({ ax: at(t.a).x, ay: at(t.a).y, bx: at(t.b).x, by: at(t.b).y, kind: "trade" as const, weight: t.value / top })),
+        ...politics.wars.map((w) => ({ ax: at(w.attacker).x, ay: at(w.attacker).y, bx: at(w.defender).x, by: at(w.defender).y, kind: "war" as const, weight: 1 })),
+      ],
+      showLinks,
+    );
+  }, [ready, data, campaign, showLinks]);
+
   /** Sends a campaign action to the game server and takes the empire it returns. */
   const act: Act = async (a) => {
     if (!campaign) return { ok: false, reason: "no campaign" };
     try {
       const res = await fetch(`${serverUrl()}/campaign/${campaign.id}/act`, { method: "POST", headers: { "content-type": "application/json", "x-campaign-token": campaign.token }, body: JSON.stringify(a) });
-      const body = (await res.json()) as { ok: boolean; reason?: string; text?: string; campaign?: { empire: Campaign["empire"] } };
-      if (body.ok && body.campaign) setCampaign((c) => (c ? { ...c, empire: body.campaign!.empire } : c));
+      const body = (await res.json()) as { ok: boolean; reason?: string; text?: string; campaign?: { empire: Campaign["empire"]; politics?: Campaign["politics"] } };
+      if (body.ok && body.campaign) setCampaign((c) => (c ? { ...c, empire: body.campaign!.empire, politics: body.campaign!.politics } : c));
       return { ok: body.ok, reason: body.reason, text: body.text };
     } catch {
       return { ok: false, reason: "the game server is not reachable" };
@@ -331,6 +355,11 @@ export function CampaignView() {
               <button type="button" className={button} aria-label="Zoom out" onClick={() => rendererRef.current?.zoomBy(1 / 1.6)}>
                 −
               </button>
+              {campaign?.politics && (
+                <button type="button" className={button} aria-pressed={showLinks} onClick={() => setShowLinks(!showLinks)} title="Trade routes and wars between the kingdoms">
+                  {showLinks ? "HIDE TRADE & WARS" : "TRADE & WARS"}
+                </button>
+              )}
               <button type="button" className={button} aria-pressed={political} onClick={() => setPolitical(!political)}>
                 {political ? "POLITICAL" : "TERRAIN"}
               </button>
@@ -364,7 +393,7 @@ export function CampaignView() {
                 world={data.world}
                 sel={sel}
                 go={go}
-                founding={{ empireTerritories: campaign ? campaign.empire.territories : null, empireName: campaign?.empire.identity.name ?? null, onFound: setFounding, empire: campaign?.empire ?? null, act }}
+                founding={{ empireTerritories: campaign ? campaign.empire.territories : null, empireName: campaign?.empire.identity.name ?? null, onFound: setFounding, empire: campaign?.empire ?? null, act, politics: campaign?.politics ?? null }}
               />
             )}
           </aside>

@@ -37,6 +37,8 @@ export type GameServerOptions = {
   auditFile?: string | null;
   /** Where campaigns are stored; null keeps them in memory (tests). */
   campaignDir?: string | null;
+  /** The clock campaigns live by (tests move it on). */
+  now?: () => number;
 };
 
 /** Largest save accepted for verification (long games carry long command logs). */
@@ -62,7 +64,7 @@ export class GameServer {
   constructor(private readonly options: GameServerOptions) {
     this.log = options.log ?? (() => {});
     this.audit = new ChronicleAudit(options.auditFile ?? null);
-    this.campaigns = new CampaignService(options.campaignDir ?? null, this.log);
+    this.campaigns = new CampaignService(options.campaignDir ?? null, this.log, options.now);
     this.http = createHttpServer((req, res) => {
       if (req.url === "/campaign" || req.url?.startsWith("/campaign/")) {
         void this.handleCampaign(req, res);
