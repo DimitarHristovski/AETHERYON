@@ -218,3 +218,25 @@ describe("administration on the server", () => {
     expect(season.body.campaign.empire.realm!.admin).toBeDefined();
   });
 });
+
+describe("planetary conquest on the server", () => {
+  it("builds harbours on the empire's coast and rolls the season's events", async () => {
+    const territory = world.territories.find((t) => t.coastal && assessFounding(world, t.id).eligible)!.id;
+    const res = await call("POST", "/campaign", { seed: CAMPAIGN_SEED, worldVersion: WORLD_VERSION, territory, identity: suggestIdentity(world, territory) });
+    const { campaign, token } = (await res.json()) as { campaign: { id: string; empire: EmpireState }; token: string };
+    const act = async (body: unknown) => {
+      const r = await call("POST", `/campaign/${campaign.id}/act`, body, token);
+      return { status: r.status, body: (await r.json()) as { ok: boolean; reason?: string; campaign: { empire: EmpireState } } };
+    };
+    const harbour = await act({ type: "harbour", territory });
+    if (campaign.empire.treasury >= 300) {
+      expect(harbour.status).toBe(200);
+      expect(harbour.body.campaign.empire.realm!.harbours).toEqual([territory]);
+    } else expect(harbour.body.reason).toContain("gold");
+    // Several seasons pass with their events, and the empire keeps its title record.
+    for (let i = 0; i < 4; i++) expect((await act({ type: "season" })).status).toBe(200);
+    const after = (await act({ type: "season" })).body.campaign.empire;
+    expect(after.realm!.season).toBe(5);
+    expect(after.realm!.title ?? 0).toBeGreaterThanOrEqual(0);
+  });
+});

@@ -7,6 +7,7 @@ import { NONE } from "@aetheryon/world-engine";
 import { serverUrl } from "@/game/server";
 import { count, ELIGIBLE_CODE, EMPIRE_SLOT, FOUNDING_PATHS, OCCUPIED_SLOT, PATH_LABEL, STATE_LABEL } from "./format";
 import type { Act } from "./Conquest";
+import { VictoryBanner } from "./Dominion";
 import { EmpirePanel, FoundingDialog, type Campaign } from "./Founding";
 import { SettlementView } from "./Settlement";
 import { Inspector, type Selection } from "./Inspector";
@@ -429,6 +430,7 @@ export function CampaignView() {
             <p className="mt-1 text-parchment-dim">World generated in {(data.ms / 1000).toFixed(1)} s</p>
           </footer>
 
+          {campaign && <VictoryBanner campaignId={campaign.id} empire={campaign.empire} />}
           {founding !== null && (
             <FoundingDialog
               world={data.world}

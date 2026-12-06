@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AUTO_APPOINT_POPULATION, DEPOT_COST, DEPOT_UPKEEP, FOCUS, governorCandidates, seasonForecast, supplyMap, type EmpireState, type Focus, type Governor, type World } from "@aetheryon/world-engine";
+import { AUTO_APPOINT_POPULATION, DEPOT_COST, HARBOUR_COST, HARBOUR_UPKEEP, NAVAL_RANGE, DEPOT_UPKEEP, FOCUS, governorCandidates, seasonForecast, supplyMap, type EmpireState, type Focus, type Governor, type World } from "@aetheryon/world-engine";
 import type { Act, CampaignAction } from "./Conquest";
 import { count } from "./format";
 import type { CampaignWorld } from "./world.worker";
@@ -99,6 +99,14 @@ export function GovernanceCard({ world, empire, territory, act }: { world: Campa
           BUILD A SUPPLY DEPOT ({DEPOT_COST} GOLD)
         </button>
       )}
+      {t.coastal &&
+        (realm.harbours?.includes(territory) ? (
+          <p className="text-xs">A harbour stands here: fleets sail to any coast within {NAVAL_RANGE} steps.</p>
+        ) : (
+          <button type="button" disabled={busy || empire.treasury < HARBOUR_COST} className={action} title={`Fleets reach any coast within ${NAVAL_RANGE} steps; ${HARBOUR_UPKEEP} gold a season to keep`} onClick={() => run({ type: "harbour", territory })}>
+            BUILD A HARBOUR ({HARBOUR_COST} GOLD)
+          </button>
+        ))}
       {error && <p className="text-xs text-ember">{error}</p>}
     </section>
   );
@@ -120,9 +128,9 @@ export function AdministrationPanel({ world, empire, act, go }: { world: Campaig
         <dd className="text-right tabular-nums">
           {governed} of {empire.territories.length} territories · {count(f.salaries)} gold a season
         </dd>
-        <dt className="text-parchment-dim">Supply depots</dt>
+        <dt className="text-parchment-dim">Depots and harbours</dt>
         <dd className="text-right tabular-nums">
-          {realm.depots?.length ?? 0} · {count(f.depots)} gold a season
+          {realm.depots?.length ?? 0} depots · {realm.harbours?.length ?? 0} harbours · {count(f.depots)} gold a season
         </dd>
         <dt className="text-parchment-dim">Granaries</dt>
         <dd className={`text-right tabular-nums ${f.food < f.foodNeeded ? "text-ember" : ""}`}>

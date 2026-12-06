@@ -8,3 +8,6 @@ export * from "./conquest";
 export * from "./politics";
 export * from "./demographics";
 export * from "./administration";
+export * from "./naval";
+export * from "./victory";
+export * from "./events";

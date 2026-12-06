@@ -10,6 +10,7 @@
 import { getCivilization, raceCivilizations } from "@aetheryon/game-config";
 import { hashString } from "@aetheryon/game-engine";
 import type { Roll } from "./conquest";
+import { HARBOUR_UPKEEP } from "./naval";
 import type { EmpireState } from "./founding";
 import type { World } from "./types";
 
@@ -257,7 +258,7 @@ export function seasonOfAdministration(world: World, empire: EmpireState, roll: 
     const unpaid = empire.treasury < g.salary ? -6 : 0;
     g.loyalty = Math.round(clamp(g.loyalty + ((empire.loyalty + people) / 2 - g.loyalty) * 0.15 + unpaid));
   }
-  empire.treasury -= report.salaries + (realm.depots?.length ?? 0) * DEPOT_UPKEEP;
+  empire.treasury -= report.salaries + (realm.depots?.length ?? 0) * DEPOT_UPKEEP + (realm.harbours?.length ?? 0) * HARBOUR_UPKEEP;
   if (empire.treasury < 0) {
     // Unpaid officials: the debt is written off at the cost of the realm's order.
     empire.treasury = 0;

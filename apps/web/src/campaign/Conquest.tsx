@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { assessInvasion, frontier, seasonForecast, SOLDIER_COST, type EmpireState, type Focus, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
+import { assessInvasion, frontier, seaTargets, seasonForecast, SOLDIER_COST, type EmpireState, type Focus, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
 import { count, pct } from "./format";
 import type { CampaignWorld } from "./world.worker";
 
@@ -15,7 +15,8 @@ export type CampaignAction =
   | { type: "dismiss"; territory: number }
   | { type: "orders"; territory?: number; province?: number; focus: Focus }
   | { type: "auto-appoint"; on: boolean }
-  | { type: "depot"; territory: number };
+  | { type: "depot"; territory: number }
+  | { type: "harbour"; territory: number };
 export type Act = (action: CampaignAction) => Promise<{ ok: boolean; reason?: string; text?: string }>;
 
 const H = "font-display text-[11px] tracking-widest text-bronze uppercase";
@@ -32,12 +33,12 @@ export function InvasionCard({ world, empire, politics, territory, act }: { worl
   const [policy, setPolicy] = useState<HoldingPolicy>("integrate");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
-  if (!empire.realm || !frontier(asWorld(world), empire).includes(territory)) return null;
+  if (!empire.realm || !(frontier(asWorld(world), empire).includes(territory) || seaTargets(asWorld(world), empire).has(territory))) return null;
   const a = assessInvasion(asWorld(world), empire, territory, politics);
   const tone = a.odds >= 0.75 ? "text-[#9fd49a]" : a.odds >= 0.45 ? "text-gold-bright" : "text-ember";
   return (
     <section className="frame space-y-2 bg-stone-950/60 p-3" aria-label="Invasion">
-      <h3 className={H}>On the empire&apos;s frontier</h3>
+      <h3 className={H}>{a.landing ? "Across the sea" : <>On the empire&apos;s frontier</>}</h3>
       <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-0.5 text-sm">
         <dt className="text-parchment-dim">Held by</dt>
         <dd>{a.defender.name}</dd>
@@ -52,7 +53,12 @@ export function InvasionCard({ world, empire, politics, territory, act }: { worl
           {count(a.losses.victory)} if it falls · {count(a.losses.defeat)} if repulsed
         </dd>
       </dl>
-      {a.supply.penalty > 0 && (
+      {a.landing && (
+        <p className="text-xs text-[#f2b38c]">
+          A landing from the sea: the fleet sails {a.landing.distance} steps from the harbour of {world.territories[a.landing.harbour]!.name}. Passage costs {count(a.landing.cost)} gold, and the army lands {Math.round(a.supply.penalty * 100)}% weaker. Beyond the beach it will have no supply until the land is integrated or given a depot.
+        </p>
+      )}
+      {!a.landing && a.supply.penalty > 0 && (
         <p className="text-xs text-[#f2b38c]">
           {Number.isFinite(a.supply.distance) ? `${a.supply.distance} steps from the nearest depot or integrated land` : "No supply line reaches it"}: the army fights {Math.round(a.supply.penalty * 100)}% weaker. Build a supply depot nearer the front.
         </p>
@@ -91,7 +97,7 @@ export function InvasionCard({ world, empire, politics, territory, act }: { worl
           setBusy(false);
         }}
       >
-        {busy ? "THE ARMY MARCHES…" : a.siege ? (a.siege.stage === 0 ? "BESIEGE" : "ASSAULT") : "INVADE"}
+        {busy ? "THE ARMY MARCHES…" : a.siege ? (a.siege.stage === 0 ? "BESIEGE" : "ASSAULT") : a.landing ? "SAIL AND LAND" : "INVADE"}
       </button>
     </section>
   );
@@ -237,7 +243,7 @@ export function RealmPanel({ world, empire, politics, act, go }: { world: Campai
         <h4 className={H}>Chronicle</h4>
         <ul className="max-h-40 space-y-0.5 overflow-y-auto text-xs">
           {realm.chronicle.map((c, i) => (
-            <li key={`${c.season}-${i}`} className={c.kind === "revolt" || c.kind === "counterattack" || c.kind === "repulse" || c.kind === "plague" ? "text-[#f2b38c]" : ""}>
+            <li key={`${c.season}-${i}`} className={c.kind === "revolt" || c.kind === "counterattack" || c.kind === "repulse" || c.kind === "plague" ? "text-[#f2b38c]" : c.kind === "title" ? "text-gold-bright" : ""}>
               <span className="text-parchment-dim">S{c.season + 1}</span> {c.text}
             </li>
           ))}

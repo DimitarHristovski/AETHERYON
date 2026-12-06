@@ -215,7 +215,7 @@ export class GameServer {
 
   /**
    * POST /campaign { seed, worldVersion, territory, identity } founds an empire (verified against
-   * the server's own planet); POST /campaign/:id/act { type: invade | policy | troops | season | appoint | dismiss | orders | auto-appoint | depot, … } applies a campaign action
+   * the server's own planet); POST /campaign/:id/act { type: invade | policy | troops | season | appoint | dismiss | orders | auto-appoint | depot | harbour, … } applies a campaign action
    * (the server rolls the dice); GET and DELETE /campaign/:id with the x-campaign-token header read
    * or abandon it.
    */

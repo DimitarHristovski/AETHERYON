@@ -31,7 +31,7 @@ export type War = {
 
 export type TradeRoute = { a: number; b: number; value: number };
 
-export type WorldEvent = { season: number; kind: "war" | "peace" | "conquest" | "capitulation" | "annexation" | "revolt"; text: string; territory?: number; kingdoms: number[] };
+export type WorldEvent = { season: number; kind: "war" | "peace" | "conquest" | "capitulation" | "annexation" | "revolt" | "event"; text: string; territory?: number; kingdoms: number[] };
 
 export type WorldState = {
   version: 1;

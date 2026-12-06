@@ -32,7 +32,7 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 6. **Established world simulation** — ✅ aggregated kingdom economies, armies and trade routes on the territory graph; wars between the kingdoms; borders that move; the world lives on while the player is away (see below).
 7. **Large-scale civilization** — ✅ ages, professions, health and loyalty of every territory's people; the empire's people born, dying and migrating season by season; districts for towns, cities, metropolises and megalopolises; sieges taken ring by ring of districts (see below).
 8. **Imperial administration** — ✅ governors drawn from each territory's peoples; standing orders for a territory or a whole province; automatic appointment; supply depots, supply lines and granaries for the field army (see below). The capital's own settlement keeps its economy automation (auto-assignment and priorities).
-9. **Planetary conquest** — victory tracking, campaign-scale events.
+9. **Planetary conquest** — ✅ harbours and landings across the oceans; titles on the road to dominion and victory as Sovereign of Aetheryon; events that sweep continents; the great coalition (see below).
 10. **Divine systems** — Aevaryn reactions and rare encounters on the planet, extending Phase 10's verified chronicle.
 
 ## Founding the empire (Phase 2)
@@ -123,6 +123,30 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 - **Supply**: integrated land and supply depots feed the army. A depot costs 200 gold and 15 a season, with one allowed per four territories (plus one). An assault one step from supply is at full strength; each step further weakens the army by 10% (at most 50%, also when no supply line reaches it). A siege more than two steps from supply costs 4% of the army each season.
 - **Granaries**: the army eats a measure of food per soldier each season. The empire's farmers, herders and fishers fill the granaries by their numbers, health, governors and orders, with occupied land requisitioned at half. Empty granaries cost 8% of the army.
 - **On the planet**: each of the empire's territories shows its governor or candidates, its standing orders (for it or its province) and its supply, with a button to build a depot. The empire panel shows governors and salaries, depots, the granaries and last season's administration. The invasion card warns when the army would fight far from supply.
+
+## Planetary conquest (Phase 9)
+
+- **Across the oceans** (`naval.ts`): the continents are parted by wide seas, so armies cross them by ship. A harbour (300 gold, 20 a season; one plus one more for every six territories) on one of the empire's coasts lets its fleets reach any coast within 120 steps (about 7,600 km), enough to reach every continent. Shipping the army costs 2 gold a soldier, and it lands 25% weaker. Beyond the beach there is no supply until the land is integrated or given a depot.
+- **The road to dominion** (`victory.ts`): shares are measured in the planet's people as the world was established. The titles, in order:
+  - *Founder*
+  - *Lord of Lands*: five territories.
+  - *Prince*: a whole province.
+  - *King*: a kingdom's royal capital taken; the kingdom is *humbled*.
+  - *High King*: half the people of a continent.
+  - *Emperor of the Seas*: land on three continents.
+  - *Sovereign of Aetheryon*: half the planet's people, with land on all twelve continents. This is victory. The campaign records the season, shows a banner once, and lets the player rule on.
+
+  Titles are checked at the end of each season and never lost once earned.
+- **Campaign events** (`events.ts`), rolled by the server at the start of each season:
+  - a bountiful harvest or a great plague sweeping a whole continent (granaries, treasuries, health, armies and stability);
+  - omens in the sky of the twin suns: a moon crossing Solenne, welcomed by pluralist and tolerant empires, feared under imperial unity;
+  - a gold rush in one of the empire's lands;
+  - sea raiders on its coasts;
+  - succession crises in the kingdoms.
+
+  Each is written to the empire's chronicle and the world's news.
+- **The great coalition**: when the empire rules 3% of the planet's people or has humbled two kingdoms, its three strongest neighbours swear a coalition against it. They go to war with the empire, and their armies strike at occupied land on their borders half again as hard.
+- **On the planet**: the empire panel shows the road to dominion (title, share of the planet's people against the 50% goal, continents held, the list of titles and the coalition). Coasts of the empire offer a harbour. The invasion card shows a landing's passage and penalty ("sail and land").
 
 ## Data model
 

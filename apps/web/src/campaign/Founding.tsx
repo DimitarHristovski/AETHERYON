@@ -24,6 +24,7 @@ import { count, FOUNDING_PATHS, PATH_LABEL, pct, tierName } from "./format";
 import { RealmPanel, type Act } from "./Conquest";
 import { EmpirePeople } from "./People";
 import { AdministrationPanel } from "./Administration";
+import { DominionPanel } from "./Dominion";
 import type { CampaignWorld } from "./world.worker";
 
 /** `origin` is the empire as founded: the capital's settlement is always raised from it. */
@@ -376,6 +377,7 @@ export function EmpirePanel({
         <dt className="text-parchment-dim">Territories</dt>
         <dd>{e.territories.length}</dd>
       </dl>
+      <DominionPanel world={world} empire={e} />
       <CapitalStatus world={world} campaign={campaign} onEnter={onEnter} onRaiseAnew={onRaiseAnew} />
       <RealmPanel world={world} empire={e} politics={campaign.politics} act={act} go={go} />
       <AdministrationPanel world={world} empire={e} act={act} go={go} />

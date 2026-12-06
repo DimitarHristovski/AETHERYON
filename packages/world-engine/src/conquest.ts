@@ -11,9 +11,14 @@
 import { getCivilization } from "@aetheryon/game-config";
 import type { EmpireState } from "./founding";
 import { administrationOf, DEPOT_UPKEEP, foodProduction, seasonOfAdministration, SOLDIER_FOOD, supplyDistance, supplyPenalty, type AdministrationReport, type Focus, type Governor } from "./administration";
+import { HARBOUR_UPKEEP, LANDING_PENALTY, PASSAGE_COST, seaTargets } from "./naval";
+import { dominionOf, TITLES, VICTORY_TITLE } from "./victory";
+import { sovereign } from "@aetheryon/lore";
 import { districtsOf, ensureDemography, isSiege, seasonOfPeople, SIEGE_RINGS, type Demography, type DemographyReport } from "./demographics";
 import { armyOf, controllerOf, type WorldState } from "./politics";
 import type { Territory, World } from "./types";
+
+const empireSovereign = sovereign.name;
 
 export type HoldingPolicy = "garrison" | "integrate";
 
@@ -34,7 +39,7 @@ export type Holding = {
   peoples: EmpireState["peoples"];
 };
 
-export type ChronicleEntry = { season: number; kind: "founding" | "conquest" | "repulse" | "integration" | "revolt" | "counterattack" | "war" | "treasury" | "siege" | "plague"; text: string; territory?: number };
+export type ChronicleEntry = { season: number; kind: "founding" | "conquest" | "repulse" | "integration" | "revolt" | "counterattack" | "war" | "treasury" | "siege" | "plague" | "event" | "title"; text: string; territory?: number };
 
 /** The empire's strategic state on the planet. */
 export type Realm = {
@@ -63,6 +68,15 @@ export type Realm = {
   depots?: number[];
   /** What last season's administration cost and brought. */
   admin?: AdministrationReport;
+  /** Harbours the fleets sail from (Phase 9). */
+  harbours?: number[];
+  /** Kingdoms (slugs) whose royal capitals the empire has taken. */
+  humbled?: string[];
+  /** The highest title the empire has earned (index into TITLES), and when it won the planet. */
+  title?: number;
+  victory?: { season: number };
+  /** Kingdoms (slugs) sworn in the great coalition against the empire. */
+  coalition?: string[];
 };
 
 export type InvasionAssessment = {
@@ -78,6 +92,8 @@ export type InvasionAssessment = {
   losses: { victory: number; defeat: number };
   /** Attacking a crown's land means war with it. */
   war: boolean;
+  /** A landing from the sea: the harbour the army sails from, how far, and the passage it costs. */
+  landing?: { harbour: number; distance: number; cost: number };
   /** Steps from the nearest supply source, and how much the long road weakens the army (0–0.5). */
   supply: { distance: number; penalty: number };
   /** A city is taken ring by ring of districts: which ring this assault is against. */
@@ -195,15 +211,19 @@ export function assessInvasion(world: World, empire: EmpireState, target: number
     d.defenders = Math.round(d.defenders * ring.share);
     d.quality += ring.walls;
   }
-  // Far from its depots and granaries the army fights hungry.
-  const distance = supplyDistance(world, empire, target);
-  const penalty = supplyPenalty(distance);
+  // Far from its depots and granaries the army fights hungry; landing from the sea, it fights weaker.
+  const byLand = frontier(world, empire).includes(target);
+  const sea = byLand ? undefined : seaTargets(world, empire).get(target);
+  const landing = sea ? { harbour: sea.harbour, distance: sea.distance, cost: realm.army * PASSAGE_COST } : undefined;
+  const distance = landing ? 1 : supplyDistance(world, empire, target);
+  const penalty = landing ? LANDING_PENALTY : supplyPenalty(distance);
   const attack = realm.army * armyQuality(empire) * (1 - penalty);
   const defend = d.defenders * d.quality;
   const ratio = attack / (defend + 1);
   const odds = d.defenders === 0 ? (realm.army > 0 ? 1 : 0) : (ratio * ratio) / (ratio * ratio + 1);
   if (empire.territories.includes(target)) reasons.push("it is already yours");
-  else if (!frontier(world, empire).includes(target)) reasons.push("the army cannot reach it: it does not border the empire");
+  else if (!byLand && !landing) reasons.push("the army cannot reach it: it does not border the empire, and no harbour's fleet reaches its coast");
+  if (landing && empire.treasury < landing.cost) reasons.push(`shipping the army costs ${landing.cost} gold`);
   if (realm.army < 1) reasons.push("the empire has no field army");
   if (realm.marches < 1) reasons.push("the army has marched this season; end the season to march again");
   const total = t.groups.reduce((s, g) => s + g.share, 0) || 1;
@@ -221,6 +241,7 @@ export function assessInvasion(world: World, empire: EmpireState, target: number
     },
     war: !!d.crown && !realm.wars.includes(d.crown.slug),
     supply: { distance, penalty },
+    landing,
     siege,
     preserved: {
       population: t.population,
@@ -249,6 +270,7 @@ export function invade(
   const realm = realmOf(next);
   const t = world.territories[target]!;
   realm.marches -= 1;
+  if (a.landing) next.treasury -= a.landing.cost;
   if (a.war && a.defender.kingdom) {
     realm.wars.push(a.defender.kingdom);
     log(realm, { season: realm.season, kind: "war", text: `${a.defender.name} is at war with ${next.identity.name}.`, territory: target });
@@ -287,6 +309,12 @@ export function invade(
   const text = `${t.name} fell to the army of ${next.identity.name}${a.losses.victory ? ` at the cost of ${a.losses.victory} soldiers` : ""}; ${t.population.toLocaleString("en-GB")} people are now under occupation.`;
   log(realm, { season: realm.season, kind: "conquest", text, territory: target });
   ensureDemography(world, next);
+  // Taking a royal capital humbles its kingdom.
+  const crown = world.kingdoms.find((k) => k.capital.territory === target);
+  if (crown && !(realm.humbled ?? []).includes(crown.slug)) {
+    realm.humbled = [...(realm.humbled ?? []), crown.slug];
+    log(realm, { season: realm.season, kind: "conquest", text: `The royal capital of ${crown.name} has fallen: ${crown.name} is humbled before ${next.identity.name}.`, territory: target });
+  }
   return { ok: true, empire: next, victory, losses: a.losses.victory, text };
 }
 
@@ -330,7 +358,7 @@ export function seasonForecast(empire: EmpireState) {
   const salaries = Object.entries(realm.governors ?? {})
     .filter(([id]) => empire.territories.includes(Number(id)))
     .reduce((s, [, g]) => s + g.salary, 0);
-  const depots = (realm.depots?.length ?? 0) * DEPOT_UPKEEP;
+  const depots = (realm.depots?.length ?? 0) * DEPOT_UPKEEP + (realm.harbours?.length ?? 0) * HARBOUR_UPKEEP;
   const food = foodProduction(empire);
   const roundedTaxes = Math.round(taxes);
   return {
@@ -407,10 +435,14 @@ export function advanceSeason(world: World, empire: EmpireState, roll: Roll, pol
       log(realm, { season, kind: "revolt", text: `${t.name} rose in revolt and threw off the empire's rule.`, territory: id });
       continue;
     }
-    // Counter-attack by the crown it was taken from, while at war.
-    if (h.from && realm.wars.includes(h.from)) {
-      const crown = world.kingdoms.find((k) => k.slug === h.from)!;
-      const strike = armyOf(world, politics, crown.index) * 0.0004;
+    // Counter-attack by the crown it was taken from, while at war, or by a coalition member on its border.
+    const coalitionNeighbour = realm.coalition?.length
+      ? t.neighbors.map((n) => controllerOf(world, politics, n)).find((k) => k >= 0 && realm.coalition!.includes(world.kingdoms[k]!.slug))
+      : undefined;
+    const avenger = h.from && realm.wars.includes(h.from) ? world.kingdoms.find((k) => k.slug === h.from)! : coalitionNeighbour !== undefined ? world.kingdoms[coalitionNeighbour]! : null;
+    if (avenger) {
+      const crown = avenger;
+      const strike = armyOf(world, politics, crown.index) * 0.0004 * (realm.coalition?.includes(crown.slug) ? 1.5 : 1);
       const hold = realm.army / Math.max(1, Object.values(realm.holdings).filter((x) => x.status === "occupied").length) + h.population * 0.01;
       const chance = ((strike * strike) / (strike * strike + hold * hold)) * 0.5;
       if (roll(`counter/${season}/${id}`) < chance) {
@@ -436,6 +468,13 @@ export function advanceSeason(world: World, empire: EmpireState, roll: Roll, pol
   for (const id of realm.admin.defected) log(realm, { season, kind: "revolt", text: `The governor of ${world.territories[id]!.name} defected and fled with the treasury's keys.`, territory: id });
   if (realm.admin.starving) log(realm, { season, kind: "treasury", text: `The granaries ran dry: ${realm.admin.starving} hungry soldiers left the army.` });
   if (realm.admin.attrition) log(realm, { season, kind: "siege", text: `Far from its depots, the besieging army lost ${realm.admin.attrition} soldiers to hunger and sickness.` });
+  // Titles earned on the road to dominion, and victory.
+  const dominion = dominionOf(world, next);
+  if (dominion.title > (realm.title ?? 0)) {
+    realm.title = dominion.title;
+    log(realm, { season, kind: "title", text: `${empireSovereign} is hailed ${TITLES[dominion.title]!.name}.` });
+    if (dominion.title === VICTORY_TITLE && !realm.victory) realm.victory = { season };
+  }
   realm.season = season + 1;
   realm.marches = realm.army >= 400 ? 2 : 1;
   return next;

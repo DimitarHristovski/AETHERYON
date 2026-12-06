@@ -9,7 +9,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inspectSave, SaveLoader, settlementSummary, stableJson, type SaveGame, type SettlementSummary } from "@aetheryon/simulation";
 import { hashString } from "@aetheryon/game-engine";
-import { advanceSeason, advanceWorld, appointGovernor, buildDepot, dismissGovernor, setAutoAppoint, setOrders, type Focus, CAMPAIGN_SEED, foundEmpire, generateWorld, initialWorldState, invade, raiseTroops, setHoldingPolicy, settlementPlan, WORLD_VERSION, type EmpireState, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
+import { advanceSeason, advanceWorld, appointGovernor, buildDepot, buildHarbour, campaignEvents, dismissGovernor, setAutoAppoint, setOrders, type Focus, CAMPAIGN_SEED, foundEmpire, generateWorld, initialWorldState, invade, raiseTroops, setHoldingPolicy, settlementPlan, WORLD_VERSION, type EmpireState, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
 
 export type CampaignRecord = {
   format: "aetheryon-campaign";
@@ -203,10 +203,17 @@ export class CampaignService {
       case "depot":
         result = buildDepot(world, empire, Number(action.territory));
         break;
+      case "harbour":
+        result = buildHarbour(world, empire, Number(action.territory));
+        break;
       case "season": {
-        // The empire's season, then the world's: the kingdoms trade, march and make peace.
-        const next = advanceSeason(world, empire, roll, politics);
-        record.politics = advanceWorld(world, politics, roll, next.territories);
+        // The season's events, then the empire's season, then the world's: the kingdoms trade,
+        // march and make peace.
+        const before = structuredClone(empire);
+        const world_ = structuredClone(politics);
+        campaignEvents(world, before, world_, roll);
+        const next = advanceSeason(world, before, roll, world_);
+        record.politics = advanceWorld(world, world_, roll, next.territories);
         record.worldAdvancedAt = new Date(this.now()).toISOString();
         result = { ok: true, empire: next };
         break;
