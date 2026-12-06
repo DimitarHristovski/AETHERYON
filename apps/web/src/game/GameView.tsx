@@ -56,6 +56,8 @@ function TileDetails({ t, me }: { t: TileInfo; me: number }) {
   );
 }
 
+const ordinal = (n: number) => ["first", "second", "third", "fourth", "fifth", "sixth"][n - 1] ?? `${n}th`;
+
 /** "you" for the local player, otherwise the ruler's name and house. */
 type Namer = (player: number) => string;
 
@@ -131,6 +133,14 @@ function eventText(e: GameEvent, name: Namer = (i) => `kingdom ${i}`): { text: s
       return { text: `Tribute paid: ${Object.entries(e.amount).map(([k, v]) => `${v} ${k}`).join(", ")}`, tone: "info" };
     case "independence":
       return { text: `${name(e.player)} has thrown off its overlord!`, tone: "bad" };
+    case "invasion-warning":
+      return { text: `${name(e.attacker)} is coming from the ${e.from}: ${e.size} soldiers, here in ${e.inSeconds}s`, tone: "bad" };
+    case "invasion":
+      return { text: `${name(e.attacker)} has crossed the ${e.from}ern edge: ${e.size} soldiers march on the capital!`, tone: "bad" };
+    case "invasion-repelled":
+      return { text: `The ${ordinal(e.wave)} assault of ${name(e.attacker)} is repelled`, tone: "good" };
+    case "trap-sprung":
+      return { text: `A ${e.name} caught ${e.victim}`, tone: "good" };
     case "sacred-slain":
       return { text: `The ${e.name} was sacred: the realm loses ${e.lost} ${resName(e.resource).toLowerCase()} in shame`, tone: "bad" };
     default:

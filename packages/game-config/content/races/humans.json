@@ -112,6 +112,11 @@
       "Market Square",
       "Merchants buy and sell goods; enables trade agreements.",
       "Cobbled square of covered stalls around a market cross"
+    ],
+    "spike-trap": [
+      "Spike Pit",
+      "A covered pit of sharpened stakes that wounds the first enemy to cross it.",
+      "Brushwood and turf over a pit of oak stakes"
     ]
   },
   "units": {

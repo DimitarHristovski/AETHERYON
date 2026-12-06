@@ -112,6 +112,11 @@
       "Twilight Market",
       "Living merchants trade with the dead; enables trade.",
       "Fog-shrouded stalls lit by lanterns"
+    ],
+    "spike-trap": [
+      "Bone Pit",
+      "A pit lined with sharpened bones under loose grave soil.",
+      "Loose grave soil over a pit of sharpened bones"
     ]
   },
   "units": {

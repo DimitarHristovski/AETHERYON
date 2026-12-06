@@ -112,6 +112,11 @@
       "Hoard Exchange",
       "Bloodlines trade treasure; enables trade agreements.",
       "Vaulted exchange with crystal scales"
+    ],
+    "spike-trap": [
+      "Ember Pit",
+      "A pit of glowing coals under a thin basalt crust.",
+      "A cracked basalt crust glowing faintly at the seams"
     ]
   },
   "units": {

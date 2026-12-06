@@ -112,6 +112,11 @@
       "Barter Ground",
       "Tribes trade furs, herbs and carvings; enables trade.",
       "Open ground of mats and baskets"
+    ],
+    "spike-trap": [
+      "Snare Pit",
+      "A hunter's snare pit, made for larger prey than deer.",
+      "A woven grass mat over a deep snare pit"
     ]
   },
   "units": {

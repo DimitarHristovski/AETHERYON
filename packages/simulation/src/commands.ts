@@ -123,6 +123,11 @@ export type GameEvent =
   | { type: "vassalized"; tick: number; player: number; target: number }
   | { type: "vassal-released"; tick: number; player: number; target: number }
   | { type: "independence"; tick: number; player: number; target: number }
+  /** An invasion has been sighted and will arrive in `inSeconds`. */
+  | { type: "invasion-warning"; tick: number; player: number; attacker: number; wave: number; size: number; from: string; inSeconds: number }
+  | { type: "invasion"; tick: number; player: number; attacker: number; wave: number; size: number; from: string }
+  | { type: "invasion-repelled"; tick: number; player: number; attacker: number; wave: number; size: number }
+  | { type: "trap-sprung"; tick: number; player: number; name: string; victim: string }
   /** A kingdom's units reached an ancient sanctuary and claimed its boon. */
   | { type: "sanctuary-found"; tick: number; player: number; site: Entity; index: number; boon: string }
   /** A stillness fell over a sanctuary (`witness`: this player's units made the discovery). */

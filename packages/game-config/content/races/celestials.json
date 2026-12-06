@@ -112,6 +112,11 @@
       "Hall of Exchange",
       "Pilgrims and traders meet; enables trade.",
       "Arcaded hall with golden scales"
+    ],
+    "spike-trap": [
+      "Radiant Snare",
+      "A ward that sears the first enemy to cross it.",
+      "A faint circle of golden script on the ground"
     ]
   },
   "units": {

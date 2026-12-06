@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createSave, GameSession } from "@aetheryon/simulation";
+import { createSave, GameSession, settlementSummary, stableJson, type SettlementSummary } from "@aetheryon/simulation";
 import { settlementPlan, type World } from "@aetheryon/world-engine";
 import { GameView } from "@/game/GameView";
 import { restore } from "@/game/saves";
@@ -19,13 +19,15 @@ type Status = { state: "loading"; progress: number } | { state: "ready" } | { st
  * The empire's capital at settlement scale. The town is raised from the territory's persistent data
  * the first time; afterwards it is restored from the campaign's settlement save on the game server.
  */
-export function SettlementView({ world, campaign, onExit }: { world: CampaignWorld; campaign: Campaign; onExit: () => void }) {
-  const plan = settlementPlan(world as unknown as World, campaign.empire, campaign.empire.founding);
+export function SettlementView({ world, campaign, onExit, onSaved }: { world: CampaignWorld; campaign: Campaign; onExit: () => void; onSaved: (capital: SettlementSummary) => void }) {
+  // Fixed for the life of this screen (the game view must not restart when React re-renders).
+  const [plan] = useState(() => settlementPlan(world as unknown as World, campaign.empire, campaign.empire.founding));
   const [session, setSession] = useState<GameSession | null>(null);
   const [status, setStatus] = useState<Status>({ state: "loading", progress: 0 });
   const [saved, setSaved] = useState<{ at: number; ok: boolean; reason?: string } | null>(null);
   const savingRef = useRef(false);
   const url = `${serverUrl()}/campaign/${campaign.id}/settlement`;
+  const [names] = useState<Record<number, string>>(() => (plan.threat ? { 1: plan.threat.name } : ({} as Record<number, string>)));
   const headers = { "content-type": "application/json", "x-campaign-token": campaign.token };
 
   useEffect(() => {
@@ -35,7 +37,10 @@ export function SettlementView({ world, campaign, onExit }: { world: CampaignWor
         const res = await fetch(url, { headers: { "x-campaign-token": campaign.token } });
         const body = (await res.json()) as { ok: boolean; save?: unknown; reason?: string };
         if (!body.ok) throw new Error(body.reason ?? "the settlement could not be loaded");
-        const s = body.save ? (await restore(body.save, (p) => live && setStatus({ state: "loading", progress: p }))).session : new GameSession(plan.setup);
+        // A capital saved under older rules (before invasions, say) is raised anew under the current ones.
+        const current = !!body.save && stableJson((body.save as { setup: unknown }).setup) === stableJson(plan.setup);
+        if (body.save && !current) useGameUi.getState().notify("The capital was raised anew: the campaign's rules have changed since it was last saved", "info");
+        const s = current ? (await restore(body.save, (p) => live && setStatus({ state: "loading", progress: p }))).session : new GameSession(plan.setup);
         if (!live) return;
         setSession(s);
         setStatus({ state: "ready" });
@@ -59,8 +64,9 @@ export function SettlementView({ world, campaign, onExit }: { world: CampaignWor
         headers,
         body: JSON.stringify(createSave(session, { name: campaign.empire.identity.capitalName, player: 0, savedAt: Date.now() })),
       });
-      const body = (await res.json()) as { ok: boolean; reason?: string };
+      const body = (await res.json()) as { ok: boolean; reason?: string; capital?: SettlementSummary };
       setSaved({ at: Date.now(), ok: body.ok, reason: body.reason });
+      if (body.ok && body.capital) onSaved(body.capital);
       if (!body.ok) useGameUi.getState().notify(`The capital could not be saved: ${body.reason}`, "bad");
     } catch {
       setSaved({ at: Date.now(), ok: false, reason: "the game server is not reachable" });
@@ -102,14 +108,18 @@ export function SettlementView({ world, campaign, onExit }: { world: CampaignWor
   return (
     <GameView
       session={session}
+      names={names}
       exitLabel="TO THE PLANET"
       onExit={() => {
         void save().finally(onExit);
       }}
       status={
-        <span className="frame flex items-center bg-stone-900/90 px-2 font-display text-[11px] tracking-widest" title={`Each worker on the map leads about ${plan.peoplePerWorker} inhabitants`}>
-          {campaign.empire.identity.capitalName.toUpperCase()} · 1 WORKER ≈ {plan.peoplePerWorker} PEOPLE
-        </span>
+        <>
+          <span className="frame flex items-center bg-stone-900/90 px-2 font-display text-[11px] tracking-widest" title={`Each worker on the map leads about ${plan.peoplePerWorker} inhabitants`}>
+            {campaign.empire.identity.capitalName.toUpperCase()} · 1 WORKER ≈ {plan.peoplePerWorker} PEOPLE
+          </span>
+          {plan.threat && <ThreatClock session={session} enemy={plan.threat.name} />}
+        </>
       }
       menu={
         <button
@@ -122,5 +132,22 @@ export function SettlementView({ world, campaign, onExit }: { world: CampaignWor
         </button>
       }
     />
+  );
+}
+
+/** Countdown to the next assault on the capital. */
+function ThreatClock({ session, enemy }: { session: GameSession; enemy: string }) {
+  const [summary, setSummary] = useState(() => settlementSummary(session));
+  useEffect(() => {
+    const timer = window.setInterval(() => setSummary(settlementSummary(session)), 1000);
+    return () => window.clearInterval(timer);
+  }, [session]);
+  const marching = session.invasionState.some((s) => s === "marching");
+  const next = summary.nextInvasionIn;
+  if (!marching && next === null) return null;
+  return (
+    <span className={`frame flex items-center bg-stone-900/90 px-2 font-display text-[11px] tracking-widest ${marching || (next ?? 99) < 60 ? "text-ember" : ""}`} title={enemy}>
+      ⚔ {marching ? "UNDER ATTACK" : `NEXT ASSAULT ${Math.floor(next! / 60)}:${String(next! % 60).padStart(2, "0")}`} · {summary.repelled}/{summary.invasions} REPELLED
+    </span>
   );
 }

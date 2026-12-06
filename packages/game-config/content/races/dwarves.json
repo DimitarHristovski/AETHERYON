@@ -112,6 +112,11 @@
       "Trade Hall",
       "Clans trade metalwork and ale; enables trade agreements.",
       "Pillared hall of counters and scales"
+    ],
+    "spike-trap": [
+      "Rune Pitfall",
+      "A rune-triggered pitfall that drops the first enemy onto iron spikes.",
+      "A flagstone carved with a faint rune over a spiked shaft"
     ]
   },
   "units": {

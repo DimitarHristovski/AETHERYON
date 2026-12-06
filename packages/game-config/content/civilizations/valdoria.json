@@ -848,6 +848,38 @@
       ]
     },
     {
+      "id": "spike-trap",
+      "name": "Spike Pit",
+      "category": "defensive",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "age": 1,
+      "maxBuilders": 1,
+      "passable": true,
+      "trap": {
+        "damage": 45
+      },
+      "armor": 0,
+      "assetKey": "humans/imperial-humans/buildings/spike-trap",
+      "description": "A covered pit of sharpened stakes; the first enemy to cross it is badly wounded and the pit is spent.",
+      "tiers": [
+        {
+          "cost": {
+            "wood": 25,
+            "iron": 5
+          },
+          "buildSeconds": 8,
+          "maxHealth": 40,
+          "visionTiles": 0,
+          "populationCapacity": 0,
+          "storage": 0,
+          "visual": "A square of brushwood and turf hiding a pit of sharpened stakes"
+        }
+      ]
+    },
+    {
       "id": "guard-tower",
       "name": "Guard Tower",
       "category": "defensive",

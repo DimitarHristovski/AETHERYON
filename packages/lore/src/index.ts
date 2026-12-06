@@ -111,3 +111,4 @@ export const getRace = (s: string) => races.find((r) => r.slug === s);
 export const getRaceByContinent = (s: string) => races.find((r) => r.continent.slug === s);
 export const getKingdom = (s: string) => kingdoms.find((k) => k.slug === s);
 export { sovereign } from "./sovereign";
+export { heavens, suns, moons, planets, constellations, type Sun, type Moon, type Planet, type Constellation } from "./heavens";

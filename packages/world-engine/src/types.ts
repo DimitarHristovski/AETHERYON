@@ -1,7 +1,7 @@
 /** The established world, as it exists before the player's empire is founded. */
 
 /** Bump whenever generation changes the planet a seed produces (stored campaigns record it). */
-export const WORLD_VERSION = 1;
+export const WORLD_VERSION = 4;
 
 /** The seed of the one planet campaigns are played on. */
 export const CAMPAIGN_SEED = "aetheryon";
@@ -20,9 +20,9 @@ export type WorldConfig = {
 
 export const DEFAULT_WORLD_CONFIG: WorldConfig = {
   seed: "aetheryon",
-  width: 2048,
-  height: 1024,
-  provincesPerKingdom: 10,
+  width: 2880,
+  height: 1440,
+  provincesPerKingdom: 14,
   territoriesPerProvince: 20,
   territoryPopulation: 25_000,
 };

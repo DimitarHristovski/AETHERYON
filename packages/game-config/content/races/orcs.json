@@ -112,6 +112,11 @@
       "Trading Post",
       "Clans barter hides, iron and spoils; enables trade.",
       "Stalls under hide awnings around a scale-post"
+    ],
+    "spike-trap": [
+      "Gut Pit",
+      "A pit of fire-hardened stakes covered with hides.",
+      "Hides pegged over a stake-filled pit"
     ]
   },
   "units": {

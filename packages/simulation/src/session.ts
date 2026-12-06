@@ -60,6 +60,7 @@ import { createRuler, politicsSystem, propose, rulerLabel, type Ruler } from "./
 import { createMarket, marketSystem, trade } from "./market";
 import { creatureCard, creatureDef, creatureSystem, huntStep, regrowthSystem, spawnEcosystem } from "./creatures";
 import { sanctuaryCard, sanctuarySystem, spawnSanctuaries, type Presence } from "./primordial";
+import { invasionSystem, trapSystem } from "./invasion";
 import { aiSystem, createAiState, type AiSetup, type AiState } from "./ai";
 import {
   AUTO_ASSIGN_TICKS,
@@ -78,11 +79,27 @@ import {
   trainingInfo,
 } from "./economy";
 
+export type Invasion = {
+  /** Index of the (off-map) player who invades. */
+  by: number;
+  /** Seconds of game time when the host arrives. */
+  atSeconds: number;
+  /** Seconds of warning before it arrives. */
+  warnSeconds?: number;
+  from: "north" | "south" | "east" | "west";
+  units: { unit: string; count: number }[];
+};
+
 export type PlayerSetup = {
   kingdom: string;
   controller: "human" | "ai";
   /** Further peoples whose buildings this player may raise (kingdom slugs; multiracial realms). */
   cultures?: string[];
+  /**
+   * Off-map: a host that marches in from beyond the map (campaign invaders). It has no town here,
+   * is not run by the AI and does not count toward defeat or victory.
+   */
+  external?: boolean;
   /** A prepared start (campaign settlements): resources, standing buildings and people. */
   start?: {
     resources?: Record<string, number>;
@@ -103,6 +120,8 @@ export type GameSetup = {
   ai?: AiSetup;
   /** Diplomacy: whether kingdoms begin at war (default) or at peace. */
   diplomacy?: { startAtWar?: boolean };
+  /** Invasions: waves of an off-map player's units marching on player 0, at set times. */
+  invasions?: Invasion[];
   /** Authored scenario content: sanctuaries placed exactly here instead of at random. */
   scenario?: { sanctuaries?: { x: number; y: number; index: number; guardian?: number | null }[] };
 };
@@ -135,6 +154,8 @@ export type PlayerState = {
   boons: number[];
   /** Peoples whose buildings this player may raise; the first is its own kingdom. */
   cultures: string[];
+  /** Off-map host (see PlayerSetup.external). */
+  external: boolean;
   /** AI controller state (null for human players or when the AI is disabled). */
   ai: AiState | null;
 };
@@ -212,7 +233,7 @@ export class GameSession {
       return civ;
     });
     const footprint = Math.max(...civs.map((c) => buildingDef(c, c.start.building).footprint.w));
-    this.generated = generateMap({ ...setup.map, players: setup.players.length, startFootprint: footprint });
+    this.generated = generateMap({ ...setup.map, players: setup.players.filter((p) => !p.external).length, startFootprint: footprint });
     this.rng = new Rng(`${this.generated.effectiveSeed}/session`);
     const tps = setup.ticksPerSecond ?? 20;
     // Catch up at most one second of game time per frame on slow devices.
@@ -224,9 +245,10 @@ export class GameSession {
       cost: (x, y) => this.moveCost(x, y, this.pathPlayer, this.pathBreach),
     });
 
+    let startIndex = 0;
     setup.players.forEach((p, index) => {
       const civ = civs[index]!;
-      const start = this.generated.starts[index]!;
+      const start = p.external ? { x: 0, y: 0, player: index } : this.generated.starts[startIndex++]!;
       const resources = setup.sandbox
         ? Object.fromEntries(
             Object.keys({ gold: 0, wood: 0, stone: 0, food: 0, iron: 0, mana: 0, [civ.racialResource]: 0 }).map((k) => [k, SANDBOX_STOCK]),
@@ -249,8 +271,9 @@ export class GameSession {
         taxLevel: "normal",
         boons: [],
         cultures: [p.kingdom, ...(p.cultures ?? []).filter((k) => k !== p.kingdom && getCivilization(k))],
+        external: !!p.external,
         ruler: null as unknown as Ruler, // assigned below once the RNG exists for every player
-        ai: p.controller === "ai" && setup.ai?.enabled !== false ? createAiState(setup.ai, index) : null,
+        ai: p.controller === "ai" && !p.external && setup.ai?.enabled !== false ? createAiState(setup.ai, index) : null,
         economy: {
           autoAssign: p.controller === "ai" && setup.ai?.enabled !== false,
           priorities: { food: 3, wood: 3, stone: 2, iron: 1, gold: 1 },
@@ -260,6 +283,10 @@ export class GameSession {
           storageWarned: {},
         },
       });
+      if (p.external) {
+        this.players[index]!.resources = {};
+        return;
+      }
       const capital = this.spawnCompleteBuilding(index, civ.start.building, start.x, start.y);
       this.players[index]!.capital = capital;
       const def = buildingDef(civ, civ.start.building);
@@ -268,6 +295,11 @@ export class GameSession {
       else this.spawnStartingUnits(index, civ, start.x, start.y, footprint);
     });
     this.diplomacy = new Diplomacy(this.players.length, setup.diplomacy?.startAtWar !== false);
+    // Invaders from beyond the map are at war with everyone on it.
+    for (const p of this.players)
+      if (p.external) for (const q of this.players) if (q !== p) this.diplomacy.rel(p.index, q.index).stance = "war";
+    this.invasionUnits = (setup.invasions ?? []).map(() => []);
+    this.invasionState = (setup.invasions ?? []).map(() => "waiting");
     for (const p of this.players) p.ruler = createRuler(this, p, setup.ai?.aggression ?? "balanced");
     spawnEcosystem(this);
     spawnSanctuaries(this);
@@ -275,6 +307,9 @@ export class GameSession {
 
   /** The stillness at a sanctuary, once it has happened in this game. */
   presence: Presence | null = null;
+  /** Units of each invasion wave, and how each stands. */
+  invasionUnits: Entity[][] = [];
+  invasionState: ("waiting" | "warned" | "marching" | "repelled")[] = [];
 
   /** Relations, opinions, proposals and vassalage between the kingdoms. */
   diplomacy!: Diplomacy;
@@ -846,6 +881,8 @@ export class GameSession {
     regrowthSystem(this);
     deathSystem(this);
     occupationSystem(this);
+    invasionSystem(this);
+    trapSystem(this);
     sanctuarySystem(this);
     victorySystem(this);
   }
@@ -1232,7 +1269,9 @@ export class GameSession {
   }
 
   capitalCentre(player = 0) {
-    const p = this.world.get(this.players[player]!.capital, Position)!;
+    const p = this.world.get(this.players[player]!.capital, Position);
+    // Off-map hosts have no seat here: treat the map centre as theirs.
+    if (!p) return { x: this.map.width / 2, y: this.map.height / 2 };
     return { x: p.x / 1000, y: p.y / 1000 };
   }
 
@@ -1291,6 +1330,7 @@ export class GameSession {
     const terrain = terrainDef(this.map.terrain[i]!).moveCost;
     const b = this.occupancy[i]!;
     if (b === 0) return terrain;
+    if (this.defOf(b)?.passable) return terrain;
     const owner = this.world.get(b, Ownership)?.player;
     const gate = this.world.get(b, Gate);
     if (gate && owner === player && !gate.locked && (this.world.get(b, BuildingState)?.tier ?? 0) > 0) return terrain || 10;

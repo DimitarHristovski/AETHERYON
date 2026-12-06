@@ -112,6 +112,11 @@
       "Grand Bazaar",
       "Everything is for sale; enables trade.",
       "Enchanted market of stacked stalls"
+    ],
+    "spike-trap": [
+      "Boom Pit",
+      "A pit with a nasty surprise at the bottom.",
+      "A suspiciously neat patch of dirt with a wire showing"
     ]
   },
   "units": {

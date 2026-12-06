@@ -112,6 +112,11 @@
       "Lantern Bazaar",
       "Traders of the realms meet under lanterns; enables trade.",
       "Lantern-hung arcade of carved stalls"
+    ],
+    "spike-trap": [
+      "Thornsnare",
+      "Enchanted thorns that seize and tear the first enemy to step among them.",
+      "A ring of silver thorns hidden in leaf litter"
     ]
   },
   "units": {

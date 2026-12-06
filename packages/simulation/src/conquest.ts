@@ -92,6 +92,7 @@ export function captureSettlement(s: GameSession, seat: Entity, to: number, caus
 /** Marks players without any seat as defeated (and revives players who regained one). */
 export function updateDefeats(s: GameSession) {
   for (const p of s.players) {
+    if (p.external) continue;
     const hasSeat = seatsOf(s, p.index).length > 0;
     if (!hasSeat && !p.defeated) {
       p.defeated = true;
@@ -102,8 +103,8 @@ export function updateDefeats(s: GameSession) {
     }
   }
   // Victory: every other kingdom has fallen or serves as a vassal.
-  const standing = s.players.filter((p) => !p.defeated && s.diplomacy.overlord[p.index] === -1);
-  if (standing.length === 1 && s.players.length > 1 && s.winner === null) {
+  const standing = s.players.filter((p) => !p.external && !p.defeated && s.diplomacy.overlord[p.index] === -1);
+  if (standing.length === 1 && s.players.filter((p) => !p.external).length > 1 && s.winner === null) {
     s.winner = standing[0]!.index;
     s.emit({ type: "victory", tick: s.tick, player: s.winner });
   }

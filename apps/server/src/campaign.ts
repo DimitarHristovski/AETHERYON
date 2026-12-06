@@ -7,7 +7,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { inspectSave, SaveLoader, stableJson, type SaveGame } from "@aetheryon/simulation";
+import { inspectSave, SaveLoader, settlementSummary, stableJson, type SaveGame, type SettlementSummary } from "@aetheryon/simulation";
 import { CAMPAIGN_SEED, foundEmpire, generateWorld, settlementPlan, WORLD_VERSION, type EmpireState, type World } from "@aetheryon/world-engine";
 
 export type CampaignRecord = {
@@ -20,6 +20,8 @@ export type CampaignRecord = {
   createdAt: string;
   updatedAt: string;
   empire: EmpireState;
+  /** The capital as of its last verified save (absent until first saved). */
+  capital?: SettlementSummary;
 };
 
 export type PublicCampaign = Omit<CampaignRecord, "tokenHash" | "format">;
@@ -81,7 +83,7 @@ export class CampaignService {
    * settlement this campaign's territory yields (no invented resources or buildings), and must
    * replay to the checksum it claims. Replays a slice at a time so other games keep running.
    */
-  async saveSettlement(id: string, token: string, data: unknown): Promise<{ ok: true; tick: number } | { ok: false; status: number; reason: string }> {
+  async saveSettlement(id: string, token: string, data: unknown): Promise<{ ok: true; tick: number; capital: SettlementSummary } | { ok: false; status: number; reason: string }> {
     const record = await this.load(id);
     if (!record || record.tokenHash !== hash(token)) return { ok: false, status: 404, reason: "no such campaign" };
     const inspected = inspectSave(data);
@@ -89,18 +91,22 @@ export class CampaignService {
     const expected = settlementPlan(this.planet(), record.empire, record.empire.founding).setup;
     if (stableJson(inspected.save.setup) !== stableJson(expected)) return { ok: false, status: 422, reason: "that is not this campaign's settlement" };
     const loader = new SaveLoader(inspected.save);
+    let session;
     for (;;) {
       const r = loader.run(2000);
       if (r !== null) {
         if ("ok" in r) return { ok: false, status: 422, reason: r.reason };
+        session = r;
         break;
       }
       await new Promise((resolve) => setImmediate(resolve));
     }
     await this.write(`${id}.settlement.json`, inspected.save);
+    // What the replay shows is what the campaign records: battles fought, the capital standing or fallen.
+    record.capital = settlementSummary(session);
     record.updatedAt = new Date().toISOString();
     await this.save(record);
-    return { ok: true, tick: inspected.save.tick };
+    return { ok: true, tick: inspected.save.tick, capital: record.capital };
   }
 
   async loadSettlement(id: string, token: string): Promise<{ ok: true; save: SaveGame | null } | { ok: false; status: number; reason: string }> {
@@ -108,6 +114,19 @@ export class CampaignService {
     if (!record || record.tokenHash !== hash(token)) return { ok: false, status: 404, reason: "no such campaign" };
     const save = await this.read<SaveGame>(`${id}.settlement.json`);
     return { ok: true, save: save ?? null };
+  }
+
+  /** Raises the capital anew from its territory (after it fell, or to start over). */
+  async resetSettlement(id: string, token: string): Promise<boolean> {
+    const record = await this.load(id);
+    if (!record || record.tokenHash !== hash(token)) return false;
+    if (this.dir) await rm(join(this.dir, `${id}.settlement.json`), { force: true });
+    else this.files.delete(`${id}.settlement.json`);
+    delete record.capital;
+    record.updatedAt = new Date().toISOString();
+    await this.save(record);
+    this.log(`campaign ${id}: capital raised anew`);
+    return true;
   }
 
   async abandon(id: string, token: string): Promise<boolean> {

@@ -91,6 +91,10 @@ export const BuildingDef = z.object({
   market: z.boolean().default(false),
   /** Physical protection of the structure (defaults suit ordinary buildings). */
   armor: z.number().int().min(0).max(60).optional(),
+  /** Units walk over it (pits, traps) instead of around it. */
+  passable: z.boolean().default(false),
+  /** A trap: wounds the first enemy to step on it, then is spent. */
+  trap: z.object({ damage: z.number().int().positive() }).optional(),
   tiers: z.array(BuildingTier).min(1).max(5),
   assetKey: z.string(),
   description: z.string().min(10),

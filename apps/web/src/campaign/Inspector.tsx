@@ -1,6 +1,7 @@
 "use client";
 
 import { ecosystemFor } from "@aetheryon/game-config";
+import { heavens } from "@aetheryon/lore/heavens";
 import { SETTLEMENT_TIERS, type Territory } from "@aetheryon/world-engine";
 import type { CampaignWorld } from "./world.worker";
 import { biomeName, count, pct, STATE_LABEL, tierName } from "./format";
@@ -40,15 +41,52 @@ export function Inspector({ world, sel, go, founding }: { world: CampaignWorld; 
   return <TerritoryPanel world={world} id={sel.id} go={go} founding={founding} />;
 }
 
+/** The suns, moons, sister worlds and constellations of Aetheryon's sky. */
+function Heavens() {
+  const groups = [
+    { title: "Twin suns", items: heavens.suns },
+    { title: "Moons", items: heavens.moons },
+    { title: "Sister worlds", items: heavens.planets },
+  ];
+  return (
+    <div>
+      <h3 className={H}>The heavens</h3>
+      {groups.map((g) => (
+        <div key={g.title} className="mt-1">
+          <p className="text-[11px] uppercase tracking-widest text-parchment-dim">{g.title}</p>
+          <ul className="space-y-0.5 text-sm">
+            {g.items.map((b) => (
+              <li key={b.slug} title={b.description}>
+                <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: b.color }} />
+                {b.name} <span className="text-parchment-dim">· {b.title}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <p className="mt-1 text-[11px] uppercase tracking-widest text-parchment-dim">Constellations</p>
+      <p className="text-sm">{heavens.constellations.map((c) => c.name.replace(/^The /, "")).join(" · ")}</p>
+    </div>
+  );
+}
+
 function PlanetPanel({ world, go }: { world: CampaignWorld; go: Nav }) {
   const s = world.totals.settlements;
+  const circumference = world.width * world.totals.kmPerCell;
+  const km = (v: number) => `${Math.round(v).toLocaleString("en-GB")} km`;
+  const land = world.territories.reduce((a, t) => a + t.areaKm2, 0);
   return (
     <div className="space-y-3">
       <div>
         <h2 className="title-gilded font-display text-2xl font-bold">Aetheryon</h2>
         <p className="text-sm text-parchment-dim">An ancient planet, already full of kingdoms at the height of their power. Choose a continent, kingdom or territory to inspect it.</p>
+        <p className="mt-1 text-sm text-parchment-dim">{heavens.summary}</p>
       </div>
       <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1 text-sm">
+        <Row k="Diameter" v={km(circumference / Math.PI)} />
+        <Row k="Circumference" v={km(circumference)} />
+        <Row k="Surface" v={`${(circumference ** 2 / Math.PI / 1e9).toFixed(1)} billion km²`} />
+        <Row k="Land" v={`${(land / 1e9).toFixed(1)} billion km²`} />
         <Row k="Inhabitants" v={count(world.totals.population)} />
         <Row k="Continents" v={`${world.continents.length} known`} />
         <Row k="Kingdoms" v={world.kingdoms.length} />
@@ -70,6 +108,7 @@ function PlanetPanel({ world, go }: { world: CampaignWorld; go: Nav }) {
             ))}
         </ul>
       </div>
+      <Heavens />
       <div>
         <h3 className={H}>Continents</h3>
         <ul className="mt-1 space-y-0.5 text-sm">

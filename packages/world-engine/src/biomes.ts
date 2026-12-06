@@ -60,6 +60,22 @@ export const BIOMES: Biome[] = [
 
 export const BIOME = Object.fromEntries(BIOMES.map((x) => [x.key, x.id])) as Record<string, number>;
 
+/**
+ * Families of peoples. Continents of one family lie side by side and may share land borders. Every
+ * other race stands alone: its continent is scattered elsewhere on the planet. Continents of
+ * different families (and every lone race's) are always parted by sea.
+ */
+export const RACE_FAMILIES = {
+  "elder-realms": { name: "The Elder Realms", races: ["humans", "elves", "dwarves"] },
+  "wild-clans": { name: "The Wild Clans", races: ["orcs", "trolls", "goblins"] },
+} as const;
+
+/** The family a race belongs to, or the race itself when it stands alone. */
+export function familyOf(race: string): string {
+  for (const [f, v] of Object.entries(RACE_FAMILIES)) if ((v.races as readonly string[]).includes(race)) return f;
+  return `alone:${race}`;
+}
+
 /** Climate of each known continent, by the race that lives there (from the lore descriptions). */
 export type ContinentClimate = {
   /** Preferred latitude band, −1 (south pole) to 1 (north pole). */

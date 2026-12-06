@@ -112,6 +112,11 @@
       "Bazaar of Elsewhere",
       "Goods from strange places; enables trade.",
       "Market of stalls hanging in mid-air"
+    ],
+    "spike-trap": [
+      "Fold Snare",
+      "A crease in space that folds shut on the first enemy to step in.",
+      "A patch of ground that looks slightly wrong"
     ]
   },
   "units": {

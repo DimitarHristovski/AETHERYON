@@ -27,7 +27,7 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 1. **Existing world integration** — ✅ this phase: planet hierarchy, territories, settlements, populations, ownership, rulers, planet navigation.
 2. **Founding the empire** — ✅ eligibility, willing supporters, political risks, the founding dialog and server-verified, persistent campaigns (see below).
 3. **Construction and economy** — ✅ the capital opens as a settlement generated from its territory, with multiracial building and training and server-kept saves (see below). Still to come: processing chains (silver, copper, goods) and opening further territories.
-4. **Military and defence** — mixed-race recruitment from resident populations, defending the founding territory against AI invasions, persistent damage.
+4. **Military and defence** — ✅ invasions of the capital by its real enemies, defensive battles with persistent results, spike traps (see below).
 5. **Territorial conquest** — invading neighbours on the territory graph, occupation vs integration, preserving captured buildings and peoples, cultural integration unlocking their buildings and units.
 6. **Established world simulation** — aggregated kingdom economies, armies and trade routes on the territory graph; AI wars between kingdoms; borders that move.
 7. **Large-scale civilization** — demographic groups (ages, professions, health, loyalty, migration), districts for cities, metropolises and megalopolises, multi-district sieges.
@@ -53,6 +53,14 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 - **Multiracial building** (simulation): a player has `cultures`; `place` and `place-line` take a `civ`, buildings remember their people, and each people's buildings train that people's units (a troll barracks trains Spear Warriors). The build menu has a tab per people. Prepared starts (`PlayerSetup.start`) raise standing buildings, resources and people deterministically, so saves replay exactly.
 - **Persistence**: `GET`/`PUT /campaign/:id/settlement` with the campaign token. The server accepts a save only if its setup is exactly the settlement its own planet and the campaign's empire produce (no invented resources or buildings) and it replays to the checksum it claims. The capital autosaves every minute and on leaving.
 
+## Defending the capital (Phase 4)
+
+- **Who attacks** (`threatFor`): the crown the empire rebelled against; the crown that still claims a contested borderland; otherwise the most dangerous foreign neighbour (an ancient superpower or great army) when the founding risk was moderate or worse; otherwise outlaws of the surrounding lands (a negotiated founding keeps the peace with the ceding crown, but not with its outlaws). Hosts come from the edge facing their homeland on the planet.
+- **How hard**: low/moderate/high/severe risk means 2/3/4/5 assaults (outlaws one fewer), the first 6 minutes after taking charge (outlaws 7), then every 5 minutes. Each wave is larger and better armed (spearmen, archers, men-at-arms, cavalry, then a battering ram from the third and a catapult from the fifth), in the invader's own people's units.
+- **Simulation**: off-map players (`PlayerSetup.external`) have no town on the map, are at war with everyone on it, are not run by the AI and never count toward defeat or victory. `GameSetup.invasions` schedules waves with a warning (60 s); a wave is *repelled* when its last soldier falls. If the seat falls, the settlement is captured as in any siege and the empire's capital is lost.
+- **Traps**: the spike pit (named and styled for every people: thornsnare, rune pitfall, bone pit…) is passable; the first enemy ground unit to step on it takes 45 damage and the trap is spent.
+- **The campaign remembers**: every verified capital save updates the campaign's record (buildings, people, soldiers, assaults repelled, the next assault, fallen or not), shown in the empire panel with the threat. A fallen capital can be raised anew from its territory (its history is lost). In the capital a clock counts down to the next assault.
+
 ## Data model
 
 Generated deterministically from a seed by `packages/world-engine` (`generateWorld`), so geometry never needs storing; only change is persisted.
@@ -65,8 +73,8 @@ World ─ config (seed, grid size, scale targets)
   kingdoms[144]   { lore slug/name/subrace/race, continent, capital {name, territory},
                     government, ruler {title, name, house}, dynasty, power, population,
                     wealth, army {standing, reserves}, stability, age, identity[], provinces[] }
-  provinces[~1,440] { name, kingdom, territories[], seat, population }
-  territories[~28,800] {
+  provinces[~2,000] { name, kingdom, territories[], seat, population }
+  territories[~40,000] {
       name, province, kingdom, continent, cells, areaKm², centre,
       biome mix, elevation, fertility, magic, coastal, river, climate,
       population, tier, settlements[] {name, tier, population, seat, districts}, villages, hamlets,
@@ -83,13 +91,13 @@ Ownership states: integrated, independent, contested, rebellious, occupied, aban
 
 ## How the planet is built
 
-1. **Continents**: twelve warped blobs placed by each race's climate (dwarves and undead toward the north, demons and abyssals far south, trolls and beastfolk near the equator); ridged noise raises mountain ranges; rivers run downhill to the sea.
+1. **Continents**: twelve warped blobs placed by each race's climate (dwarves and undead toward the north, demons and abyssals far south, trolls and beastfolk near the equator); ridged noise raises mountain ranges; rivers run downhill to the sea. Two **families** of peoples share land: the Elder Realms (humans, elves, dwarves) and the Wild Clans (orcs, trolls, goblins); their continents lie side by side and may share land borders. The undead, demons, abyssals, beastfolk, dragonkin and celestials each stand alone, and their continents are scattered around the planet between the two families. Continents that are not of one family are parted by open ocean: land rises only where a continent's pull clearly exceeds every other family's, so the oceans between them run hundreds of kilometres wide (never less than fourteen steps, about 890 km; most are well over 1,500 km). Archipelagos and lone isles ring the coasts, within sailing reach of the mainland; each belongs to its nearest continent and its people.
 2. **Kingdoms**: each lore kingdom is seeded where its terrain fits (mountain holds in the mountains, island realms on coasts), then spreads by a multi-source Dijkstra whose step cost is the land itself. Mountains, rivers and sea are expensive, so borders settle along them. Realms differ in strength, so some grow far larger.
 3. **Homelands**: biomes are pulled toward each kingdom's lore terrain, strongest at its heart (Azharan's deserts, Ashenhold's ash plains).
-4. **Provinces and territories**: the same growth inside each parent region, with targets of ~10 provinces per kingdom and ~20 territories per province.
-5. **People**: populations are heavy-tailed (fertility, rivers and coasts, kingdom power) and normalised to the target; royal capitals of the twelve mightiest crowns are megalopolises. Settlements, resident subraces (cities and borderlands are mixed), buildings, garrisons, classifications, strengths and weaknesses follow.
+4. **Provinces and territories**: the same growth inside each parent region, with targets of ~14 provinces per kingdom and ~20 territories per province.
+5. **People**: populations are heavy-tailed (fertility, rivers and coasts, kingdom power) and normalised to the target; royal capitals of the twelve mightiest crowns are megalopolises. Settlements, resident subraces, buildings, garrisons, classifications, strengths and weaknesses follow. **Every continent begins pure of race**: a territory's peoples are its kingdom's subrace and kin subraces of the same race (more mixed in cities and borderlands); other races arrive only through conquest and migration. Islets that no kingdom of their own continent can reach sink rather than pass to another continent.
 
-A full planet (2048×1024 cells, ~28,800 territories, ~815 million inhabitants) generates in about 2–3 s, in a Web Worker in the browser.
+A full planet (2880×1440 cells of ~63 km: a circumference of ~182,000 km, a diameter of ~58,000 km and a surface of ~10.6 billion km², about twenty times Earth's; ~40,000 territories, ~1.1 billion inhabitants) generates in about 8 s, in a Web Worker in the browser.
 
 ## Planet view
 
@@ -97,6 +105,7 @@ A full planet (2048×1024 cells, ~28,800 territories, ~815 million inhabitants) 
 
 - **Globe** (zoomed out): orthographic sphere with sunlight, atmospheric rim, stars; drag turns the planet.
 - **Map** (zoomed in, ×0.9 to ×40): flat, wrapping east–west; drag pans, wheel zooms about the cursor.
+- **The heavens** (public lore in `@aetheryon/lore/heavens`): Aetheryon circles a binary pair of suns, golden Solenne and the ember Vyr, which turn about each other. Both light the globe (a warm key light and a red fill), and the atmosphere glows on the sunward side. Three moons (Seren, Orrin, Lysa) orbit on tilted paths, passing in front of the planet and behind it; five sister worlds (Veyl, Caldris, ringed Ithrael, Morvayne, Nymeris) and eight named constellations fill the sky. The shader draws the suns, worlds and moons; space is otherwise transparent, so the constellations drawn behind it show through. All of this appears in the globe view only, and the planet inspector lists it.
 - **Crisp borders at any zoom**: the shader compares region ids sampled a fraction of a screen pixel apart (kingdom borders always, provinces from ×1.4, territories from ×4).
 - **Depth without tilting**: relief shading baked from elevation, smooth coasts from a land mask, shallows, surf, terrain detail that fades in as you descend, cloud shadows.
 - **Animation**: drifting clouds and their shadows, swelling and glinting water, flowing river shimmer, a pulsing selection, twinkling stars, smooth camera flights.
@@ -107,8 +116,8 @@ A full planet (2048×1024 cells, ~28,800 territories, ~815 million inhabitants) 
 | Risk | Mitigation |
 | --- | --- |
 | Generation cost | Typed arrays, precomputed per-cell costs, 64-bit Dijkstra keys (32-bit keys caused cascading duplicate expansions: 5 min → 3 s). Runs in a worker. |
-| Planet memory | ~20 MB of cell arrays; textures 4 × 8 MB at 2048×1024. Larger planets need tiling by continent. |
-| 28,800 labels and ~22,000 markers | Laid out only when the view changes; zoom thresholds keep the visible set small; collision culling. |
+| Planet memory | ~40 MB of cell arrays; textures 4 × 16.6 MB at 2880×1440 (within the 4096 texture limit of every WebGL device). Larger planets need tiling by continent. |
+| 40,000 labels and ~30,000 markers | Laid out only when the view changes; zoom thresholds keep the visible set small; collision culling. |
 | Simulating every kingdom in detail | Hierarchical simulation (planet → kingdom → province → territory), detailed ECS only for the active territory. |
 | Persisting a living world | Deltas only, batched; seed regenerates the rest. |
 | Mobile GPUs | Single shader pass; WebGL2 required for the planet view. |

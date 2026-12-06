@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlanetRenderer, PlanetView } from "@aetheryon/rendering-engine/planet";
+import { heavens } from "@aetheryon/lore/heavens";
 import { NONE } from "@aetheryon/world-engine";
 import { serverUrl } from "@/game/server";
 import { count, ELIGIBLE_CODE, EMPIRE_SLOT, FOUNDING_PATHS, PATH_LABEL, STATE_LABEL } from "./format";
@@ -48,8 +49,8 @@ export function CampaignView() {
     const { id, token } = JSON.parse(saved) as { id: string; token: string };
     fetch(`${serverUrl()}/campaign/${id}`, { headers: { "x-campaign-token": token } })
       .then(async (res) => {
-        const body = (await res.json()) as { ok: boolean; reason?: string; campaign?: { createdAt: string; empire: Campaign["empire"] } };
-        if (body.ok && body.campaign) setCampaign({ id, token, createdAt: body.campaign.createdAt, empire: body.campaign.empire });
+        const body = (await res.json()) as { ok: boolean; reason?: string; campaign?: { createdAt: string; empire: Campaign["empire"]; capital?: Campaign["capital"] } };
+        if (body.ok && body.campaign) setCampaign({ id, token, createdAt: body.campaign.createdAt, empire: body.campaign.empire, capital: body.campaign.capital });
         else {
           localStorage.removeItem(CAMPAIGN_KEY);
           setCampaignNote(`Your saved campaign could not be loaded: ${body.reason ?? "unknown reason"}.`);
@@ -96,7 +97,7 @@ export function CampaignView() {
       if (cancelled || !hostRef.current) return;
       const home = data.world.continents[0]!;
       renderer = new PlanetRenderer(
-        data.planet,
+        { ...data.planet, sky: heavens },
         {
           onHover: (cell) => {
             const t = territoryAt(cell);
@@ -214,7 +215,15 @@ export function CampaignView() {
   const hovered = hover && data ? data.world.territories[hover.territory] : null;
 
   // The capital replaces the planet while open (the planet's renderer is unmounted meanwhile).
-  if (inCapital && data && campaign) return <SettlementView world={data.world} campaign={campaign} onExit={() => setInCapital(false)} />;
+  if (inCapital && data && campaign)
+    return (
+      <SettlementView
+        world={data.world}
+        campaign={campaign}
+        onSaved={(capital) => setCampaign((c) => (c ? { ...c, capital } : c))}
+        onExit={() => setInCapital(false)}
+      />
+    );
 
   return (
     <div
@@ -315,6 +324,11 @@ export function CampaignView() {
                 campaign={campaign}
                 go={(t) => go({ level: "territory", id: t })}
                 onEnter={() => setInCapital(true)}
+                onRaiseAnew={() => {
+                  void fetch(`${serverUrl()}/campaign/${campaign.id}/settlement`, { method: "DELETE", headers: { "x-campaign-token": campaign.token } }).then((res) => {
+                    if (res.ok) setCampaign({ ...campaign, capital: undefined });
+                  });
+                }}
                 onAbandon={() => {
                   void fetch(`${serverUrl()}/campaign/${campaign.id}`, { method: "DELETE", headers: { "x-campaign-token": campaign.token } }).finally(() => {
                     localStorage.removeItem(CAMPAIGN_KEY);

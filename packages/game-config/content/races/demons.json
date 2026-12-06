@@ -112,6 +112,11 @@
       "Bargain Hall",
       "Every deal is binding; enables trade.",
       "Hall of stalls under burning ledgers"
+    ],
+    "spike-trap": [
+      "Hellfire Snare",
+      "A sigil that bursts into flame under the first enemy foot.",
+      "A smouldering sigil scratched into the ground"
     ]
   },
   "units": {

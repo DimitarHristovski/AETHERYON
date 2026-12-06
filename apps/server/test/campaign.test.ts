@@ -103,7 +103,7 @@ describe("the capital's settlement", () => {
     g.runTicks(200);
     const save = createSave(g, { name: "capital", player: 0, savedAt: 1 });
     const put = await call("PUT", `/campaign/${campaign.id}/settlement`, save, token);
-    expect(await put.json()).toEqual({ ok: true, tick: 200 });
+    expect(await put.json()).toMatchObject({ ok: true, tick: 200, capital: { tick: 200, fallen: false, repelled: 0 } });
     const got = (await (await call("GET", `/campaign/${campaign.id}/settlement`, undefined, token)).json()) as { save: { tick: number; checksum: string } };
     expect(got.save).toMatchObject({ tick: 200, checksum: save.checksum });
 

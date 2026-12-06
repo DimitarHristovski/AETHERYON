@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
+    "./heavens": "./src/heavens.ts",
     "./restricted": "./src/restricted/index.ts",
     "./visual": "./src/visual-index.ts"
   },

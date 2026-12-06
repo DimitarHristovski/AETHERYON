@@ -5,6 +5,7 @@ import { visualFiles } from "../src/visual-index";
 
 const publicDump = JSON.stringify({
   sovereign: publicLore.sovereign,
+  heavens: publicLore.heavens,
   races: publicLore.races,
   languages: publicLore.languages,
   continents: publicLore.continents,

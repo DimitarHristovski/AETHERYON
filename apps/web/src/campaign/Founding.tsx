@@ -10,17 +10,19 @@ import {
   POLICIES,
   suggestIdentity,
   WORLD_VERSION,
+  threatFor,
   type EmpireIdentity,
   type EmpireState,
   type World,
 } from "@aetheryon/world-engine";
+import type { SettlementSummary } from "@aetheryon/simulation";
 import { Heraldry } from "@/components/Heraldry";
 import { tinctureName } from "@/lib/heraldry";
 import { serverUrl } from "@/game/server";
 import { count, FOUNDING_PATHS, PATH_LABEL, pct, tierName } from "./format";
 import type { CampaignWorld } from "./world.worker";
 
-export type Campaign = { id: string; token: string; createdAt: string; empire: EmpireState };
+export type Campaign = { id: string; token: string; createdAt: string; empire: EmpireState; capital?: SettlementSummary };
 
 const H = "font-display text-[11px] tracking-widest text-bronze uppercase";
 const field = "frame w-full rounded-none bg-stone-900 px-2 py-1.5 text-sm text-parchment focus-visible:outline focus-visible:outline-gold";
@@ -312,7 +314,21 @@ function EmpireStats({ empire, compact = false }: { empire: EmpireState; compact
 }
 
 /** The player's empire. */
-export function EmpirePanel({ world, campaign, go, onAbandon, onEnter }: { world: CampaignWorld; campaign: Campaign; go: (territory: number) => void; onAbandon: () => void; onEnter: () => void }) {
+export function EmpirePanel({
+  world,
+  campaign,
+  go,
+  onAbandon,
+  onEnter,
+  onRaiseAnew,
+}: {
+  world: CampaignWorld;
+  campaign: Campaign;
+  go: (territory: number) => void;
+  onAbandon: () => void;
+  onEnter: () => void;
+  onRaiseAnew: () => void;
+}) {
   const [confirm, setConfirm] = useState(false);
   const e = campaign.empire;
   const t = world.territories[e.founding]!;
@@ -353,9 +369,7 @@ export function EmpirePanel({ world, campaign, go, onAbandon, onEnter }: { world
         <dt className="text-parchment-dim">Territories</dt>
         <dd>{e.territories.length}</dd>
       </dl>
-      <button type="button" onClick={onEnter} className={`${action} w-full text-gold-bright`}>
-        ENTER {i.capitalName.toUpperCase()}
-      </button>
+      <CapitalStatus world={world} campaign={campaign} onEnter={onEnter} onRaiseAnew={onRaiseAnew} />
       <EmpireStats empire={e} />
       <div>
         <h3 className={H}>Peoples of the empire</h3>
@@ -405,3 +419,53 @@ export function EmpirePanel({ world, campaign, go, onAbandon, onEnter }: { world
 }
 
 export { FOUNDING_PATHS };
+
+/** The capital's state from its last verified save, and the threat hanging over it. */
+function CapitalStatus({ world, campaign, onEnter, onRaiseAnew }: { world: CampaignWorld; campaign: Campaign; onEnter: () => void; onRaiseAnew: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  const e = campaign.empire;
+  const t = world.territories[e.founding]!;
+  const threat = threatFor(asWorld(world), e, t);
+  const c = campaign.capital;
+  const name = e.identity.capitalName;
+  return (
+    <section className="frame space-y-2 bg-stone-950/60 p-3" aria-label="The capital">
+      <h3 className={H}>{name}</h3>
+      {c ? (
+        <p className={`text-sm ${c.fallen ? "text-ember" : ""}`}>
+          {c.fallen
+            ? `${name} has fallen to its enemies.`
+            : `${c.buildings} buildings · ${c.units} people at work and arms (${c.soldiers} soldiers) · ${c.repelled} of ${c.invasions} assaults repelled · ${Math.floor(c.seconds / 60)} min of history`}
+        </p>
+      ) : (
+        <p className="text-sm text-parchment-dim">Not yet entered: the town still stands as it was when the empire was founded.</p>
+      )}
+      {threat && (
+        <p className="text-xs text-[#f2b38c]">
+          ⚔ {threat.name}: {threat.reason} {threat.waves} assaults expected from the {threat.from}
+          {c && !c.fallen && c.nextInvasionIn !== null ? `; the next in about ${Math.ceil(c.nextInvasionIn / 60)} min of play.` : `, the first ${Math.round(threat.firstSeconds / 60)} min after you take charge.`}
+        </p>
+      )}
+      {c?.fallen ? (
+        confirm ? (
+          <div className="flex gap-2">
+            <button type="button" className={`${action} text-gold-bright`} onClick={onRaiseAnew}>
+              RAISE IT ANEW
+            </button>
+            <button type="button" className={action} onClick={() => setConfirm(false)}>
+              NOT YET
+            </button>
+          </div>
+        ) : (
+          <button type="button" className={`${action} w-full`} onClick={() => setConfirm(true)}>
+            RAISE THE CAPITAL ANEW (its history is lost)
+          </button>
+        )
+      ) : (
+        <button type="button" onClick={onEnter} className={`${action} w-full text-gold-bright`}>
+          ENTER {name.toUpperCase()}
+        </button>
+      )}
+    </section>
+  );
+}

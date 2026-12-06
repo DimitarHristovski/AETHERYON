@@ -112,6 +112,11 @@
       "Causeway Market",
       "Traders meet on the old causeways; enables trade.",
       "Market stalls along a raised stone causeway"
+    ],
+    "spike-trap": [
+      "Viper Pit",
+      "A covered pit of hex-dipped spikes.",
+      "Woven palm leaves over a pit of dark spikes"
     ]
   },
   "units": {

@@ -22,6 +22,20 @@ export type PlanetData = {
   palette: Uint8Array;
   labels: PlanetLabel[];
   markers: PlanetMarker[];
+  sky?: PlanetSky;
+};
+
+/** Most moons and sister worlds the sky shader draws. */
+const MAX_MOONS = 4;
+const MAX_PLANETS = 6;
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+/** The planet's heavens: suns, moons, sister worlds and constellations, drawn around the globe. */
+export type PlanetSky = {
+  suns: { name: string; color: string; light: number; radius: number }[];
+  moons: { name: string; color: string; size: number; orbit: number; period: number; inclination: number; phase: number }[];
+  planets: { name: string; color: string; radius: number; sky: [number, number]; ringed: boolean }[];
+  constellations: { name: string; stars: [number, number][]; lines: [number, number][] }[];
 };
 
 export type PlanetLabel = { text: string; x: number; y: number; level: "continent" | "kingdom" | "province" | "territory"; minZoom: number; maxZoom: number };
@@ -77,6 +91,16 @@ uniform float uSelKingdom;
 uniform float uHover;
 uniform float uPolitical;
 uniform float uOwnSlot;
+// The heavens. Suns: screen x, y, radius, light share. Light: direction from the planet (camera space).
+uniform vec4 uSun0;
+uniform vec4 uSun1;
+uniform vec3 uSunCol0;
+uniform vec3 uSunCol1;
+uniform vec3 uLight0;
+uniform vec3 uLight1;
+// Moons: screen x, y, radius, depth (> 0 in front of the planet). Planets: x, y, radius, ringed.
+${range(MAX_MOONS).map((i) => `uniform vec4 uMoon${i};\nuniform vec3 uMoonCol${i};`).join("\n")}
+${range(MAX_PLANETS).map((i) => `uniform vec4 uPlanet${i};\nuniform vec3 uPlanetCol${i};`).join("\n")}
 
 const float PI = 3.14159265;
 
@@ -89,6 +113,61 @@ float byte(float v) { return floor(v * 255.0 + 0.5); }
 vec2 wrapUV(vec2 uv) { return vec2(fract(uv.x), clamp(uv.y, 0.0005, 0.9995)); }
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+// Premultiplied "over".
+vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }
+
+/** A sphere lit by both suns from directions l0 and l1 (premultiplied colour; antialiased edge). */
+vec4 sphere(vec2 px, vec4 b, vec3 col, vec3 l0, vec3 l1, float banded, float seed) {
+  if (b.z <= 0.0) return vec4(0.0);
+  vec2 d = (px - b.xy) / b.z;
+  float r = length(d);
+  if (r > 1.0) return vec4(0.0);
+  vec3 n = vec3(d.x, -d.y, sqrt(max(0.0, 1.0 - r * r)));
+  float tex = texture(uClouds, d * 0.3 + seed).r;
+  vec3 base = banded > 0.5 ? col * (0.82 + 0.22 * sin(d.y * 16.0 + tex * 5.0)) : col * (0.72 + 0.5 * tex);
+  vec3 lit = base * (0.05 + max(dot(n, l0), 0.0) * uSun0.w * uSunCol0 + max(dot(n, l1), 0.0) * uSun1.w * uSunCol1);
+  float a = clamp((1.0 - r) * b.z + 0.5, 0.0, 1.0);
+  return vec4(lit * a, a);
+}
+
+/** Light directions for a sister world in the sky: towards each sun on screen. */
+vec3 skyLight(vec2 at, vec4 sun) {
+  vec2 d = sun.xy - at;
+  return normalize(vec3(d.x, -d.y, length(d) * 0.35));
+}
+
+/** A planet with its ring: the far half of the ring behind the disc, the near half in front. */
+vec4 ringedPlanet(vec2 px, vec4 b, vec3 col, float seed) {
+  vec4 disc = sphere(px, b, col, skyLight(b.xy, uSun0), skyLight(b.xy, uSun1), 1.0, seed);
+  if (b.w < 0.5) return disc;
+  vec2 q = px - b.xy;
+  float c = cos(-0.35), s = sin(-0.35);
+  q = vec2(c * q.x - s * q.y, s * q.x + c * q.y);
+  float e = length(q / vec2(2.3 * b.z, 0.62 * b.z));
+  float band = smoothstep(0.6, 0.66, e) * (1.0 - smoothstep(0.96, 1.0, e)) * (0.55 + 0.3 * sin(e * 60.0));
+  vec4 ring = vec4(col * 1.1 * band * 0.8, band * 0.8);
+  return q.y > 0.0 ? over(ring, disc) : over(disc, ring);
+}
+
+/** A sun: a white-hot disc in its colour, with a wide corona. */
+vec4 sun(vec2 px, vec4 b, vec3 col) {
+  if (b.z <= 0.0) return vec4(0.0);
+  float r = length(px - b.xy) / b.z;
+  float disc = clamp((1.0 - r) * b.z + 0.5, 0.0, 1.0);
+  vec3 core = mix(vec3(1.0), col, smoothstep(0.0, 1.0, r));
+  float corona = exp(-max(r - 1.0, 0.0) * 1.6) * 0.55 + exp(-max(r - 1.0, 0.0) * 0.25) * 0.12;
+  vec3 c = core * disc + col * corona * (1.0 - disc);
+  float a = max(disc, corona * 0.9);
+  return vec4(c, a);
+}
+
+/** Moons in front of the planet (front > 0.5) or behind it, over \`under\`. */
+vec4 moons(vec2 px, vec4 under, float front) {
+  vec4 acc = under;
+${range(MAX_MOONS).map((i) => `  if ((uMoon${i}.w > 0.0) == (front > 0.5)) acc = over(sphere(px, uMoon${i}, uMoonCol${i}, uLight0, uLight1, 0.0, ${(i * 0.31 + 0.1).toFixed(2)}), acc);`).join("\n")}
+  return acc;
+}
 
 vec3 shadeWorld(vec2 uv, float pxUV, float facing) {
   uv = wrapUV(uv);
@@ -197,11 +276,22 @@ void main() {
     vec2 d = (px - uScreen * 0.5) / R;
     float r2 = dot(d, d);
     if (r2 > 1.0) {
-      // Space, with a thin glow of atmosphere at the limb.
-      float glow = exp(-(sqrt(r2) - 1.0) * 18.0) * 0.55;
+      // Space: stars, the twin suns, the sister worlds and the moons, with a glow of atmosphere at
+      // the limb. Transparent elsewhere, so the constellations drawn behind show through.
       vec2 sp = floor(px / 2.0);
-      float star = step(0.9965, hash(sp)) * (0.5 + 0.5 * sin(uTime * (1.0 + hash(sp + 3.0) * 3.0)));
-      finalColor = vec4(vec3(0.02, 0.03, 0.06) + vec3(0.35, 0.55, 0.95) * glow + star * 0.8, 1.0);
+      float star = step(0.9965, hash(sp)) * (0.5 + 0.5 * sin(uTime * (1.0 + hash(sp + 3.0) * 3.0))) * 0.8;
+      vec4 acc = vec4(vec3(star), star);
+${range(MAX_PLANETS).map((i) => `      acc = over(ringedPlanet(px, uPlanet${i}, uPlanetCol${i}, ${(i * 0.23 + 0.5).toFixed(2)}), acc);`).join("\n")}
+      acc = over(sun(px, uSun1, uSunCol1), acc);
+      acc = over(sun(px, uSun0, uSunCol0), acc);
+      acc = moons(px, acc, 0.0);
+      // The atmosphere glows brighter on the sunward side.
+      vec2 dn = normalize(d);
+      float sunward = 0.55 + 0.45 * max(dot(vec3(dn.x, -dn.y, 0.0), uLight0), 0.0);
+      float glow = exp(-(sqrt(r2) - 1.0) * 18.0) * 0.6 * sunward;
+      acc = over(vec4(vec3(0.35, 0.55, 0.95) * glow, glow), acc);
+      acc = moons(px, acc, 1.0);
+      finalColor = acc;
       return;
     }
     float z = sqrt(1.0 - r2);
@@ -213,12 +303,13 @@ void main() {
     vec2 uv = vec2(lon / (2.0 * PI) + 0.5, 0.5 - lat / PI);
     float pxUV = 1.0 / (uWorld.x * uZoom * max(z, 0.15));
     vec3 col = shadeWorld(uv, pxUV, z);
-    // Sunlight from the upper left and the atmosphere's rim light.
+    // Light of the twin suns (golden Solenne, ember Vyr) and the atmosphere's rim light.
     vec3 n = vec3(d.x, -d.y, z);
-    float light = clamp(dot(n, normalize(vec3(-0.45, 0.5, 0.75))), 0.0, 1.0);
-    col *= 0.35 + 0.75 * light;
+    float l0 = clamp(dot(n, uLight0), 0.0, 1.0) * uSun0.w;
+    float l1 = clamp(dot(n, uLight1), 0.0, 1.0) * uSun1.w;
+    col *= 0.3 + 0.72 * l0 * uSunCol0 + 0.72 * l1 * uSunCol1;
     col = mix(col, vec3(0.45, 0.65, 1.0), pow(1.0 - z, 3.0) * 0.6);
-    finalColor = vec4(col, 1.0);
+    finalColor = moons(px, vec4(col, 1.0), 1.0);
   } else {
     vec2 cell = uCenter + (px - uScreen * 0.5) / uZoom;
     if (cell.y < 0.0 || cell.y > uWorld.y) {
@@ -306,6 +397,14 @@ export class PlanetRenderer {
   /** Original ownership-state codes, restored when an overlay is removed. */
   private baseStates: Uint8Array | null = null;
   private labelLayer = new Container();
+  /** Constellations, behind the planet (the shader leaves space transparent). */
+  private skyLayer = new Container();
+  /** Names of the suns, moons and sister worlds. */
+  private skyNames = new Container();
+  private skyLines = new Graphics();
+  private constellationNames: Text[] = [];
+  private bodyNames: { text: Text; kind: "sun" | "moon" | "planet"; index: number }[] = [];
+  private skySize = { w: 0, h: 0 };
   private markerLayer = new Container();
   private labelPool: Text[] = [];
   private markerGfx = new Graphics();
@@ -357,12 +456,21 @@ export class PlanetRenderer {
         uHover: { value: -1, type: "f32" },
         uPolitical: { value: 1, type: "f32" },
         uOwnSlot: { value: -1, type: "f32" },
+        uSun0: { value: new Float32Array([0, 0, 0, 0]), type: "vec4<f32>" },
+        uSun1: { value: new Float32Array([0, 0, 0, 0]), type: "vec4<f32>" },
+        uSunCol0: { value: new Float32Array([1, 1, 1]), type: "vec3<f32>" },
+        uSunCol1: { value: new Float32Array([1, 1, 1]), type: "vec3<f32>" },
+        uLight0: { value: new Float32Array([-0.45, 0.5, 0.75]), type: "vec3<f32>" },
+        uLight1: { value: new Float32Array([0, 0, 1]), type: "vec3<f32>" },
+        ...Object.fromEntries(range(MAX_MOONS).flatMap((i) => [[`uMoon${i}`, { value: new Float32Array([0, 0, 0, 0]), type: "vec4<f32>" }], [`uMoonCol${i}`, { value: new Float32Array([1, 1, 1]), type: "vec3<f32>" }]])),
+        ...Object.fromEntries(range(MAX_PLANETS).flatMap((i) => [[`uPlanet${i}`, { value: new Float32Array([0, 0, 0, 0]), type: "vec4<f32>" }], [`uPlanetCol${i}`, { value: new Float32Array([1, 1, 1]), type: "vec3<f32>" }]])),
       },
     };
     this.shader = new Shader({ glProgram: GlProgram.from({ vertex: VERTEX, fragment: FRAGMENT, name: "planet" }), resources });
     this.u = (this.shader.resources as { planetUniforms: { uniforms: Record<string, number | Float32Array> } }).planetUniforms.uniforms;
     this.mesh = new Mesh({ geometry: this.quad(1, 1), shader: this.shader });
-    this.app.stage.addChild(this.mesh, this.markerLayer, this.labelLayer);
+    this.app.stage.addChild(this.skyLayer, this.mesh, this.skyNames, this.markerLayer, this.labelLayer);
+    this.setupSky();
     this.markerLayer.addChild(this.markerGfx);
     this.bindInput();
     this.app.ticker.add((t) => this.frame(t.elapsedMS));
@@ -505,6 +613,7 @@ export class PlanetRenderer {
     u.uZoom = this.view.zoom;
     u.uGlobe = this.mode === "globe" ? 1 : 0;
     u.uTime = this.time;
+    this.updateSky(sw, sh);
     u.uSelTerritory = this.selection.territory;
     u.uSelProvince = this.selection.province;
     u.uSelKingdom = this.selection.kingdom;
@@ -514,6 +623,110 @@ export class PlanetRenderer {
     if (this.labelsDirty) this.layoutOverlay();
     // Royal capitals breathe.
     this.markerGfx.alpha = 1;
+  }
+
+  private setupSky() {
+    const sky = this.data.sky;
+    if (!sky) return;
+    const hex = (c: string) => [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255];
+    const u = this.u;
+    sky.suns.slice(0, 2).forEach((s, i) => (u[`uSunCol${i}`] as Float32Array).set(hex(s.color)));
+    sky.moons.slice(0, MAX_MOONS).forEach((m, i) => (u[`uMoonCol${i}`] as Float32Array).set(hex(m.color)));
+    sky.planets.slice(0, MAX_PLANETS).forEach((p, i) => (u[`uPlanetCol${i}`] as Float32Array).set(hex(p.color)));
+    this.skyLayer.addChild(this.skyLines);
+    const faint: TextStyleOptions = { fontFamily: "Cinzel, Georgia, serif", fontSize: 10, fill: 0x9fb2d8, letterSpacing: 2 };
+    for (const c of sky.constellations) {
+      const t = new Text({ text: c.name.toUpperCase(), style: faint });
+      t.anchor.set(0.5, 0);
+      t.alpha = 0.55;
+      this.constellationNames.push(t);
+      this.skyLayer.addChild(t);
+    }
+    const named = (kind: "sun" | "moon" | "planet", list: { name: string }[]) =>
+      list.forEach((b, index) => {
+        const text = new Text({ text: b.name, style: { fontFamily: "Georgia, serif", fontSize: kind === "sun" ? 12 : 10, fontStyle: "italic", fill: kind === "sun" ? 0xffe2a8 : 0xd6dcea, stroke: { color: 0x05070c, width: 3 } } });
+        text.anchor.set(0.5, 0);
+        text.alpha = 0.8;
+        this.bodyNames.push({ text, kind, index });
+        this.skyNames.addChild(text);
+      });
+    named("sun", sky.suns.slice(0, 2));
+    named("moon", sky.moons.slice(0, MAX_MOONS));
+    named("planet", sky.planets.slice(0, MAX_PLANETS));
+  }
+
+  /** Moves the heavens: Vyr turns about Solenne, the moons circle the planet, the stars twinkle. */
+  private updateSky(sw: number, sh: number) {
+    const sky = this.data.sky;
+    const u = this.u;
+    const globe = this.mode === "globe";
+    this.skyLayer.visible = this.skyNames.visible = globe && !!sky;
+    if (!sky || !globe) return;
+    const t = this.time;
+    const cx = sw / 2;
+    const cy = sh / 2;
+    const R = (this.view.zoom * this.data.width) / (2 * Math.PI);
+    const set = (name: string, v: number[]) => (u[name] as Float32Array).set(v);
+
+    // The twin suns, high on the left; Vyr circles Solenne.
+    const s0 = sky.suns[0];
+    const s1 = sky.suns[1];
+    const sun0 = { x: sw * 0.1, y: sh * 0.24 };
+    const a = (t / 320) * 2 * Math.PI;
+    const sun1 = { x: sun0.x + Math.cos(a) * 64, y: sun0.y + Math.sin(a) * 20 };
+    if (s0) set("uSun0", [sun0.x, sun0.y, s0.radius, s0.light]);
+    if (s1) set("uSun1", [sun1.x, sun1.y, s1.radius, s1.light]);
+    const lightFrom = (p: { x: number; y: number }) => {
+      const dx = p.x - cx;
+      const dy = -(p.y - cy);
+      const len = Math.hypot(dx, dy) || 1;
+      const v = [dx / len, dy / len, 0.85];
+      const n = Math.hypot(v[0]!, v[1]!, v[2]!);
+      return v.map((x) => x / n);
+    };
+    set("uLight0", lightFrom(sun0));
+    set("uLight1", lightFrom(sun1));
+
+    // Moons on tilted orbits, passing in front of the planet and behind it.
+    const moons = sky.moons.slice(0, MAX_MOONS).map((m) => {
+      const th = (m.phase * Math.PI) / 180 + (t / m.period) * 2 * Math.PI;
+      const inc = (m.inclination * Math.PI) / 180;
+      const x = Math.cos(th) * m.orbit;
+      const y = -Math.sin(th) * Math.sin(inc) * m.orbit;
+      const z = Math.sin(th) * Math.cos(inc) * m.orbit;
+      const r = m.size * R * (1 + (0.08 * z) / m.orbit);
+      return { x: cx + x * R, y: cy - y * R, r, z };
+    });
+    moons.forEach((m, i) => set(`uMoon${i}`, [m.x, m.y, m.r, m.z >= 0 ? 1 : -1]));
+
+    const planets = sky.planets.slice(0, MAX_PLANETS).map((p) => ({ x: p.sky[0] * sw, y: p.sky[1] * sh, r: p.radius }));
+    planets.forEach((p, i) => set(`uPlanet${i}`, [p.x, p.y, p.r, sky.planets[i]!.ringed ? 1 : 0]));
+
+    // Names, hidden where the planet stands in front.
+    const hidden = (x: number, y: number, behind: boolean) => behind && Math.hypot(x - cx, y - cy) < R;
+    for (const b of this.bodyNames) {
+      const p = b.kind === "sun" ? (b.index === 0 ? { ...sun0, r: s0?.radius ?? 0 } : { ...sun1, r: s1?.radius ?? 0 }) : b.kind === "moon" ? moons[b.index]! : planets[b.index]!;
+      const behind = b.kind !== "moon" || (moons[b.index]!.z < 0);
+      b.text.position.set(p.x, p.y + p.r + 3);
+      b.text.visible = !hidden(p.x, p.y, behind) && p.r * 2 > 3 && p.x > -50 && p.x < sw + 50 && p.y > -20 && p.y < sh + 20;
+    }
+
+    // Constellations: drawn again only when the view's size changes; they twinkle as a whole.
+    if (this.skySize.w !== sw || this.skySize.h !== sh) {
+      this.skySize = { w: sw, h: sh };
+      const g = this.skyLines;
+      g.clear();
+      sky.constellations.forEach((c, k) => {
+        const pts = c.stars.map(([x, y]) => ({ x: x * sw, y: y * sh }));
+        for (const [i, j] of c.lines) g.moveTo(pts[i]!.x, pts[i]!.y).lineTo(pts[j]!.x, pts[j]!.y);
+        g.stroke({ width: 1, color: 0x7d93c4, alpha: 0.35 });
+        for (const p of pts) g.circle(p.x, p.y, 1.8).fill({ color: 0xf4f0ff, alpha: 0.95 }).circle(p.x, p.y, 4).fill({ color: 0xb8c8ff, alpha: 0.15 });
+        const low = pts.reduce((m, p) => (p.y > m.y ? p : m), pts[0]!);
+        const mid = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+        this.constellationNames[k]!.position.set(mid, low.y + 8);
+      });
+    }
+    this.skyLayer.alpha = 0.85 + 0.15 * Math.sin(t * 0.7);
   }
 
   private emitView() {

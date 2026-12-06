@@ -102,3 +102,28 @@ describe("opening the capital", () => {
     expect(plan.peoplePerWorker).toBeGreaterThan(0);
   });
 });
+
+describe("threats to the capital", () => {
+  it("come from the crown it rebelled against, or outlaws for a ceded frontier", async () => {
+    const { settlementPlan, threatFor } = await import("../src/index");
+    const reb = all.find((x) => x.path === "rebellion")!;
+    const r = foundEmpire(world, reb.territory, suggestIdentity(world, reb.territory));
+    if (!r.ok) throw new Error("not founded");
+    const t = world.territories[reb.territory]!;
+    const threat = threatFor(world, r.empire, t)!;
+    expect(threat).toMatchObject({ kind: "crown", kingdom: world.kingdoms[t.kingdom]!.slug });
+    expect(threat.waves).toBe({ low: 2, moderate: 3, high: 4, severe: 5 }[reb.risk]);
+    const plan = settlementPlan(world, r.empire, reb.territory);
+    expect(plan.setup.players[1]).toMatchObject({ kingdom: threat.kingdom, external: true });
+    expect(plan.setup.invasions).toHaveLength(threat.waves);
+    // Later waves are larger.
+    const size = (i: number) => plan.setup.invasions![i]!.units.reduce((n, u) => n + u.count, 0);
+    expect(size(threat.waves - 1)).toBeGreaterThan(size(0));
+
+    const neg = all.find((x) => x.path === "negotiated")!;
+    const n = foundEmpire(world, neg.territory, suggestIdentity(world, neg.territory));
+    if (!n.ok) throw new Error("not founded");
+    const nt = threatFor(world, n.empire, world.territories[neg.territory]!);
+    expect(nt?.kind === "outlaws" || nt?.reason.includes("border")).toBe(true);
+  });
+});

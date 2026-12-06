@@ -245,6 +245,7 @@ export class GameServer {
           const r = await this.campaigns.saveSettlement(id, token, JSON.parse(await readBody(req, MAX_CHRONICLE_BODY)));
           return reply(r.ok ? 200 : r.status, r);
         }
+        if (req.method === "DELETE") return reply((await this.campaigns.resetSettlement(id, token)) ? 200 : 404, { ok: true });
         return reply(405, { ok: false, reason: "method not allowed" });
       }
       if (sub !== undefined) return reply(404, { ok: false, reason: "not found" });

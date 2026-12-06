@@ -834,6 +834,13 @@ export class GameRenderer {
           body.addChild(g);
           return { root, body, bar, signature };
         }
+        if (def?.trap) {
+          // A trap seen from above: a dark square of turf with stake tips showing.
+          g.rect(-W / 2 + 2, -H / 2 + 2, W - 4, H - 4).fill({ color: 0x3a2e22, alpha: 0.9 }).stroke({ width: 1, color: color, alpha: 0.7 });
+          for (let i = 0; i < 4; i++) g.circle(-W / 4 + (i % 2) * (W / 2), -H / 4 + Math.floor(i / 2) * (H / 2), 1.6).fill(0xd8c690);
+          body.addChild(g);
+          return { root, body, bar, signature };
+        }
         if (def && (def.wall || def.gate)) {
           drawWall(g, this.wallMask(e), def.id === "palisade" ? 0x7a5a32 : 0xb9b2a2, def.gate ? (w.get(e, Gate)?.locked ? "locked" : "open") : null, color);
           body.addChild(g);

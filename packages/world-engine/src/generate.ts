@@ -10,7 +10,7 @@ import { getCivilization, raceCivilizations } from "@aetheryon/game-config";
 import { Rng } from "@aetheryon/game-engine";
 import { races as loreRaces } from "@aetheryon/lore";
 import { ValueNoise } from "@aetheryon/map-engine";
-import { BIOME, BIOMES, CONTINENT_CLIMATE, TERRAIN_BIOMES } from "./biomes";
+import { BIOME, BIOMES, CONTINENT_CLIMATE, familyOf, TERRAIN_BIOMES } from "./biomes";
 import { cellDistance, grow, type Grid } from "./grow";
 import { Namer } from "./names";
 import {
@@ -29,9 +29,17 @@ import {
   type WorldConfig,
 } from "./types";
 
-const KM_PER_CELL = 20;
+/** Kilometres across one cell: a planet ten times Earth-sized maps of 20 km cells in area (≈63 km). */
+const KM_PER_CELL = 20 * Math.sqrt(10);
 /** Sea this many cells from land can be crossed by influence (islands join their neighbours). */
 const SEA_REACH = 10;
+/** Farthest open sea, in steps from a coast, where islands rise. */
+const ISLAND_REACH = 10;
+/** Land of different families never comes closer than this (cells): a sea channel parts them. */
+/** Least open sea, in steps, between the land of different families (lone races count as their own). */
+const FAMILY_GAP = 14;
+/** How far a continent's pull must exceed another family's before the land rises: a wide ocean between them. */
+const FAMILY_MARGIN = 0.3;
 
 const GOVERNMENTS: Record<string, string> = {
   humans: "Feudal monarchy",
@@ -105,12 +113,27 @@ export function generateWorld(partial: Partial<WorldConfig> = {}): World {
   const specialN = new ValueNoise(`${config.seed}/special`);
 
   const crng = rng.fork("continents");
-  const order = races.map((_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = crng.int(0, i);
-    [order[i], order[j]] = [order[j]!, order[i]!];
-  }
-  const baseRadius = Math.sqrt((N * 0.3) / (Math.PI * races.length));
+  // Continents of one family lie side by side; lone races are scattered between and around them.
+  const shuffle = <T,>(xs: T[]) => {
+    for (let i = xs.length - 1; i > 0; i--) {
+      const j = crng.int(0, i);
+      [xs[i], xs[j]] = [xs[j]!, xs[i]!];
+    }
+    return xs;
+  };
+  const groups = [...new Set(races.map((r) => familyOf(r.slug)))].map((f) => shuffle(races.map((r, i) => [r, i] as const).filter(([r]) => familyOf(r.slug) === f).map(([, i]) => i)));
+  const blocks = groups.filter((g) => g.length > 1);
+  const alone = shuffle(groups.filter((g) => g.length === 1));
+  // Spread the lone continents evenly among the family blocks.
+  const sequence: number[][] = [];
+  const per = alone.length / Math.max(1, blocks.length);
+  blocks.forEach((b, i) => {
+    sequence.push(b);
+    sequence.push(...alone.slice(Math.round(i * per), Math.round((i + 1) * per)));
+  });
+  if (blocks.length === 0) sequence.push(...alone);
+  const order = sequence.flat();
+  const baseRadius = Math.sqrt((N * 0.4) / (Math.PI * races.length));
   const centres = races.map((race, i) => {
     const climate = CONTINENT_CLIMATE[race.slug]!;
     const slot = order.indexOf(i);
@@ -119,7 +142,10 @@ export function generateWorld(partial: Partial<WorldConfig> = {}): World {
     return { x, y, r: baseRadius * (0.8 + crng.next() * 0.45) };
   });
 
+  const families = [...new Set(races.map((r) => familyOf(r.slug)))];
+  const famOf = Uint8Array.from(races, (r) => families.indexOf(familyOf(r.slug)));
   const elevation = new Float32Array(N);
+  const infl = new Float64Array(races.length);
   const continentOf = new Uint8Array(N).fill(255);
   const land = new Uint8Array(N);
   for (let y = 0; y < H; y++) {
@@ -135,11 +161,16 @@ export function generateWorld(partial: Partial<WorldConfig> = {}): World {
         if (dx > W / 2) dx = W - dx;
         const d = Math.hypot(dx, (y + wy - c.y) * 1.15);
         const inf = 1 - d / c.r;
+        infl[k] = inf;
         if (inf > best) ((best = inf), (bestK = k));
       }
+      // The strongest pull of a continent of another family: land rises only well clear of it.
+      let rival = -Infinity;
+      for (let k = 0; k < centres.length; k++) if (famOf[k] !== famOf[bestK] && infl[k]! > rival) rival = infl[k]!;
       const coast = (coastN.fbm(x / 40, y / 40, 4) - 0.5) * 0.55;
       const value = best + coast;
-      if (value > 0.05 && y > 6 && y < H - 7) {
+      const clear = best - rival + coast * 0.6 > FAMILY_MARGIN;
+      if (value > 0.05 && clear && y > 6 && y < H - 7) {
         land[i] = 1;
         continentOf[i] = bestK;
         const ridge = 1 - Math.abs(2 * ridgeN.fbm(x / 70, y / 70, 4) - 1);
@@ -147,6 +178,67 @@ export function generateWorld(partial: Partial<WorldConfig> = {}): World {
         elevation[i] = Math.min(1, 0.1 + Math.min(1, value) * 0.3 + Math.pow(ridge, 4) * (0.5 + relief) + relief * 0.25);
       } else {
         elevation[i] = Math.max(0, 0.1 + value * 0.2);
+      }
+    }
+  }
+
+  // Islands: archipelagos and lone isles in the coastal seas, each belonging to the nearest
+  // continent (and so to its race). Most lie within sailing reach of the mainland.
+  {
+    const islandN = new ValueNoise(`${config.seed}/islands`);
+    const dist = new Uint8Array(N).fill(255);
+    const owner = new Uint8Array(N).fill(255);
+    const queue = new Int32Array(N);
+    let head = 0;
+    let tail = 0;
+    for (let i = 0; i < N; i++) if (land[i]) ((dist[i] = 0), (owner[i] = continentOf[i]!), (queue[tail++] = i));
+    while (head < tail) {
+      const c = queue[head++]!;
+      const d = dist[c]!;
+      if (d >= ISLAND_REACH) continue;
+      for (const nb of neighbours4(c, W, H)) if (dist[nb] === 255) ((dist[nb] = d + 1), (owner[nb] = owner[c]!), (queue[tail++] = nb));
+    }
+    for (let y = 8; y < H - 9; y++)
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        const d = dist[i]!;
+        if (land[i] || d < 3 || d > ISLAND_REACH) continue;
+        // Island clusters: broad noise chooses the archipelagos, fine noise raises the isles.
+        const cluster = islandN.fbm(x / 55, y / 55, 2);
+        const isle = islandN.fbm(x / 7 + 300, y / 7 + 300, 3);
+        const fade = (d - 3) / (ISLAND_REACH - 3);
+        if (cluster > 0.52 && isle > 0.6 + fade * 0.12) {
+          land[i] = 1;
+          continentOf[i] = owner[i]!;
+          elevation[i] = 0.14 + (isle - 0.6) * 1.2;
+        }
+      }
+  }
+
+  // Peoples of different families never share a land border, nor islands within FAMILY_GAP cells of
+  // each other: wherever land of two families comes that close, the sea takes it.
+  {
+    const near = families.map(() => new Uint8Array(N).fill(255));
+    const queue = new Int32Array(N);
+    families.forEach((_, f) => {
+      const dist = near[f]!;
+      let head = 0;
+      let tail = 0;
+      for (let i = 0; i < N; i++) if (land[i] && famOf[continentOf[i]!] === f) ((dist[i] = 0), (queue[tail++] = i));
+      while (head < tail) {
+        const c = queue[head++]!;
+        const d = dist[c]!;
+        if (d >= FAMILY_GAP) continue;
+        for (const nb of neighbours4(c, W, H)) if (dist[nb] === 255) ((dist[nb] = d + 1), (queue[tail++] = nb));
+      }
+    });
+    for (let i = 0; i < N; i++) {
+      if (!land[i]) continue;
+      const f = famOf[continentOf[i]!]!;
+      if (near.some((d, g) => g !== f && d[i]! <= FAMILY_GAP)) {
+        land[i] = 0;
+        continentOf[i] = 255;
+        elevation[i] = 0.06;
       }
     }
   }
@@ -295,8 +387,17 @@ export function generateWorld(partial: Partial<WorldConfig> = {}): World {
     parentOfLabel: ks.map((k) => k.continent),
     claimable: (i) => land[i] === 1,
   });
-  // Land no seed could reach (remote islets) joins the nearest kingdom of its continent.
+  // Land no seed could reach (remote islets) joins the nearest kingdom; an islet that would thereby
+  // pass to another continent's kingdom sinks instead, so every continent stays its own race's.
   fillUnclaimed(kingdomGrow, land, W, H);
+  for (let i = 0; i < N; i++) {
+    if (land[i] && ks[kingdomGrow[i]!]!.continent !== continentOf[i]) {
+      land[i] = 0;
+      continentOf[i] = 255;
+      natural[i] = BIOME.sea!;
+      kingdomGrow[i] = -1;
+    }
+  }
   // Homelands take on the character of their lore terrain, strongest at the heart of the realm.
   const biome = new Uint8Array(N);
   const kSize = new Float64Array(ks.length);
@@ -349,6 +450,7 @@ export function generateWorld(partial: Partial<WorldConfig> = {}): World {
     parentOfLabel: provinceKingdom,
     claimable: (i) => land[i] === 1,
   });
+  fillWithin(provinceGrow, land, W, H, kingdomOfCell, provinceKingdom);
   fillUnclaimed(provinceGrow, land, W, H);
 
   const provinceCells: number[][] = provinceSeeds.map(() => []);
@@ -377,6 +479,7 @@ export function generateWorld(partial: Partial<WorldConfig> = {}): World {
     parentOfLabel: territoryProvince,
     claimable: (i) => land[i] === 1,
   });
+  fillWithin(territoryGrow, land, W, H, provinceGrow, territoryProvince);
   fillUnclaimed(territoryGrow, land, W, H);
   // ───────────── Cell arrays ─────────────
   const cells = {
@@ -755,6 +858,44 @@ function spreadSeeds(rng: Rng, grid: Grid, cells: number[], count: number): numb
   return seeds;
 }
 
+/**
+ * Gives unlabelled land (an island its region's growth could not reach across another region's
+ * coast) the nearest label of the same parent region, searching across the sea.
+ */
+function fillWithin(label: Int32Array, land: Uint8Array, W: number, H: number, parentOfCell: ArrayLike<number>, parentOfLabel: number[]) {
+  const N = W * H;
+  const missing = new Map<number, number>();
+  for (let i = 0; i < N; i++) if (land[i] && label[i]! < 0) missing.set(parentOfCell[i]!, (missing.get(parentOfCell[i]!) ?? 0) + 1);
+  if (missing.size === 0) return;
+  const queue = new Int32Array(N);
+  const carry = new Int32Array(N);
+  const seen = new Uint32Array(N);
+  let stamp = 0;
+  for (const [parent, count] of missing) {
+    stamp++;
+    let left = count;
+    let head = 0;
+    let tail = 0;
+    for (let i = 0; i < N; i++) {
+      const l = label[i]!;
+      if (l >= 0 && parentOfLabel[l] === parent) ((queue[tail++] = i), (carry[i] = l), (seen[i] = stamp));
+    }
+    while (head < tail && left > 0) {
+      const c = queue[head++]!;
+      for (const nb of neighbours4(c, W, H)) {
+        if (seen[nb] === stamp) continue;
+        seen[nb] = stamp;
+        carry[nb] = carry[c]!;
+        if (land[nb] && label[nb]! < 0 && parentOfCell[nb] === parent) {
+          label[nb] = carry[c]!;
+          left--;
+        }
+        queue[tail++] = nb;
+      }
+    }
+  }
+}
+
 /** Gives every unlabelled land cell the label of the nearest labelled cell (breadth-first). */
 function fillUnclaimed(label: Int32Array, land: Uint8Array, W: number, H: number) {
   const N = W * H;
@@ -795,7 +936,10 @@ function districtsFor(tier: number, r: Rng) {
   return [0, 0, 1, 2 + r.int(0, 2), 4 + r.int(0, 5), 8 + r.int(0, 12), 20 + r.int(0, 40)][tier]!;
 }
 
-/** Peoples of a territory: mostly the kingdom's own subrace; cities and borderlands are mixed. */
+/**
+ * Peoples of a territory: mostly the kingdom's own subrace, with kin of the same race in cities and
+ * borderlands. Every continent begins pure of race; mixing comes later, by conquest and migration.
+ */
 function peoples(kd: { slug: string; race: string; continent: number }, ks: { slug: string; race: string; subrace: string; continent: number }[], kingdoms: Kingdom[], tier: number, border: boolean, r: Rng): PopulationGroup[] {
   const own = kingdoms.find((k) => k.slug === kd.slug)!;
   const groups: PopulationGroup[] = [];
@@ -804,10 +948,9 @@ function peoples(kd: { slug: string; race: string; continent: number }, ks: { sl
   groups.push({ kingdom: own.slug, race: own.race, subrace: own.subrace, share: ownShare });
   let rest = 1 - ownShare;
   const kin = ks.filter((k) => k.race === kd.race && k.slug !== kd.slug);
-  const foreign = ks.filter((k) => k.race !== kd.race);
   const extra = Math.min(4, 1 + Math.floor(tier / 2) + (border ? 1 : 0));
   for (let i = 0; i < extra && rest > 0.005; i++) {
-    const pool = i === 0 || r.next() < 0.55 ? kin : foreign;
+    const pool = kin;
     const k = pool[r.int(0, pool.length - 1)]!;
     if (groups.some((g) => g.kingdom === k.slug)) continue;
     const share = i === extra - 1 ? rest : rest * (0.35 + r.next() * 0.4);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { kingdoms as loreKingdoms, races } from "@aetheryon/lore";
-import { generateWorld, NONE, type World } from "../src/index";
+import { familyOf, generateWorld, NONE, type World } from "../src/index";
 
 // One full-scale planet, generated once and shared by the tests.
 const world: World = generateWorld();
@@ -25,12 +25,12 @@ describe("the established world", () => {
   });
 
   it("meets the configured scale targets (within natural variation)", () => {
-    expect(world.provinces.length).toBeGreaterThan(1_300);
-    expect(world.provinces.length).toBeLessThan(1_600);
-    expect(world.territories.length).toBeGreaterThan(26_000);
-    expect(world.territories.length).toBeLessThan(32_000);
-    expect(world.totals.population).toBeGreaterThan(650_000_000);
-    expect(world.totals.population).toBeLessThan(1_000_000_000);
+    expect(world.provinces.length).toBeGreaterThan(1_800);
+    expect(world.provinces.length).toBeLessThan(2_300);
+    expect(world.territories.length).toBeGreaterThan(36_000);
+    expect(world.territories.length).toBeLessThan(45_000);
+    expect(world.totals.population).toBeGreaterThan(900_000_000);
+    expect(world.totals.population).toBeLessThan(1_400_000_000);
     expect(Object.values(world.totals.settlements).reduce((a, b) => a + b, 0)).toBeGreaterThan(100_000);
   });
 
@@ -51,6 +51,67 @@ describe("the established world", () => {
     expect(b.territories.map((t) => [t.name, t.population, t.cells])).toEqual(a.territories.map((t) => [t.name, t.population, t.cells]));
     expect(Buffer.from(b.cells.territory.buffer).equals(Buffer.from(a.cells.territory.buffer))).toBe(true);
     expect(c.territories.map((t) => t.name)).not.toEqual(a.territories.map((t) => t.name));
+  });
+});
+
+describe("continents and peoples", () => {
+  it("only continents of one family share borders; lone races' continents touch no one", () => {
+    const { width: W, height: H, cells } = world;
+    const raceOf = (i: number) => world.continents[cells.continent[i]!]!.race;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        if (cells.continent[i] === 255) continue;
+        // Open ocean of at least fourteen steps to anything of another family (or another lone race).
+        for (let dy = -14; dy <= 14; dy++)
+          for (let dx = -14; dx <= 14; dx++) {
+            const yy = y + dy;
+            // Distance in steps across the grid, as the sea lanes are measured.
+            if (yy < 0 || yy >= H || (dx === 0 && dy === 0) || Math.abs(dx) + Math.abs(dy) > 14) continue;
+            const j = yy * W + ((x + dx + W) % W);
+            if (cells.continent[j] === 255 || cells.continent[j] === cells.continent[i]) continue;
+            expect(familyOf(raceOf(j)), `${raceOf(i)} touches ${raceOf(j)}`).toBe(familyOf(raceOf(i)));
+          }
+      }
+  });
+
+  it("is ringed by islands that belong to their continents", () => {
+    const { width: W, height: H, cells } = world;
+    const seen = new Uint8Array(W * H);
+    let islands = 0;
+    for (let i = 0; i < W * H; i++) {
+      if (cells.continent[i] === 255 || seen[i]) continue;
+      // Flood one landmass; islands are the small ones, all of a single continent.
+      const stack = [i];
+      const owners = new Set<number>();
+      let size = 0;
+      seen[i] = 1;
+      while (stack.length) {
+        const c = stack.pop()!;
+        size++;
+        owners.add(cells.continent[c]!);
+        const x = c % W;
+        const y = (c - x) / W;
+        for (const nb of [y * W + ((x + 1) % W), y * W + ((x - 1 + W) % W), ...(y > 0 ? [c - W] : []), ...(y < H - 1 ? [c + W] : [])])
+          if (!seen[nb] && cells.continent[nb] !== 255) ((seen[nb] = 1), stack.push(nb));
+      }
+      if (size < 400) {
+        islands++;
+        expect(owners.size).toBe(1);
+      }
+    }
+    expect(islands).toBeGreaterThan(100);
+    // Islanders are their continent's people.
+    const isle = world.territories.filter((t) => t.cells < 60);
+    for (const t of isle) expect(world.kingdoms[t.kingdom]!.continent).toBe(t.continent);
+  });
+
+  it("every continent begins pure: only its own race lives there", () => {
+    for (const t of world.territories) {
+      const race = world.continents[t.continent]!.race;
+      expect(world.kingdoms[t.kingdom]!.race).toBe(race);
+      for (const g of t.groups) expect(g.race).toBe(race);
+    }
   });
 });
 
