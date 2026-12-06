@@ -105,6 +105,10 @@ export type PlayerSetup = {
     resources?: Record<string, number>;
     buildings?: { building: string; civ?: string; count: number }[];
     units?: { unit: string; civ?: string; count: number }[];
+    /** A ring of walls around the town, with a gate in the middle of each side and towers inside the corners. */
+    walls?: { wall: string; gate?: string; tower?: string; margin?: number };
+    /** Outlying villages: small clusters of standing buildings away from the town. */
+    villages?: { buildings: { building: string; civ?: string; count: number }[] }[];
   };
 };
 
@@ -124,6 +128,8 @@ export type GameSetup = {
   invasions?: Invasion[];
   /** Authored scenario content: sanctuaries placed exactly here instead of at random. */
   scenario?: { sanctuaries?: { x: number; y: number; index: number; guardian?: number | null }[] };
+  /** Herds of wildlife relative to the climate's usual number (1 = usual). */
+  wildlife?: number;
 };
 
 export type PlayerState = {
@@ -1559,6 +1565,8 @@ export class GameSession {
         if (def.farming) initFarm(this, e);
       }
     }
+    if (start.walls) this.raiseWalls(player, start.walls);
+    (start.villages ?? []).forEach((v, i) => this.raiseVillage(player, v.buildings, sx + f / 2, sy + f / 2, i));
     const spots: [number, number][] = [];
     for (let r = 1; r < 6 && spots.length < 120; r++)
       for (let y = sy - r; y <= sy + f - 1 + r; y++)
@@ -1577,17 +1585,82 @@ export class GameSession {
     }
   }
 
+  /** A standing building stands where only the ground allows it (cost, age and territory do not apply). */
+  private groundAllows(player: number, defId: string, x: number, y: number, civ?: string, anywhere = false) {
+    const check = this.checkPlacement(player, defId, x, y, false, civ);
+    return check.reasons.every((rs) => rs.startsWith("not enough") || rs.startsWith("requires age") || rs.startsWith("only one") || (anywhere && rs === "must be inside your territory"));
+  }
+
+  /** Walls around the player's standing town: a ring with gates at the middle of each side and towers inside the corners. */
+  private raiseWalls(player: number, w: NonNullable<NonNullable<PlayerSetup["start"]>["walls"]>) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const e of this.world.query(Ownership, Position)) {
+      const k = this.world.get(e, Kind);
+      if (k?.category !== "building" || this.world.get(e, Ownership)!.player !== player) continue;
+      const fp = this.world.get(e, Footprint);
+      if (!fp) continue;
+      minX = Math.min(minX, fp.x);
+      minY = Math.min(minY, fp.y);
+      maxX = Math.max(maxX, fp.x + fp.w - 1);
+      maxY = Math.max(maxY, fp.y + fp.h - 1);
+    }
+    if (!Number.isFinite(minX)) return;
+    const m = w.margin ?? 3;
+    const x0 = Math.max(1, minX - m);
+    const y0 = Math.max(1, minY - m);
+    const x1 = Math.min(this.map.width - 2, maxX + m);
+    const y1 = Math.min(this.map.height - 2, maxY + m);
+    const midX = Math.floor((x0 + x1) / 2);
+    const midY = Math.floor((y0 + y1) / 2);
+    const place = (id: string, x: number, y: number) => {
+      if (this.groundAllows(player, id, x, y)) this.spawnCompleteBuilding(player, id, x, y);
+    };
+    for (let x = x0; x <= x1; x++)
+      for (const y of [y0, y1]) place(w.gate && x === midX ? w.gate : w.wall, x, y);
+    for (let y = y0 + 1; y < y1; y++)
+      for (const x of [x0, x1]) place(w.gate && y === midY ? w.gate : w.wall, x, y);
+    if (w.tower)
+      for (const [x, y] of [
+        [x0 + 1, y0 + 1],
+        [x1 - 2, y0 + 1],
+        [x0 + 1, y1 - 2],
+        [x1 - 2, y1 - 2],
+      ] as const)
+        place(w.tower, x, y);
+  }
+
+  /** An outlying village at a set distance from the town, in a direction fixed by its index. */
+  private raiseVillage(player: number, buildings: { building: string; civ?: string; count: number }[], cx: number, cy: number, index: number) {
+    const angle = index * 2.399 + (this.map.width % 7);
+    const dist = Math.min(this.map.width, this.map.height) * (0.22 + 0.06 * (index % 3));
+    const vx = Math.max(4, Math.min(this.map.width - 5, cx + Math.cos(angle) * dist));
+    const vy = Math.max(4, Math.min(this.map.height - 5, cy + Math.sin(angle) * dist));
+    for (const b of buildings) {
+      const civ = this.cultureCiv(player, b.civ);
+      const def = civ?.buildings.find((d) => d.id === b.building);
+      if (!def) continue;
+      for (let n = 0; n < b.count; n++) {
+        const spot = this.freeSpot(player, def, vx, vy, b.civ, true);
+        if (!spot) break;
+        const e = this.spawnCompleteBuilding(player, def.id, spot.x, spot.y, b.civ);
+        if (def.farming) initFarm(this, e);
+      }
+    }
+  }
+
   /** A buildable spot for a standing building near (cx, cy), spiralling outward (deterministic). */
-  private freeSpot(player: number, def: BuildingDef, cx: number, cy: number, civ?: string): { x: number; y: number } | null {
+  private freeSpot(player: number, def: BuildingDef, cx: number, cy: number, civ?: string, anywhere = false): { x: number; y: number } | null {
     for (let r = 2; r < 24; r++)
       for (let dy = -r; dy <= r; dy++)
         for (let dx = -r; dx <= r; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
           const x = Math.floor(cx + dx - def.footprint.w / 2);
           const y = Math.floor(cy + dy - def.footprint.h / 2);
-          const check = this.checkPlacement(player, def.id, x, y, false, civ);
           // Prepared buildings stand already: only the ground has to allow them.
-          if (check.reasons.every((rs) => rs.startsWith("not enough") || rs.startsWith("requires age") || rs.startsWith("only one"))) return { x, y };
+          if (this.groundAllows(player, def.id, x, y, civ, anywhere)) return { x, y };
         }
     return null;
   }

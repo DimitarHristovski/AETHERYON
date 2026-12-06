@@ -49,6 +49,8 @@ export type RendererSettings = {
   /** Keyboard / edge-scroll speed in screen pixels per second. */
   cameraSpeed: number;
   edgeScroll: boolean;
+  /** Arriving from the planet above: the 3D view swoops down from the sky (the 2D view ignores it). */
+  arrival?: "descend";
 };
 
 /** `civ`: which of the player's peoples builds it (kingdom slug); omitted = the player's own. */

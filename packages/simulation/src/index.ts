@@ -19,3 +19,4 @@ export { seatsOf } from "./conquest";
 export * from "./save";
 export { createSanctuary, sanctuaryCard, inStillness, type Presence } from "./primordial";
 export { settlementSummary, type SettlementSummary } from "./invasion";
+export { creatureDef } from "./creatures";

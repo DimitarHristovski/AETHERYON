@@ -57,7 +57,7 @@ export function spawnEcosystem(s: GameSession) {
   for (const p of s.players) if (p.civ.sacredCreature && !sacred.some((c) => c.id === p.civ.sacredCreature!.id)) sacred.push(p.civ.sacredCreature);
   const fauna = [...eco.creatures.map((def) => ({ def, origin: eco.climate })), ...sacred.map((def) => ({ def, origin: "sacred" }))];
   for (const { def, origin } of fauna) {
-    const herds = Math.max(def.herdsPer128 > 0 ? 1 : 0, Math.round(def.herdsPer128 * area));
+    const herds = Math.max(def.herdsPer128 > 0 ? 1 : 0, Math.round(def.herdsPer128 * area * (s.setup.wildlife ?? 1)));
     for (let h = 0; h < herds; h++) {
       const spot = findHome(s, def, rng);
       if (!spot) continue;

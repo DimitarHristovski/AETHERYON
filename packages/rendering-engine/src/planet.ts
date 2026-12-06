@@ -23,12 +23,14 @@ export type PlanetData = {
   labels: PlanetLabel[];
   markers: PlanetMarker[];
   sky?: PlanetSky;
+  /** Land elevation per cell (0 = sea), for the 3D globe's relief. */
+  relief?: Uint8Array;
 };
 
 /** Most moons and sister worlds the sky shader draws. */
 const MAX_MOONS = 4;
 const MAX_PLANETS = 6;
-const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+export const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 /** The planet's heavens: suns, moons, sister worlds and constellations, drawn around the globe. */
 export type PlanetSky = {
@@ -341,7 +343,7 @@ function texFrom(data: Uint8Array, width: number, height: number, nearest: boole
   return tex;
 }
 
-function cloudNoise(w: number, h: number): Uint8Array {
+export function cloudNoise(w: number, h: number): Uint8Array {
   // Tileable value noise (wraps in both directions).
   const out = new Uint8Array(w * h * 4);
   const lattice = (x: number, y: number, period: number) => {

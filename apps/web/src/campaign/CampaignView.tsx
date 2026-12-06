@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlanetRenderer, PlanetView } from "@aetheryon/rendering-engine/planet";
+import type { PlanetRenderer3D } from "@aetheryon/rendering-engine/planet3d";
+import { useGameUi } from "@/game/store";
 import { heavens } from "@aetheryon/lore/heavens";
 import { NONE } from "@aetheryon/world-engine";
 import { serverUrl } from "@/game/server";
@@ -28,7 +30,9 @@ const button = "frame bg-stone-900/90 px-2.5 py-1.5 font-display text-[11px] tra
  */
 export function CampaignView() {
   const hostRef = useRef<HTMLDivElement>(null);
-  const rendererRef = useRef<PlanetRenderer | null>(null);
+  const rendererRef = useRef<PlanetRenderer | PlanetRenderer3D | null>(null);
+  // Rising from the ground: the globe keeps climbing once it appears.
+  const rising = useRef(false);
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sel, setSel] = useState<Selection>({ level: "planet" });
@@ -160,13 +164,14 @@ export function CampaignView() {
   useEffect(() => {
     if (!data || inGround || !hostRef.current) return;
     let cancelled = false;
-    let renderer: PlanetRenderer | null = null;
+    let renderer: PlanetRenderer | PlanetRenderer3D | null = null;
     const territoryAt = (cell: number | null) => (cell === null ? NONE : data.world.cells.territory[cell]!);
     (async () => {
-      const { PlanetRenderer } = await import("@aetheryon/rendering-engine/planet");
+      // The 3D globe (the default) or the 2D planet, following the game's view setting.
+      const Planet = useGameUi.getState().view3d ? (await import("@aetheryon/rendering-engine/planet3d")).PlanetRenderer3D : (await import("@aetheryon/rendering-engine/planet")).PlanetRenderer;
       if (cancelled || !hostRef.current) return;
       const home = data.world.continents[0]!;
-      renderer = new PlanetRenderer(
+      renderer = new Planet(
         { ...data.planet, sky: heavens },
         {
           onHover: (cell) => {
@@ -196,6 +201,10 @@ export function CampaignView() {
       await renderer.mount(hostRef.current);
       if (cancelled) return renderer.destroy();
       rendererRef.current = renderer;
+      if (rising.current) {
+        rising.current = false;
+        renderer.zoomBy(0.35);
+      }
       setReady(true);
     })().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
     return () => {
@@ -307,6 +316,7 @@ export function CampaignView() {
           // Rise back to the planet above the land just left.
           const t = data.world.territories[ground.territory]!;
           lastView.current = { cx: t.cx, cy: t.cy, zoom: Infinity }; // the planet clamps this to its closest view
+          rising.current = true;
           setGround(null);
         }}
       />

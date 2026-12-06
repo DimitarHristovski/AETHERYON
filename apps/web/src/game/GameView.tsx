@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Ownership } from "@aetheryon/game-engine";
-import type { GameRenderer, SimulationDriver } from "@aetheryon/rendering-engine";
+import type { GameRenderer, GameRenderer3D, SimulationDriver } from "@aetheryon/rendering-engine";
 import {
   ageName,
   nextAgeStatus,
@@ -168,18 +168,20 @@ export type GameViewProps = {
   watch?: boolean;
   /** Zooming out past the farthest view (the campaign rises back to the planet). */
   onZoomOutLimit?: () => void;
+  /** Arriving from the planet above: the view swoops down from the sky. */
+  arriving?: boolean;
 };
 
 const NO_NAMES: Record<number, string> = {};
 
-export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, status, menu, exitLabel = "NEW GAME", onDiscovery, watch = false, onZoomOutLimit }: GameViewProps) {
+export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, status, menu, exitLabel = "NEW GAME", onDiscovery, watch = false, onZoomOutLimit, arriving = false }: GameViewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const rendererRef = useRef<GameRenderer | null>(null);
+  const rendererRef = useRef<GameRenderer | GameRenderer3D | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dismissedOutcome, setDismissedOutcome] = useState(false);
   const [screen, setScreen] = useState<"diplomacy" | "kingdom" | null>(null);
-  const { hover, inspected, cameraSpeed, edgeScroll, economy, notices, selection, set, notify, chronicle } = useGameUi();
+  const { hover, inspected, cameraSpeed, edgeScroll, view3d, economy, notices, selection, set, notify, chronicle } = useGameUi();
   const player = session.players[me]!;
 
   useEffect(() => {
@@ -288,16 +290,17 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
 
   useEffect(() => {
     let cancelled = false;
-    let renderer: GameRenderer | null = null;
+    let renderer: GameRenderer | GameRenderer3D | null = null;
     (async () => {
       try {
-        // Pixi touches window/WebGL, so it is loaded only in the browser.
-        const { GameRenderer } = await import("@aetheryon/rendering-engine");
+        // Pixi and three.js touch window/WebGL, so they are loaded only in the browser.
+        const { GameRenderer, GameRenderer3D } = await import("@aetheryon/rendering-engine");
         if (cancelled || !hostRef.current) return;
         const ui = useGameUi.getState();
-        renderer = new GameRenderer(
+        const Renderer = ui.view3d ? GameRenderer3D : GameRenderer;
+        renderer = new Renderer(
           session,
-          { cameraSpeed: ui.cameraSpeed, edgeScroll: ui.edgeScroll },
+          { cameraSpeed: ui.cameraSpeed, edgeScroll: ui.edgeScroll, ...(arriving ? { arrival: "descend" as const } : {}) },
           {
             onHover: (t) => useGameUi.getState().set({ hover: describeTile(t) }),
             onSelect: (entities, t) => {
@@ -341,7 +344,7 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
       rendererRef.current = null;
       useGameUi.getState().set({ hover: null, inspected: null, selection: [], placement: null, notices: [], economy: null, camera: null, commandMode: null, chronicle: [], chronicleOpen: null });
     };
-  }, [session, me, driver, describeTile, refresh]);
+  }, [session, me, driver, describeTile, refresh, view3d, arriving]);
 
   useEffect(() => {
     rendererRef.current?.updateSettings({ cameraSpeed, edgeScroll });
@@ -468,6 +471,18 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
               <label className="mt-1 flex items-center gap-2">
                 <input type="checkbox" checked={edgeScroll} onChange={(e) => set({ edgeScroll: e.target.checked })} className="accent-[#c9a227]" />
                 Edge scrolling
+              </label>
+              <label className="mt-1 flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={view3d}
+                  onChange={(e) => {
+                    localStorage.setItem("aetheryon.view", e.target.checked ? "3d" : "2d");
+                    set({ view3d: e.target.checked });
+                  }}
+                  className="accent-[#c9a227]"
+                />
+                3D view (middle-drag or Alt+drag turns it, [ and ] rotate)
               </label>
               <p className="mt-2 text-xs leading-relaxed text-parchment-dim">
                 WASD / arrows pan · wheel or pinch zooms · middle-drag or Space+drag pans · click or drag-box selects · double-click selects

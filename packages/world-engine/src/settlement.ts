@@ -47,7 +47,8 @@ export function settlementPlan(world: World, empire: EmpireState, territoryId: n
 
   const workers = clamp(empire.workers / 40, 5, 25);
   const peoplePerWorker = Math.max(1, Math.round(empire.workers / workers));
-  const buildings = standingBuildings(empire.buildings, cultures);
+  const buildings = standingBuildings(empire.buildings, cultures, t);
+  const dress = townDressing(t, cultures);
 
   const units = [
     ...cultures.map((civ, i) => ({ unit: "worker", civ: i === 0 ? undefined : civ, count: i === 0 ? Math.max(3, workers - (cultures.length - 1) * 2) : 2 })),
@@ -96,10 +97,13 @@ export function settlementPlan(world: World, empire: EmpireState, territoryId: n
             },
             buildings,
             units,
+            ...(dress.walls ? { walls: dress.walls } : {}),
+            ...(dress.villages.length ? { villages: dress.villages } : {}),
           },
         },
         ...(threat ? [{ kingdom: threat.kingdom, controller: "ai" as const, external: true }] : []),
       ],
+      wildlife: dress.wildlife,
       ...(threat ? { invasions } : {}),
       ai: { enabled: false },
       diplomacy: { startAtWar: false },
@@ -108,7 +112,7 @@ export function settlementPlan(world: World, empire: EmpireState, territoryId: n
 }
 
 /** Standing buildings of a town at settlement scale, shared out among the peoples who live there. */
-function standingBuildings(b: Record<string, number>, cultures: string[]) {
+function standingBuildings(b: Record<string, number>, cultures: string[], t?: Territory) {
   const buildings: { building: string; civ?: string; count: number }[] = [];
   const share = (building: string, count: number) => {
     if (count <= 0) return;
@@ -117,8 +121,12 @@ function standingBuildings(b: Record<string, number>, cultures: string[]) {
       if (n > 0) buildings.push({ building, civ: i === 0 ? undefined : civ, count: Math.min(n, count) });
     });
   };
-  share("house", clamp((b.residences ?? 0) / 40, (b.residences ?? 0) > 0 ? 2 : 0, 10));
-  buildings.push({ building: "farm", count: clamp((b.farms ?? 0) / 6, (b.farms ?? 0) > 0 ? 1 : 0, 4) });
+  share("house", clamp((b.residences ?? 0) / 40, (b.residences ?? 0) > 0 ? 2 : 0, 16));
+  buildings.push({ building: "farm", count: clamp((b.farms ?? 0) / 6, (b.farms ?? 0) > 0 ? 1 : 0, 6) });
+  if ((b.temples ?? 0) > 0 || (b.shrines ?? 0) >= 3) buildings.push({ building: "basilica", count: 1 });
+  if ((b.academies ?? 0) > 0 || (t?.magic ?? 0) >= 60) buildings.push({ building: "mage-tower", count: 1 });
+  if (t && (t.tier >= 2 || t.classes.military)) buildings.push({ building: "watchtower", count: t.tier >= 4 ? 2 : 1 });
+  if ((b.barracks ?? 0) > 0 && t && t.tier >= 4) buildings.push({ building: "archery-range", count: 1 });
   if ((b.warehouses ?? 0) > 0) buildings.push({ building: "warehouse", count: 1 });
   if ((b.markets ?? 0) > 0) buildings.push({ building: "marketplace", count: 1 });
   if ((b.workshops ?? 0) >= 3) buildings.push({ building: "blacksmith", count: 1 });
@@ -127,6 +135,30 @@ function standingBuildings(b: Record<string, number>, cultures: string[]) {
   if ((b["lumber camps"] ?? 0) > 0) buildings.push({ building: "lumber-camp", count: 1 });
   buildings.push({ building: "well", count: 1 });
   return buildings;
+}
+
+/**
+ * What dresses a town on the ground beyond its buildings: walls by its size and purpose (stone with
+ * gates and towers for cities, a palisade for towns and military posts), outlying villages where
+ * many people live, and the wildlife of its lands (more in creature habitats and empty country).
+ */
+function townDressing(t: Territory, cultures: string[]) {
+  const walls =
+    t.tier >= 4
+      ? { wall: "stone-wall", gate: "gate", tower: "guard-tower", margin: 3 }
+      : t.tier >= 3 || (t.classes.military && t.population >= 1000)
+        ? { wall: "palisade", gate: "gate", tower: "watchtower", margin: 3 }
+        : undefined;
+  const count = t.population >= 1000 ? 1 + (t.tier >= 3 ? 1 : 0) + (t.tier >= 5 ? 1 : 0) : 0;
+  const villages = Array.from({ length: count }, (_, i) => ({
+    buildings: [
+      { building: "house", civ: i % cultures.length === 0 ? undefined : cultures[i % cultures.length], count: 3 },
+      { building: "farm", count: 1 },
+      { building: "well", count: 1 },
+    ],
+  }));
+  const wildlife = 1.5 + (t.classes.special === "Legendary creature habitat" ? 1 : 0) + (t.population < 1000 ? 0.5 : 0) - (t.tier >= 5 ? 0.5 : 0);
+  return { walls, villages, wildlife };
 }
 
 /** How a territory is seen on the ground: played (the empire's) or watched (anyone else's). */
@@ -145,6 +177,7 @@ export function groundPlan(world: World, territoryId: number, mode: GroundMode, 
   const owner = holder !== undefined && holder >= 0 ? world.kingdoms[holder]!.slug : undefined;
   const majority = mode === "watch" && owner ? owner : (peoples[0]?.kingdom ?? world.kingdoms[t.kingdom]!.slug);
   const cultures = [majority, ...peoples.filter((g) => g.kingdom !== majority && g.share >= CULTURE_SHARE).map((g) => g.kingdom)];
+  const dress = townDressing(t, cultures);
   const workers = clamp(t.workforce / 300, 4, 20);
   const soldiers = clamp(t.garrison / 40, t.garrison > 0 ? 1 : 0, 8);
   const rich = t.resources.length >= 6 || t.fertility >= 60;
@@ -163,11 +196,14 @@ export function groundPlan(world: World, territoryId: number, mode: GroundMode, 
         cultures: cultures.slice(1),
         start: {
           resources: { gold: 300, food: 400, wood: 300, stone: 200, iron: t.resources.includes("iron") ? 80 : 20, mana: t.magic >= 45 ? 50 : 0 },
-          buildings: t.population >= 100 ? standingBuildings(t.buildings, cultures) : [],
+          buildings: t.population >= 100 ? standingBuildings(t.buildings, cultures, t) : [],
           units,
+          ...(dress.walls ? { walls: dress.walls } : {}),
+          ...(dress.villages.length ? { villages: dress.villages } : {}),
         },
       },
     ],
+    wildlife: dress.wildlife,
     ai: { enabled: mode === "watch" },
     diplomacy: { startAtWar: false },
   };

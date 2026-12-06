@@ -9,7 +9,8 @@ describe("the established world", () => {
   it("generates the full planet quickly enough to run in a browser worker", () => {
     const t0 = performance.now();
     generateWorld({ width: 1024, height: 512, provincesPerKingdom: 6, territoriesPerProvince: 10 });
-    expect(performance.now() - t0).toBeLessThan(5_000);
+    // About 2–4 s on an idle machine; the margin absorbs a full parallel test run on a busy one.
+    expect(performance.now() - t0).toBeLessThan(8_000);
   });
 
   it("has twelve known continents with the 144 kingdoms of the lore, and no hidden continent", () => {

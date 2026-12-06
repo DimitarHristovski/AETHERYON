@@ -100,6 +100,8 @@ type GameUiState = {
   formation: "line" | "column" | "square" | "wedge" | "loose";
   cameraSpeed: number;
   edgeScroll: boolean;
+  /** Draw the ground in 3D (the default) or in the 2D top-down view. */
+  view3d: boolean;
   /** The local player's index (seat) in the session. */
   me: number;
   /** Display names of human players in a multiplayer game, by player index. */
@@ -125,6 +127,7 @@ export const useGameUi = create<GameUiState>((set) => ({
   formation: "line",
   cameraSpeed: 900,
   edgeScroll: true,
+  view3d: typeof window === "undefined" || window.localStorage?.getItem("aetheryon.view") !== "2d",
   me: 0,
   names: {},
   chronicle: [],

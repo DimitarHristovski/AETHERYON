@@ -170,6 +170,7 @@ export function GroundView({
         exitLabel="TO THE PLANET"
         onExit={leave}
         onZoomOutLimit={leave}
+        arriving
         status={
           <>
             <span className="frame flex items-center bg-stone-900/90 px-2 font-display text-[11px] tracking-widest" title={played ? `Each worker on the map leads about ${plan.peoplePerWorker} inhabitants` : "You watch this land; it is not the empire's"}>

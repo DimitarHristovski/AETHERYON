@@ -45,6 +45,30 @@ The campaign is one continuous view. Zooming in on the planet past its closest v
 - **Anyone else's land** is watched: the same plan run by the kingdom that holds it now (the AI rules it), with the land's creatures, while every order is refused. Nothing is saved, so the land is the same each time it is visited.
 - The ground fades in on the way down. The planet comes back above the land just left.
 
+## One continuous zoom: the 3D globe
+
+With the 3D view on (the default), the planet is a 3D globe (`rendering-engine/src/planet3d.ts`), and the zoom runs without a break from orbit to the ground:
+
+- **The globe**: a sphere of half a million vertices raised by the world's elevation (exaggerated, as relief maps are, so ranges stand out from orbit). Land takes its biome colour, with snow on high ground and towards the poles, and fields, woods and rock fade in as you descend. The sea is deep blue, turquoise over shallows, with surf at the shore and the sun's glint. Slopes are lit from the height map. Clouds thin as you come down; there is an atmosphere at the limb, a starfield, the twin suns, the moons on their orbits (from orbit only) and the sister worlds.
+- **Map layers**: borders, kingdom colours, ownership states, overlays, the empire, moved borders, selection and hover are drawn per pixel from the same region-id textures as the 2D planet, crisp at every height. Trade routes and wars arc over the surface. Names and settlement markers fade in by height and never overlap.
+- **The camera** works like a digital map: drag to pan, scroll to zoom towards the cursor, and the view tilts towards the horizon as it comes down. Scrolling on past the lowest view goes on down into the land, where the ground camera starts high overhead and swoops in. Scrolling out past the ground's farthest view rises back to the globe, which keeps climbing.
+- The 2D planet and ground remain available with *3D view* off.
+
+## The ground in 3D
+
+The ground view is drawn in 3D by default (`rendering-engine/src/renderer3d.ts`, three.js); the 2D top-down view remains a setting (*3D view* under Settings).
+
+- **The world**: terrain height comes from the map's elevation (230 m to a unit), with water beds below a moving water surface. Ground is coloured by terrain, with rock on steep slopes, snow on high ground and each kingdom's land faintly tinted. A physical sky, a sun with soft shadows that follow the view, hemisphere light and distance fog complete it. Forests (conifers in the cold, broadleaf elsewhere, swaying in the wind), rocks, ore, gold, glowing crystals and herbs stand on their deposits.
+- **Models** (`models3d.ts`), all procedural, so there is no downloaded or generated art:
+  - each building category has its own shape (halls with keep towers, ridge-roofed houses, fields in rows with a barn, wells, market stalls, forges with glowing chimneys, naves with domes and spires, mage towers, barracks with banners, lumber yards, quarries and mines, storehouses), in its race's walls, trim and roofs;
+  - walls join their neighbours, with gates and towers;
+  - units are figures in their owner's colours, with tools, spears, bows, staves, shields, helmets, horses or siege wheels;
+  - animals are four-legged beasts (with horns where they have them) or winged birds;
+  - buildings under construction rise from the ground under scaffolding.
+- **Animation and visual physics**: legs walk, wings beat, arms swing in a fight, fliers bob in the air. Arrows and bolts fly true arcs, and spent arrows drop. The fallen topple and lie still. Destroyed buildings collapse into tumbling debris and dust under gravity, bouncing on the terrain. All of this is for the eye only: the simulation stays exact, so saves and replays still verify.
+- **Control**: the same rules as in 2D (`controller.ts`, shared): click and box selection, double-click for all of a kind, right-click orders, targeted commands, building and wall placement with a green or red ghost, control groups and the same hotkeys. The camera pans (keys, screen edge), zooms smoothly, and turns and tilts (middle-drag or Alt+drag, `[` and `]`). Zooming out past its farthest view still rises to the planet.
+- **Richer towns**: towns are raised with walls by size and purpose (stone walls, gates and towers for cities; a palisade and gate for towns and military posts), temples, mage towers, watchtowers and archery ranges where the land has them, outlying villages of houses, a farm and a well, and half again as much wildlife (more in creature habitats and empty country, less around great cities).
+
 ## Founding the empire (Phase 2)
 
 `packages/world-engine/src/founding.ts` holds the rules; the browser previews with them and the server verifies with them.

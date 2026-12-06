@@ -23,6 +23,8 @@ export function buildPlanetData(world: World): PlanetData {
   const color = new Uint8Array(N * 4);
   const ids = new Uint8Array(N * 4);
   const realm = new Uint8Array(N * 4);
+  // Land elevation for the 3D globe's relief (0 = sea).
+  const height = new Uint8Array(N);
   const stateOf = new Uint8Array(world.territories.length);
   world.territories.forEach((t, i) => (stateOf[i] = Math.max(0, STATE_CODES.indexOf(t.ownership.state as (typeof STATE_CODES)[number]))));
 
@@ -60,6 +62,7 @@ export function buildPlanetData(world: World): PlanetData {
       color[i * 4 + 1] = Math.min(255, g) * landMask;
       color[i * 4 + 2] = Math.min(255, bl) * landMask;
       color[i * 4 + 3] = landMask * 255;
+      height[i] = b.water ? 0 : Math.max(1, e);
 
       const t = cells.territory[i]!;
       const p = cells.province[i]!;
@@ -114,7 +117,7 @@ export function buildPlanetData(world: World): PlanetData {
     if (!Number.isFinite(minZoom)) continue;
     markers.push({ x: t.cx, y: t.cy, tier: s.tier, royal, minZoom, name: s.name });
   }
-  return { width: W, height: H, color, ids, realm, palette, labels, markers };
+  return { width: W, height: H, color, ids, realm, palette, labels, markers, relief: height };
 }
 
 /** Mean position of points on a planet that wraps east–west. */

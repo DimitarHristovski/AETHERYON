@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./minimap": "./src/minimap.ts",
     "./palette": "./src/palette.ts",
-    "./planet": "./src/planet.ts"
+    "./planet": "./src/planet.ts",
+    "./planet3d": "./src/planet3d.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -17,10 +18,12 @@
     "@aetheryon/game-engine": "workspace:*",
     "@aetheryon/simulation": "workspace:*",
     "@aetheryon/terrain-engine": "workspace:*",
-    "pixi.js": "^8.23.0"
+    "pixi.js": "^8.23.0",
+    "three": "^0.180.0"
   },
   "devDependencies": {
     "@aetheryon/tsconfig": "workspace:*",
+    "@types/three": "^0.180.0",
     "typescript": "^5.9.3"
   }
 }
