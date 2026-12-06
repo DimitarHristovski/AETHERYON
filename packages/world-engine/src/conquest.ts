@@ -10,6 +10,7 @@
  */
 import { getCivilization } from "@aetheryon/game-config";
 import type { EmpireState } from "./founding";
+import { districtsOf, ensureDemography, isSiege, seasonOfPeople, SIEGE_RINGS, type Demography, type DemographyReport } from "./demographics";
 import { armyOf, controllerOf, type WorldState } from "./politics";
 import type { Territory, World } from "./types";
 
@@ -32,7 +33,7 @@ export type Holding = {
   peoples: EmpireState["peoples"];
 };
 
-export type ChronicleEntry = { season: number; kind: "founding" | "conquest" | "repulse" | "integration" | "revolt" | "counterattack" | "war" | "treasury"; text: string; territory?: number };
+export type ChronicleEntry = { season: number; kind: "founding" | "conquest" | "repulse" | "integration" | "revolt" | "counterattack" | "war" | "treasury" | "siege" | "plague"; text: string; territory?: number };
 
 /** The empire's strategic state on the planet. */
 export type Realm = {
@@ -48,6 +49,12 @@ export type Realm = {
   /** Peoples (kingdom slugs) whose buildings and units the empire may use, the majority first. */
   cultures: string[];
   chronicle: ChronicleEntry[];
+  /** The people of each of the empire's territories (Phase 7). */
+  demography?: Record<string, Demography>;
+  /** Cities under siege: how many district rings have fallen, and when the army last assaulted. */
+  sieges?: Record<string, { stage: number; since: number; last: number }>;
+  /** What last season did to the empire's people. */
+  people?: DemographyReport;
 };
 
 export type InvasionAssessment = {
@@ -63,6 +70,8 @@ export type InvasionAssessment = {
   losses: { victory: number; defeat: number };
   /** Attacking a crown's land means war with it. */
   war: boolean;
+  /** A city is taken ring by ring of districts: which ring this assault is against. */
+  siege?: { stage: number; stages: number; ring: string; districts: number; walls: number };
   /** What is kept if the territory falls. */
   preserved: { population: number; buildings: number; peoples: string[] };
 };
@@ -165,6 +174,16 @@ export function assessInvasion(world: World, empire: EmpireState, target: number
   };
   if (!t) return (reasons.push("unknown territory"), empty);
   const d = defence(world, t, politics);
+  // A city is besieged ring by ring: each assault meets the defenders of one ring, behind its walls.
+  let siege: InvasionAssessment["siege"];
+  if (isSiege(t)) {
+    const stage = realm.sieges?.[target]?.stage ?? 0;
+    const ring = SIEGE_RINGS[stage]!;
+    const districts = districtsOf(t).filter((x) => x.ring === ring.ring).length;
+    siege = { stage, stages: SIEGE_RINGS.length, ring: ring.name, districts, walls: ring.walls };
+    d.defenders = Math.round(d.defenders * ring.share);
+    d.quality += ring.walls;
+  }
   const attack = realm.army * armyQuality(empire);
   const defend = d.defenders * d.quality;
   const ratio = attack / (defend + 1);
@@ -187,6 +206,7 @@ export function assessInvasion(world: World, empire: EmpireState, target: number
       defeat: Math.round(realm.army * (0.35 + 0.25 * (1 - odds))),
     },
     war: !!d.crown && !realm.wars.includes(d.crown.slug),
+    siege,
     preserved: {
       population: t.population,
       buildings: Object.values(t.buildings).reduce((s, n) => s + n, 0),
@@ -227,6 +247,16 @@ export function invade(
     return { ok: true, empire: next, victory, losses: a.losses.defeat, text };
   }
   realm.army = Math.max(0, realm.army - a.losses.victory);
+  // A ring of the city falls; the city itself only when its citadel does.
+  if (a.siege && a.siege.stage < a.siege.stages - 1) {
+    realm.sieges ??= {};
+    const was = realm.sieges[target];
+    realm.sieges[target] = { stage: a.siege.stage + 1, since: was?.since ?? realm.season, last: realm.season };
+    const text = `The army took ${a.siege.ring} of ${t.name} (${a.siege.districts} districts)${a.losses.victory ? `, losing ${a.losses.victory} soldiers` : ""}; ${SIEGE_RINGS[a.siege.stage + 1]!.name} still hold.`;
+    log(realm, { season: realm.season, kind: "siege", text, territory: target });
+    return { ok: true, empire: next, victory, losses: a.losses.victory, text };
+  }
+  if (realm.sieges) delete realm.sieges[target];
   // The people and buildings are kept; a defended town loses a tenth of its buildings in the assault.
   const damage = a.defenders > 0 ? 0.9 : 1;
   const buildings: Record<string, number> = {};
@@ -241,6 +271,7 @@ export function invade(
   next.treasury += spoils;
   const text = `${t.name} fell to the army of ${next.identity.name}${a.losses.victory ? ` at the cost of ${a.losses.victory} soldiers` : ""}; ${t.population.toLocaleString("en-GB")} people are now under occupation.`;
   log(realm, { season: realm.season, kind: "conquest", text, territory: target });
+  ensureDemography(world, next);
   return { ok: true, empire: next, victory, losses: a.losses.victory, text };
 }
 
@@ -310,14 +341,15 @@ export function advanceSeason(world: World, empire: EmpireState, roll: Roll, pol
       h.status = "integrated";
       h.unrest = 0;
       // Its peoples join the empire; those with a real community there bring their crafts and arms.
-      for (const g of h.peoples) {
+      const groups = realm.demography?.[id]?.groups ?? h.peoples;
+      for (const g of groups) {
         const same = next.peoples.find((p) => p.kingdom === g.kingdom && p.subrace === g.subrace);
         if (same) same.count += g.count;
-        else next.peoples.push({ ...g });
+        else next.peoples.push({ kingdom: g.kingdom, subrace: g.subrace, race: g.race, count: g.count });
       }
-      const joined = h.peoples.filter((g) => g.count / Math.max(1, h.population) >= CULTURE_SHARE && getCivilization(g.kingdom) && !realm.cultures.includes(g.kingdom)).map((g) => g.kingdom);
+      const joined = [...new Set(groups.filter((g) => g.count / Math.max(1, h.population) >= CULTURE_SHARE && getCivilization(g.kingdom) && !realm.cultures.includes(g.kingdom)).map((g) => g.kingdom))];
       realm.cultures.push(...joined);
-      const names = joined.map((k) => h.peoples.find((g) => g.kingdom === k)!.subrace);
+      const names = joined.map((k) => groups.find((g) => g.kingdom === k)!.subrace);
       log(realm, { season, kind: "integration", text: `${t.name} is now part of the empire${names.length ? `; the ${names.join(", ")} may build and train in its towns` : ""}.`, territory: id });
       continue;
     }
@@ -340,6 +372,16 @@ export function advanceSeason(world: World, empire: EmpireState, roll: Roll, pol
       }
     }
   }
+  // A siege the army does not press for two seasons is lifted, and the city's rings are retaken.
+  for (const [key, sg] of Object.entries(realm.sieges ?? {})) {
+    if (season - sg.last >= 2) {
+      delete realm.sieges![key];
+      log(realm, { season, kind: "siege", text: `The siege of ${world.territories[Number(key)]!.name} was lifted; its defenders retook their walls.`, territory: Number(key) });
+    }
+  }
+  // The empire's people: births, deaths, sickness, loyalty and migration.
+  realm.people = seasonOfPeople(world, next, roll, politics);
+  for (const id of realm.people.plague) log(realm, { season, kind: "plague", text: `Plague struck ${world.territories[id]!.name}.`, territory: id });
   realm.season = season + 1;
   realm.marches = realm.army >= 400 ? 2 : 1;
   return next;
@@ -349,6 +391,7 @@ function lose(empire: EmpireState, id: number) {
   const realm = empire.realm!;
   const h = realm.holdings[id]!;
   delete realm.holdings[id];
+  if (realm.demography) delete realm.demography[id];
   empire.territories = empire.territories.filter((x) => x !== id);
   empire.population = Math.max(0, empire.population - h.population);
   for (const [k, n] of Object.entries(h.buildings)) {

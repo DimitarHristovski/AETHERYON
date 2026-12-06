@@ -4,6 +4,7 @@ import { ecosystemFor } from "@aetheryon/game-config";
 import { heavens } from "@aetheryon/lore/heavens";
 import { SETTLEMENT_TIERS, type EmpireState, type Territory, type WorldState } from "@aetheryon/world-engine";
 import { KingdomAffairs, TerritoryHolder, WorldAffairs } from "./Politics";
+import { DistrictsPanel, PeoplePanel } from "./People";
 import { HoldingCard, InvasionCard, type Act } from "./Conquest";
 import type { CampaignWorld } from "./world.worker";
 import { biomeName, count, pct, STATE_LABEL, tierName } from "./format";
@@ -317,6 +318,8 @@ function TerritoryPanel({ world, id, go, founding }: { world: CampaignWorld; id:
           </ul>
         )}
       </div>
+      <DistrictsPanel world={world} territory={t.id} empire={founding.empire} />
+      <PeoplePanel world={world} territory={t.id} empire={founding.empire} />
       <div>
         <h3 className={H}>Peoples</h3>
         <ul className="text-sm">

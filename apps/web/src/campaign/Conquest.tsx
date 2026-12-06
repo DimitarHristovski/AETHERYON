@@ -43,6 +43,12 @@ export function InvasionCard({ world, empire, politics, territory, act }: { worl
           {count(a.losses.victory)} if it falls · {count(a.losses.defeat)} if repulsed
         </dd>
       </dl>
+      {a.siege && (
+        <p className="text-xs text-[#f2b38c]">
+          A siege: the city falls ring by ring. This assault is on {a.siege.ring} ({a.siege.districts} districts{a.siege.walls ? ", behind walls" : ""}), stage {a.siege.stage + 1} of {a.siege.stages}.
+          {a.siege.stage > 0 ? " The rings already taken are held as long as the army presses the siege every other season." : ""}
+        </p>
+      )}
       <p className="text-xs text-parchment-dim">
         If it falls, its {count(a.preserved.population)} people{a.preserved.peoples.length ? ` (${a.preserved.peoples.join(", ")})` : ""} and {count(a.preserved.buildings)} buildings are kept under occupation.
       </p>
@@ -71,7 +77,7 @@ export function InvasionCard({ world, empire, politics, territory, act }: { worl
           setBusy(false);
         }}
       >
-        {busy ? "THE ARMY MARCHES…" : "INVADE"}
+        {busy ? "THE ARMY MARCHES…" : a.siege ? (a.siege.stage === 0 ? "BESIEGE" : "ASSAULT") : "INVADE"}
       </button>
     </section>
   );
@@ -215,7 +221,7 @@ export function RealmPanel({ world, empire, politics, act, go }: { world: Campai
         <h4 className={H}>Chronicle</h4>
         <ul className="max-h-40 space-y-0.5 overflow-y-auto text-xs">
           {realm.chronicle.map((c, i) => (
-            <li key={`${c.season}-${i}`} className={c.kind === "revolt" || c.kind === "counterattack" || c.kind === "repulse" ? "text-[#f2b38c]" : ""}>
+            <li key={`${c.season}-${i}`} className={c.kind === "revolt" || c.kind === "counterattack" || c.kind === "repulse" || c.kind === "plague" ? "text-[#f2b38c]" : ""}>
               <span className="text-parchment-dim">S{c.season + 1}</span> {c.text}
             </li>
           ))}

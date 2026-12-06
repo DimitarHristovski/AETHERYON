@@ -6,3 +6,4 @@ export * from "./founding";
 export * from "./settlement";
 export * from "./conquest";
 export * from "./politics";
+export * from "./demographics";

@@ -30,7 +30,7 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 4. **Military and defence** — ✅ invasions of the capital by its real enemies, defensive battles with persistent results, spike traps (see below).
 5. **Territorial conquest** — ✅ the field army invades neighbouring territories season by season; conquered land is occupied (people and buildings kept) and either garrisoned or integrated; integration brings its peoples' buildings and units to the empire (see below). Still to come: leading an assault in person on the settlement map.
 6. **Established world simulation** — ✅ aggregated kingdom economies, armies and trade routes on the territory graph; wars between the kingdoms; borders that move; the world lives on while the player is away (see below).
-7. **Large-scale civilization** — demographic groups (ages, professions, health, loyalty, migration), districts for cities, metropolises and megalopolises, multi-district sieges.
+7. **Large-scale civilization** — ✅ ages, professions, health and loyalty of every territory's people; the empire's people born, dying and migrating season by season; districts for towns, cities, metropolises and megalopolises; sieges taken ring by ring of districts (see below).
 8. **Imperial administration** — governors and automation policies per settlement/territory/province, supply logistics for campaigns.
 9. **Planetary conquest** — victory tracking, campaign-scale events.
 10. **Divine systems** — Aevaryn reactions and rare encounters on the planet, extending Phase 10's verified chronicle.
@@ -84,6 +84,23 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 - **The player's empire**: the kingdoms never take the empire's land; the empire's own wars are fought by the conquest rules. Invasions, defences and counter-attacks use who holds each territory now and the crowns' current armies, so a frontier that changed hands is defended by its new master.
 - **Time**: the world moves a season whenever the player ends one, and while the player is away it lives a season every hour (up to 36), so the kingdoms keep running when no one is playing. The server rolls every die with the campaign's secret salt.
 - **On the planet**: territories that changed hands are painted in their new kingdom's colour and marked occupied, or marked in revolt; trade routes are drawn as gold lines between the kingdoms' heartlands and wars as red lines (*Trade & wars* toggles them). The planet panel lists the wars, the richest routes and the news; each kingdom's panel shows its treasury, army, stability, war weariness, gains and losses, enemies and trading partners as they stand now.
+
+## The people and their cities (Phase 7)
+
+`packages/world-engine/src/demographics.ts` holds the rules.
+
+- **Every territory's people** (derived, the same each time): ages by race (long-lived elves, dragonkin and celestials have few children; goblins and orcs many; the undead are raised, not born); livelihoods from the land and the town (farmers on fertile land, miners in mining regions, artisans, merchants and labourers in cities, soldiers from the garrison, clergy at religious centres, scholars where magic is strong, nobles in capitals); health from fertility, crowding, rivers, shrines and temples, famine and volcanic air.
+- **The empire's people** are tracked for each of its territories (`realm.demography`): every people's count and loyalty, the three age bands and health. Each season:
+  - births and deaths come from health and each race's birth rate;
+  - children grow up, adults grow old and elders die;
+  - health drifts towards what the land and the times allow (lower under occupation, unrest and an empty treasury), and below 35 plague may strike;
+  - loyalty drifts towards the empire's loyalty, adjusted by policy (pluralism and tolerance favour minorities, imperial unity the majority, local autonomy everyone; occupation costs 25), and a people below 30 loyalty emigrates;
+  - neighbouring peoples arrive, drawn by the empire's appeal, ten times as many when they flee war or revolt.
+
+  The empire's population and its conquests' populations follow the people. Integration now brings in the people as they are at the time, migrants included.
+- **Districts**: each town's, city's, metropolis's and megalopolis's districts (from 2 up to 60) are generated from its data: the keep, citadel or royal palace; residential wards, outskirts, slums in the great cities, docks by water; market, guild, temple, arcane and noble quarters; and the garrison. Each district has its name, its ring (outer wards, inner city, citadel) and its people.
+- **Sieges**: a city (tier 4 and up) falls ring by ring. Each assault meets one ring's share of the defenders: the outer wards hold 30%, the inner city 35% behind walls (+20% to their quality) and the citadel 35% behind stronger walls (+40%). The city is conquered only when its citadel falls. A siege holds as long as the army assaults at least every other season; otherwise it is lifted and the rings are lost.
+- **On the planet**: a territory's panel shows its districts ring by ring (with any siege) and its people: ages, health, livelihoods and, under the empire, each people's count and loyalty. The empire panel sums them up with last season's births, deaths, arrivals, departures and plague.
 
 ## Data model
 
