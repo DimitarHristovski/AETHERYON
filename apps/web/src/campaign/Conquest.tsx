@@ -1,12 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { assessInvasion, frontier, seasonForecast, SOLDIER_COST, type EmpireState, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
+import { assessInvasion, frontier, seasonForecast, SOLDIER_COST, type EmpireState, type Focus, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
 import { count, pct } from "./format";
 import type { CampaignWorld } from "./world.worker";
 
 /** A campaign action sent to the game server, which applies the rules and rolls the dice. */
-export type CampaignAction = { type: "invade"; territory: number; policy: HoldingPolicy } | { type: "policy"; territory: number; policy: HoldingPolicy } | { type: "troops"; count: number } | { type: "season" };
+export type CampaignAction =
+  | { type: "invade"; territory: number; policy: HoldingPolicy }
+  | { type: "policy"; territory: number; policy: HoldingPolicy }
+  | { type: "troops"; count: number }
+  | { type: "season" }
+  | { type: "appoint"; territory: number; candidate: number }
+  | { type: "dismiss"; territory: number }
+  | { type: "orders"; territory?: number; province?: number; focus: Focus }
+  | { type: "auto-appoint"; on: boolean }
+  | { type: "depot"; territory: number };
 export type Act = (action: CampaignAction) => Promise<{ ok: boolean; reason?: string; text?: string }>;
 
 const H = "font-display text-[11px] tracking-widest text-bronze uppercase";
@@ -43,6 +52,11 @@ export function InvasionCard({ world, empire, politics, territory, act }: { worl
           {count(a.losses.victory)} if it falls · {count(a.losses.defeat)} if repulsed
         </dd>
       </dl>
+      {a.supply.penalty > 0 && (
+        <p className="text-xs text-[#f2b38c]">
+          {Number.isFinite(a.supply.distance) ? `${a.supply.distance} steps from the nearest depot or integrated land` : "No supply line reaches it"}: the army fights {Math.round(a.supply.penalty * 100)}% weaker. Build a supply depot nearer the front.
+        </p>
+      )}
       {a.siege && (
         <p className="text-xs text-[#f2b38c]">
           A siege: the city falls ring by ring. This assault is on {a.siege.ring} ({a.siege.districts} districts{a.siege.walls ? ", behind walls" : ""}), stage {a.siege.stage + 1} of {a.siege.stages}.
@@ -173,7 +187,9 @@ export function RealmPanel({ world, empire, politics, act, go }: { world: Campai
         <dt className="text-parchment-dim">Next season</dt>
         <dd className="text-right text-xs tabular-nums">
           +{count(f.taxes)} taxes −{count(f.upkeep)} army{f.integration ? ` −${count(f.integration)} integration` : ""}
-          {f.tribute ? ` −${count(f.tribute)} tribute` : ""} · +{count(f.recruits)} recruits
+          {f.tribute ? ` −${count(f.tribute)} tribute` : ""}
+          {f.salaries ? ` −${count(f.salaries)} governors` : ""}
+          {f.depots ? ` −${count(f.depots)} depots` : ""} · +{count(f.recruits)} recruits
         </dd>
       </dl>
       <div className="flex items-center gap-1.5 text-xs">

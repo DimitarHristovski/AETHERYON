@@ -10,6 +10,7 @@
  */
 import { getCivilization } from "@aetheryon/game-config";
 import type { EmpireState } from "./founding";
+import { administrationOf, DEPOT_UPKEEP, foodProduction, seasonOfAdministration, SOLDIER_FOOD, supplyDistance, supplyPenalty, type AdministrationReport, type Focus, type Governor } from "./administration";
 import { districtsOf, ensureDemography, isSiege, seasonOfPeople, SIEGE_RINGS, type Demography, type DemographyReport } from "./demographics";
 import { armyOf, controllerOf, type WorldState } from "./politics";
 import type { Territory, World } from "./types";
@@ -55,6 +56,13 @@ export type Realm = {
   sieges?: Record<string, { stage: number; since: number; last: number }>;
   /** What last season did to the empire's people. */
   people?: DemographyReport;
+  /** Governors by territory, standing orders, whether vacancies are filled automatically, supply depots (Phase 8). */
+  governors?: Record<string, Governor>;
+  orders?: Record<string, Focus>;
+  autoAppoint?: boolean;
+  depots?: number[];
+  /** What last season's administration cost and brought. */
+  admin?: AdministrationReport;
 };
 
 export type InvasionAssessment = {
@@ -70,6 +78,8 @@ export type InvasionAssessment = {
   losses: { victory: number; defeat: number };
   /** Attacking a crown's land means war with it. */
   war: boolean;
+  /** Steps from the nearest supply source, and how much the long road weakens the army (0–0.5). */
+  supply: { distance: number; penalty: number };
   /** A city is taken ring by ring of districts: which ring this assault is against. */
   siege?: { stage: number; stages: number; ring: string; districts: number; walls: number };
   /** What is kept if the territory falls. */
@@ -170,6 +180,7 @@ export function assessInvasion(world: World, empire: EmpireState, target: number
     odds: 0,
     losses: { victory: 0, defeat: 0 },
     war: false,
+    supply: { distance: Infinity, penalty: 0.5 },
     preserved: { population: 0, buildings: 0, peoples: [] },
   };
   if (!t) return (reasons.push("unknown territory"), empty);
@@ -184,7 +195,10 @@ export function assessInvasion(world: World, empire: EmpireState, target: number
     d.defenders = Math.round(d.defenders * ring.share);
     d.quality += ring.walls;
   }
-  const attack = realm.army * armyQuality(empire);
+  // Far from its depots and granaries the army fights hungry.
+  const distance = supplyDistance(world, empire, target);
+  const penalty = supplyPenalty(distance);
+  const attack = realm.army * armyQuality(empire) * (1 - penalty);
   const defend = d.defenders * d.quality;
   const ratio = attack / (defend + 1);
   const odds = d.defenders === 0 ? (realm.army > 0 ? 1 : 0) : (ratio * ratio) / (ratio * ratio + 1);
@@ -206,6 +220,7 @@ export function assessInvasion(world: World, empire: EmpireState, target: number
       defeat: Math.round(realm.army * (0.35 + 0.25 * (1 - odds))),
     },
     war: !!d.crown && !realm.wars.includes(d.crown.slug),
+    supply: { distance, penalty },
     siege,
     preserved: {
       population: t.population,
@@ -294,12 +309,44 @@ export function seasonForecast(empire: EmpireState) {
   const integratedPop = empire.population - occupied.reduce((s, h) => s + h.population, 0);
   const rate = { defensive: 0.0008, "standing-army": 0.0012, levy: 0.002 }[empire.identity.policies.military] * (empire.identity.government === "warlords-court" ? 1.3 : 1);
   const cap = Math.round(integratedPop * 0.01 + 40);
-  const recruits = Math.max(0, Math.min(Math.round(integratedPop * rate) + 2, cap - realm.army));
-  const taxes = Math.round(integratedPop * 0.03 + occupied.reduce((s, h) => s + h.population * (h.policy === "garrison" ? 0.05 : 0.02), 0));
+  // Taxes and recruits territory by territory, as each governor and standing order shapes them.
+  const conquered = held.reduce((s, h) => s + h.population, 0);
+  let taxes = 0;
+  let embezzled = 0;
+  let levy = 0;
+  for (const id of empire.territories) {
+    const h = realm.holdings[id];
+    const pop = realm.demography?.[id]?.population ?? (h ? h.population : Math.max(0, empire.population - conquered));
+    const a = administrationOf(empire, id);
+    const due = pop * (h?.status === "occupied" ? (h.policy === "garrison" ? 0.05 : 0.02) : 0.03);
+    taxes += due * a.taxes;
+    embezzled += due * a.skim;
+    if (h?.status !== "occupied") levy += pop * rate * a.recruits;
+  }
+  const recruits = Math.max(0, Math.min(Math.round(levy) + 2, cap - realm.army));
   const upkeep = Math.round(realm.army * 0.4);
   const integration = Math.round(occupied.filter((h) => h.policy === "integrate").reduce((s, h) => s + h.population * 0.01 + 10, 0));
   const tribute = Math.round(empire.tribute / 4);
-  return { recruits, armyCap: cap, taxes, upkeep, integration, tribute, net: taxes - upkeep - integration - tribute };
+  const salaries = Object.entries(realm.governors ?? {})
+    .filter(([id]) => empire.territories.includes(Number(id)))
+    .reduce((s, [, g]) => s + g.salary, 0);
+  const depots = (realm.depots?.length ?? 0) * DEPOT_UPKEEP;
+  const food = foodProduction(empire);
+  const roundedTaxes = Math.round(taxes);
+  return {
+    recruits,
+    armyCap: cap,
+    taxes: roundedTaxes,
+    embezzled: Math.round(embezzled),
+    upkeep,
+    integration,
+    tribute,
+    salaries,
+    depots,
+    food,
+    foodNeeded: realm.army * SOLDIER_FOOD,
+    net: roundedTaxes - upkeep - integration - tribute - salaries - depots,
+  };
 }
 
 /**
@@ -333,10 +380,11 @@ export function advanceSeason(world: World, empire: EmpireState, roll: Roll, pol
     if (h.status !== "occupied") continue;
     const id = Number(key);
     const t = world.territories[id]!;
-    h.unrest = clamp(h.unrest + 8 - cultural / 2 - suppression - (h.policy === "garrison" ? 4 : 0));
+    const adm = administrationOf(next, id);
+    h.unrest = clamp(h.unrest + 8 - cultural / 2 - suppression - (h.policy === "garrison" ? 4 : 0) + adm.unrest);
     // Integration takes seasons, more of them for a populous land.
     const size = 1 + Math.max(0, Math.log10(h.population / 1000));
-    if (h.policy === "integrate" && canIntegrate) h.progress = clamp(h.progress + (6 + next.loyalty / 20 + next.appeal / 40 + cultural * 0.7) / size);
+    if (h.policy === "integrate" && canIntegrate) h.progress = clamp(h.progress + (6 + next.loyalty / 20 + next.appeal / 40 + cultural * 0.7 + adm.integration) / size);
     if (h.progress >= 100) {
       h.status = "integrated";
       h.unrest = 0;
@@ -382,6 +430,12 @@ export function advanceSeason(world: World, empire: EmpireState, roll: Roll, pol
   // The empire's people: births, deaths, sickness, loyalty and migration.
   realm.people = seasonOfPeople(world, next, roll, politics);
   for (const id of realm.people.plague) log(realm, { season, kind: "plague", text: `Plague struck ${world.territories[id]!.name}.`, territory: id });
+  // Governors, depots and the army's bread.
+  realm.admin = seasonOfAdministration(world, next, roll);
+  realm.admin.embezzled = f.embezzled;
+  for (const id of realm.admin.defected) log(realm, { season, kind: "revolt", text: `The governor of ${world.territories[id]!.name} defected and fled with the treasury's keys.`, territory: id });
+  if (realm.admin.starving) log(realm, { season, kind: "treasury", text: `The granaries ran dry: ${realm.admin.starving} hungry soldiers left the army.` });
+  if (realm.admin.attrition) log(realm, { season, kind: "siege", text: `Far from its depots, the besieging army lost ${realm.admin.attrition} soldiers to hunger and sickness.` });
   realm.season = season + 1;
   realm.marches = realm.army >= 400 ? 2 : 1;
   return next;

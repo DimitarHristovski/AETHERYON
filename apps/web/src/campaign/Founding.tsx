@@ -23,6 +23,7 @@ import { serverUrl } from "@/game/server";
 import { count, FOUNDING_PATHS, PATH_LABEL, pct, tierName } from "./format";
 import { RealmPanel, type Act } from "./Conquest";
 import { EmpirePeople } from "./People";
+import { AdministrationPanel } from "./Administration";
 import type { CampaignWorld } from "./world.worker";
 
 /** `origin` is the empire as founded: the capital's settlement is always raised from it. */
@@ -377,6 +378,7 @@ export function EmpirePanel({
       </dl>
       <CapitalStatus world={world} campaign={campaign} onEnter={onEnter} onRaiseAnew={onRaiseAnew} />
       <RealmPanel world={world} empire={e} politics={campaign.politics} act={act} go={go} />
+      <AdministrationPanel world={world} empire={e} act={act} go={go} />
       <EmpirePeople empire={e} />
       <EmpireStats empire={e} />
       <div>

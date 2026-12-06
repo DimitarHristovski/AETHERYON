@@ -9,6 +9,7 @@
  */
 import { hashString } from "@aetheryon/game-engine";
 import type { EmpireState } from "./founding";
+import { administrationOf } from "./administration";
 import { controllerOf, type WorldState } from "./politics";
 import type { Roll } from "./conquest";
 import type { Territory, World } from "./types";
@@ -238,7 +239,7 @@ export function seasonOfPeople(world: World, empire: EmpireState, roll: Roll, po
     const h = realm.holdings[id];
     const occupied = h?.status === "occupied";
     // Health drifts towards what the land, its shrines and the times allow.
-    const target = baseHealth(world, t) - (occupied ? 6 : 0) - (h ? h.unrest / 8 : 0) - (empire.treasury <= 0 ? 5 : 0);
+    const target = baseHealth(world, t) - (occupied ? 6 : 0) - (h ? h.unrest / 8 : 0) - (empire.treasury <= 0 ? 5 : 0) + administrationOf(empire, id).health;
     d.health = Math.round(clamp(d.health + (target - d.health) * 0.3));
     if (d.health < 35 && d.population > 200 && roll(`plague/${season}/${id}`) < 0.15) {
       for (const g of d.groups) g.count = Math.round(g.count * 0.92);

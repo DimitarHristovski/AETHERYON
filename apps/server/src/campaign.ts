@@ -9,7 +9,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inspectSave, SaveLoader, settlementSummary, stableJson, type SaveGame, type SettlementSummary } from "@aetheryon/simulation";
 import { hashString } from "@aetheryon/game-engine";
-import { advanceSeason, advanceWorld, CAMPAIGN_SEED, foundEmpire, generateWorld, initialWorldState, invade, raiseTroops, setHoldingPolicy, settlementPlan, WORLD_VERSION, type EmpireState, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
+import { advanceSeason, advanceWorld, appointGovernor, buildDepot, dismissGovernor, setAutoAppoint, setOrders, type Focus, CAMPAIGN_SEED, foundEmpire, generateWorld, initialWorldState, invade, raiseTroops, setHoldingPolicy, settlementPlan, WORLD_VERSION, type EmpireState, type HoldingPolicy, type World, type WorldState } from "@aetheryon/world-engine";
 
 export type CampaignRecord = {
   format: "aetheryon-campaign";
@@ -165,7 +165,7 @@ export class CampaignService {
   async act(
     id: string,
     token: string,
-    action: { type?: unknown; territory?: unknown; policy?: unknown; count?: unknown },
+    action: { type?: unknown; territory?: unknown; policy?: unknown; count?: unknown; candidate?: unknown; province?: unknown; focus?: unknown; on?: unknown },
   ): Promise<{ ok: true; campaign: PublicCampaign; text?: string; victory?: boolean } | { ok: false; status: number; reason: string }> {
     const record = await this.load(id);
     if (!record || record.tokenHash !== hash(token)) return { ok: false, status: 404, reason: "no such campaign" };
@@ -187,6 +187,21 @@ export class CampaignService {
         break;
       case "troops":
         result = raiseTroops(empire, Number(action.count));
+        break;
+      case "appoint":
+        result = appointGovernor(world, empire, Number(action.territory), Number(action.candidate));
+        break;
+      case "dismiss":
+        result = dismissGovernor(empire, Number(action.territory));
+        break;
+      case "orders":
+        result = setOrders(world, empire, action.province !== undefined ? { province: Number(action.province) } : { territory: Number(action.territory) }, action.focus as Focus);
+        break;
+      case "auto-appoint":
+        result = setAutoAppoint(empire, action.on === true);
+        break;
+      case "depot":
+        result = buildDepot(world, empire, Number(action.territory));
         break;
       case "season": {
         // The empire's season, then the world's: the kingdoms trade, march and make peace.

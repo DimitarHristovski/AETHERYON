@@ -7,3 +7,4 @@ export * from "./settlement";
 export * from "./conquest";
 export * from "./politics";
 export * from "./demographics";
+export * from "./administration";

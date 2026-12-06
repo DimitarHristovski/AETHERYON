@@ -5,6 +5,7 @@ import { heavens } from "@aetheryon/lore/heavens";
 import { SETTLEMENT_TIERS, type EmpireState, type Territory, type WorldState } from "@aetheryon/world-engine";
 import { KingdomAffairs, TerritoryHolder, WorldAffairs } from "./Politics";
 import { DistrictsPanel, PeoplePanel } from "./People";
+import { GovernanceCard } from "./Administration";
 import { HoldingCard, InvasionCard, type Act } from "./Conquest";
 import type { CampaignWorld } from "./world.worker";
 import { biomeName, count, pct, STATE_LABEL, tierName } from "./format";
@@ -259,11 +260,14 @@ function TerritoryPanel({ world, id, go, founding }: { world: CampaignWorld; id:
         </p>
       </div>
       {founding.empireTerritories?.includes(t.id) ? (
-        founding.empire?.realm?.holdings[t.id] ? (
-          <HoldingCard empire={founding.empire} territory={t.id} act={founding.act} />
-        ) : (
-          <p className="frame bg-stone-950/60 p-2 text-sm text-gold-bright">Part of {founding.empireName}.</p>
-        )
+        <>
+          {founding.empire?.realm?.holdings[t.id] ? (
+            <HoldingCard empire={founding.empire} territory={t.id} act={founding.act} />
+          ) : (
+            <p className="frame bg-stone-950/60 p-2 text-sm text-gold-bright">Part of {founding.empireName}.</p>
+          )}
+          {founding.empire && <GovernanceCard world={world} empire={founding.empire} territory={t.id} act={founding.act} />}
+        </>
       ) : founding.empireTerritories === null ? (
         <FoundingCard world={world} territory={t.id} onFound={() => founding.onFound(t.id)} />
       ) : founding.empire ? (

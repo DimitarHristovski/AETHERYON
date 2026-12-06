@@ -31,7 +31,7 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 5. **Territorial conquest** — ✅ the field army invades neighbouring territories season by season; conquered land is occupied (people and buildings kept) and either garrisoned or integrated; integration brings its peoples' buildings and units to the empire (see below). Still to come: leading an assault in person on the settlement map.
 6. **Established world simulation** — ✅ aggregated kingdom economies, armies and trade routes on the territory graph; wars between the kingdoms; borders that move; the world lives on while the player is away (see below).
 7. **Large-scale civilization** — ✅ ages, professions, health and loyalty of every territory's people; the empire's people born, dying and migrating season by season; districts for towns, cities, metropolises and megalopolises; sieges taken ring by ring of districts (see below).
-8. **Imperial administration** — governors and automation policies per settlement/territory/province, supply logistics for campaigns.
+8. **Imperial administration** — ✅ governors drawn from each territory's peoples; standing orders for a territory or a whole province; automatic appointment; supply depots, supply lines and granaries for the field army (see below). The capital's own settlement keeps its economy automation (auto-assignment and priorities).
 9. **Planetary conquest** — victory tracking, campaign-scale events.
 10. **Divine systems** — Aevaryn reactions and rare encounters on the planet, extending Phase 10's verified chronicle.
 
@@ -101,6 +101,28 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 - **Districts**: each town's, city's, metropolis's and megalopolis's districts (from 2 up to 60) are generated from its data: the keep, citadel or royal palace; residential wards, outskirts, slums in the great cities, docks by water; market, guild, temple, arcane and noble quarters; and the garrison. Each district has its name, its ring (outer wards, inner city, citadel) and its people.
 - **Sieges**: a city (tier 4 and up) falls ring by ring. Each assault meets one ring's share of the defenders: the outer wards hold 30%, the inner city 35% behind walls (+20% to their quality) and the citadel 35% behind stronger walls (+40%). The city is conquered only when its citadel falls. A siege holds as long as the army assaults at least every other season; otherwise it is lifted and the rings are lost.
 - **On the planet**: a territory's panel shows its districts ring by ring (with any siege) and its people: ages, health, livelihoods and, under the empire, each people's count and loyalty. The empire panel sums them up with last season's births, deaths, arrivals, departures and plague.
+
+## Administration (Phase 8)
+
+`packages/world-engine/src/administration.ts` holds the rules; the server applies the actions (`appoint`, `dismiss`, `orders`, `auto-appoint`, `depot`).
+
+- **Governors**: each season three candidates come forward in every territory of the empire, mostly from its main people and sometimes from a minority. They are named in their people's style from the civilization's ruler names and houses. Each has administration, martial skill and stewardship (0–10), loyalty and a salary (3–18 gold a season).
+  - **Administration** raises taxes (+3% a point) and speeds integration.
+  - **Martial skill** lowers unrest and raises recruits.
+  - **Stewardship** improves health and harvests.
+  - A governor of the land's own main people calms it further.
+  - **Loyalty** drifts towards the empire's and their own people's, and falls when salaries go unpaid. Below 25 a governor skims a tenth of the territory's taxes; below 10 they may defect, leaving unrest behind.
+- **Standing orders** for a territory, or for all of the empire's territories in a province:
+  - *Taxes*: +20% taxes, a little unrest.
+  - *Harvest*: a third more food and better health.
+  - *Order*: unrest falls faster.
+  - *Levies*: half again as many recruits.
+  - *Integration*: occupied land joins faster.
+  - *Balanced*: no single aim.
+- **Automatic appointment**: when ordered, every vacancy in a territory of at least 2,000 people is filled each season with the ablest candidate (smaller lands do not repay a salary).
+- **Supply**: integrated land and supply depots feed the army. A depot costs 200 gold and 15 a season, with one allowed per four territories (plus one). An assault one step from supply is at full strength; each step further weakens the army by 10% (at most 50%, also when no supply line reaches it). A siege more than two steps from supply costs 4% of the army each season.
+- **Granaries**: the army eats a measure of food per soldier each season. The empire's farmers, herders and fishers fill the granaries by their numbers, health, governors and orders, with occupied land requisitioned at half. Empty granaries cost 8% of the army.
+- **On the planet**: each of the empire's territories shows its governor or candidates, its standing orders (for it or its province) and its supply, with a button to build a depot. The empire panel shows governors and salaries, depots, the granaries and last season's administration. The invasion card warns when the army would fight far from supply.
 
 ## Data model
 

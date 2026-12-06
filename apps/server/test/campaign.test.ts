@@ -189,3 +189,32 @@ describe("the living world on the server", () => {
     }
   });
 });
+
+describe("administration on the server", () => {
+  it("appoints governors, gives standing orders, builds depots and fills vacancies", async () => {
+    const territory = pick("contested");
+    const res = await call("POST", "/campaign", { seed: CAMPAIGN_SEED, worldVersion: WORLD_VERSION, territory, identity: suggestIdentity(world, territory) });
+    const { campaign, token } = (await res.json()) as { campaign: { id: string }; token: string };
+    const act = async (body: unknown) => {
+      const r = await call("POST", `/campaign/${campaign.id}/act`, body, token);
+      return { status: r.status, body: (await r.json()) as { ok: boolean; reason?: string; campaign: { empire: EmpireState } } };
+    };
+    const appointed = await act({ type: "appoint", territory, candidate: 1 });
+    expect(appointed.status).toBe(200);
+    expect(appointed.body.campaign.empire.realm!.governors![territory]!.name).toMatch(/ of /);
+    expect((await act({ type: "appoint", territory, candidate: 7 })).status).toBe(422);
+
+    const orders = await act({ type: "orders", province: world.territories[territory]!.province, focus: "harvest" });
+    expect(orders.body.campaign.empire.realm!.orders![territory]).toBe("harvest");
+    expect((await act({ type: "orders", territory, focus: "tyranny" })).status).toBe(422);
+
+    const depot = await act({ type: "depot", territory });
+    expect(depot.status).toBe(200);
+    expect(depot.body.campaign.empire.realm!.depots).toEqual([territory]);
+
+    expect((await act({ type: "dismiss", territory })).body.campaign.empire.realm!.governors![territory]).toBeUndefined();
+    expect((await act({ type: "auto-appoint", on: true })).body.campaign.empire.realm!.autoAppoint).toBe(true);
+    const season = await act({ type: "season" });
+    expect(season.body.campaign.empire.realm!.admin).toBeDefined();
+  });
+});
