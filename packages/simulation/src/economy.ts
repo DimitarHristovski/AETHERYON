@@ -393,7 +393,8 @@ export function enqueueTraining(s: GameSession, player: number, b: Entity, unit:
   const def = s.defOf(b);
   if (!def || !def.trains.includes(unit)) return "this building cannot train that unit";
   if ((s.world.get(b, BuildingState)?.tier ?? 0) === 0) return "finish construction first";
-  const u = s.players[player]!.civ.units.find((x) => x.id === unit)!;
+  // Each people trains its own soldiers: the building's culture decides the unit.
+  const u = (s.civOf(b) ?? s.players[player]!.civ).units.find((x) => x.id === unit)!;
   if ((s.world.get(b, BuildingState)?.tier ?? 0) < u.requiresTier) return `requires ${def.name} tier ${u.requiresTier}`;
   if (s.players[player]!.age < u.requiresAge) return `requires the ${ageName(s.players[player]!.civ, u.requiresAge)} age`;
   let prod = s.world.get(b, Production);
@@ -410,7 +411,7 @@ export function cancelTraining(s: GameSession, player: number, b: Entity, index:
   const prod = s.world.get(b, Production);
   if (!prod || index < 0 || index >= prod.queue.length) return "nothing to cancel";
   const [unit] = prod.queue.splice(index, 1);
-  s.earn(player, s.players[player]!.civ.units.find((x) => x.id === unit)!.cost);
+  s.earn(player, (s.civOf(b) ?? s.players[player]!.civ).units.find((x) => x.id === unit)!.cost);
   if (index === 0) prod.work = 0;
   return null;
 }
@@ -420,7 +421,7 @@ export function productionSystem(s: GameSession) {
     const prod = s.world.get(b, Production)!;
     if (prod.queue.length === 0 || s.world.has(b, Construction)) continue;
     const owner = s.world.get(b, Ownership)!.player;
-    const civ = s.players[owner]!.civ;
+    const civ = s.civOf(b) ?? s.players[owner]!.civ;
     const u = civ.units.find((x) => x.id === prod.queue[0])!;
     const pop = s.population(owner);
     if (pop.used + u.populationCost > pop.capacity) {
@@ -434,7 +435,8 @@ export function productionSystem(s: GameSession) {
     if (prod.work * (100 + mods(s.players[owner]!).trainSpeed) >= u.trainSeconds * s.ticksPerSecond * 100) {
       prod.queue.shift();
       prod.work = 0;
-      const spawned = spawnBeside(s, owner, u.id, b);
+      const kind = s.world.get(b, Kind)?.civ;
+      const spawned = spawnBeside(s, owner, u.id, b, kind && s.players[owner]!.cultures.includes(kind) ? kind : undefined);
       applyRally(s, b, spawned);
       s.emit({ type: "unit-trained", tick: s.tick, player: owner, unit: spawned, name: u.name });
     }
@@ -442,16 +444,16 @@ export function productionSystem(s: GameSession) {
 }
 
 /** Spawns a unit on the first free walkable tile around a building (clockwise from the top-left). */
-export function spawnBeside(s: GameSession, player: number, unit: string, b: Entity): Entity {
+export function spawnBeside(s: GameSession, player: number, unit: string, b: Entity, culture?: string): Entity {
   const f = s.world.get(b, Footprint)!;
   for (let ring = 1; ring < 6; ring++)
     for (let y = f.y - ring; y < f.y + f.h + ring; y++)
       for (let x = f.x - ring; x < f.x + f.w + ring; x++) {
         const edge = x === f.x - ring || y === f.y - ring || x === f.x + f.w + ring - 1 || y === f.y + f.h + ring - 1;
-        if (edge && s.moveCost(x, y) > 0) return s.spawnUnit(player, unit, x + 0.5, y + 0.5);
+        if (edge && s.moveCost(x, y) > 0) return s.spawnUnit(player, unit, x + 0.5, y + 0.5, culture);
       }
   const c = s.world.get(b, Position)!;
-  return s.spawnUnit(player, unit, c.x / 1000, c.y / 1000);
+  return s.spawnUnit(player, unit, c.x / 1000, c.y / 1000, culture);
 }
 
 // ───────────────────────── Population ─────────────────────────

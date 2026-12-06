@@ -78,7 +78,18 @@ import {
   trainingInfo,
 } from "./economy";
 
-export type PlayerSetup = { kingdom: string; controller: "human" | "ai" };
+export type PlayerSetup = {
+  kingdom: string;
+  controller: "human" | "ai";
+  /** Further peoples whose buildings this player may raise (kingdom slugs; multiracial realms). */
+  cultures?: string[];
+  /** A prepared start (campaign settlements): resources, standing buildings and people. */
+  start?: {
+    resources?: Record<string, number>;
+    buildings?: { building: string; civ?: string; count: number }[];
+    units?: { unit: string; civ?: string; count: number }[];
+  };
+};
 
 export type GameSetup = {
   map: Partial<MapConfig>;
@@ -122,6 +133,8 @@ export type PlayerState = {
   ruler: Ruler;
   /** Sanctuary boons claimed (sanctuary indexes). */
   boons: number[];
+  /** Peoples whose buildings this player may raise; the first is its own kingdom. */
+  cultures: string[];
   /** AI controller state (null for human players or when the AI is disabled). */
   ai: AiState | null;
 };
@@ -235,6 +248,7 @@ export class GameSession {
         reputation: 60,
         taxLevel: "normal",
         boons: [],
+        cultures: [p.kingdom, ...(p.cultures ?? []).filter((k) => k !== p.kingdom && getCivilization(k))],
         ruler: null as unknown as Ruler, // assigned below once the RNG exists for every player
         ai: p.controller === "ai" && setup.ai?.enabled !== false ? createAiState(setup.ai, index) : null,
         economy: {
@@ -250,7 +264,8 @@ export class GameSession {
       this.players[index]!.capital = capital;
       const def = buildingDef(civ, civ.start.building);
       this.claimTerritory(index, start.x + footprint / 2, start.y + footprint / 2, def.territoryRadius);
-      this.spawnStartingUnits(index, civ, start.x, start.y, footprint);
+      if (p.start) this.prepareStart(index, p.start, start.x, start.y, footprint);
+      else this.spawnStartingUnits(index, civ, start.x, start.y, footprint);
     });
     this.diplomacy = new Diplomacy(this.players.length, setup.diplomacy?.startAtWar !== false);
     for (const p of this.players) p.ruler = createRuler(this, p, setup.ai?.aggression ?? "balanced");
@@ -567,9 +582,9 @@ export class GameSession {
   }
 
   /** Validates placing a building without changing anything (drives the placement preview). */
-  checkPlacement(player: number, defId: string, x: number, y: number, rotated = false): PlacementCheck {
+  checkPlacement(player: number, defId: string, x: number, y: number, rotated = false, culture?: string): PlacementCheck {
     const p = this.players[player];
-    const def = p?.civ.buildings.find((b) => b.id === defId);
+    const def = this.cultureCiv(player, culture)?.buildings.find((b) => b.id === defId);
     if (!p || !def) return { ok: false, reasons: ["unknown building"], tiles: [], w: 0, h: 0 };
     const rot = rotated && def.rotatable;
     if (this.players[player]!.defeated) return { ok: false, reasons: ["your kingdom has fallen"], tiles: [], w: 0, h: 0 };
@@ -625,13 +640,14 @@ export class GameSession {
   }
 
   private place(c: Extract<Command, { type: "place" }>): CommandResult {
-    const check = this.checkPlacement(c.player, c.building, c.x, c.y, c.rotated);
+    const check = this.checkPlacement(c.player, c.building, c.x, c.y, c.rotated, c.civ);
     if (!check.ok) return fail(check.reasons[0]!);
-    const player = this.players[c.player]!;
-    const def = buildingDef(player.civ, c.building);
+    const civ = this.cultureCiv(c.player, c.civ);
+    if (!civ) return fail("your empire has none of that people");
+    const def = buildingDef(civ, c.building);
     const tier = def.tiers[0]!;
     this.pay(c.player, tier.cost);
-    const e = this.createBuildingEntity(c.player, def, c.x, c.y, check.w, check.h);
+    const e = this.createBuildingEntity(c.player, def, c.x, c.y, check.w, check.h, c.civ);
     this.world
       .add(e, Health, { current: Math.max(1, Math.floor(tier.maxHealth / 10)), max: buildingMaxHealth(this, c.player, tier.maxHealth) })
       .add(e, Vision, { radiusTiles: 2 })
@@ -663,13 +679,13 @@ export class GameSession {
   }
 
   /** Validates every tile of a wall line (preview). */
-  checkLine(player: number, defId: string, x1: number, y1: number, x2: number, y2: number) {
-    const def = this.players[player]?.civ.buildings.find((b) => b.id === defId);
+  checkLine(player: number, defId: string, x1: number, y1: number, x2: number, y2: number, culture?: string) {
+    const def = this.cultureCiv(player, culture)?.buildings.find((b) => b.id === defId);
     const tiles = GameSession.lineTiles(x1, y1, x2, y2).slice(0, MAX_LINE);
     const cost = def?.tiers[0]!.cost ?? {};
     const res = { ...this.players[player]!.resources };
     return tiles.map(([x, y]) => {
-      const check = this.checkPlacement(player, defId, x, y);
+      const check = this.checkPlacement(player, defId, x, y, false, culture);
       // Affordability across the whole line: later segments may run out.
       const reasons = check.reasons.filter((r) => !r.startsWith("not enough"));
       let affordable = true;
@@ -681,9 +697,9 @@ export class GameSession {
   }
 
   private placeLine(c: Extract<Command, { type: "place-line" }>): CommandResult {
-    const def = this.players[c.player]!.civ.buildings.find((b) => b.id === c.building);
+    const def = this.cultureCiv(c.player, c.civ)?.buildings.find((b) => b.id === c.building);
     if (!def || !def.wall) return fail("only walls can be built as a line");
-    const plan = this.checkLine(c.player, c.building, c.x1, c.y1, c.x2, c.y2).filter((t) => t.ok);
+    const plan = this.checkLine(c.player, c.building, c.x1, c.y1, c.x2, c.y2, c.civ).filter((t) => t.ok);
     if (plan.length === 0) return fail("no segment of that line can be built");
     let first: Entity | undefined;
     let builders = c.builders && c.builders.length > 0 ? this.ownWorkers(c.player, c.builders) : undefined;
@@ -724,7 +740,7 @@ export class GameSession {
     const state = this.world.get(b, BuildingState);
     const owner = this.world.get(b, Ownership);
     if (!kind || kind.category !== "building" || !state || !owner) return { available: false, reason: "not a building" };
-    const def = buildingDef(this.players[owner.player]!.civ, kind.defId);
+    const def = this.defOf(b) ?? buildingDef(this.players[owner.player]!.civ, kind.defId);
     if (state.tier === 0) return { available: false, reason: "finish construction first" };
     if (this.world.has(b, Construction)) return { available: false, reason: "already upgrading" };
     const next = def.tiers[state.tier];
@@ -1021,8 +1037,8 @@ export class GameSession {
     if (kind.category === "creature") return this.describeCreature(e);
     if (kind.category === "site") return this.describeSite(e);
     const player = this.players[owner.player]!;
-    const bdef = kind.category === "building" ? player.civ.buildings.find((b) => b.id === kind.defId) : undefined;
-    const udef = kind.category === "unit" ? player.civ.units.find((u) => u.id === kind.defId) : undefined;
+    const bdef = kind.category === "building" ? this.defOf(e) : undefined;
+    const udef = kind.category === "unit" ? this.unitDef(e) : undefined;
     const hp = this.world.get(e, Health);
     const pos = this.world.get(e, Position)!;
     const state = this.world.get(e, BuildingState);
@@ -1413,10 +1429,10 @@ export class GameSession {
     return false;
   }
 
-  private createBuildingEntity(player: number, def: BuildingDef, x: number, y: number, w: number, h: number): Entity {
+  private createBuildingEntity(player: number, def: BuildingDef, x: number, y: number, w: number, h: number, culture?: string): Entity {
     const e = this.world.create();
     this.world
-      .add(e, Kind, { category: "building", defId: def.id, civ: this.players[player]!.kingdom })
+      .add(e, Kind, { category: "building", defId: def.id, civ: culture && this.cultureCiv(player, culture) ? culture : this.players[player]!.kingdom })
       .add(e, Footprint, { x, y, w, h })
       .add(e, Position, { x: toFixed(x + w / 2), y: toFixed(y + h / 2) })
       .add(e, Ownership, { player })
@@ -1427,11 +1443,11 @@ export class GameSession {
     return e;
   }
 
-  private spawnCompleteBuilding(player: number, defId: string, x: number, y: number): Entity {
-    const def = buildingDef(this.players[player]!.civ, defId);
+  private spawnCompleteBuilding(player: number, defId: string, x: number, y: number, culture?: string): Entity {
+    const def = buildingDef(this.cultureCiv(player, culture) ?? this.players[player]!.civ, defId);
     if (!this.map.isAreaBuildable(x, y, def.footprint.w, def.footprint.h, player)) throw new Error(`cannot place ${defId} at ${x},${y}`);
     const t = def.tiers[0]!;
-    const e = this.createBuildingEntity(player, def, x, y, def.footprint.w, def.footprint.h);
+    const e = this.createBuildingEntity(player, def, x, y, def.footprint.w, def.footprint.h, culture);
     const maxHp = buildingMaxHealth(this, player, t.maxHealth);
     this.world
       .add(e, Health, { current: maxHp, max: maxHp })
@@ -1452,13 +1468,13 @@ export class GameSession {
     this.world.destroy(b);
   }
 
-  spawnUnit(player: number, defId: string, x: number, y: number): Entity {
-    const civ = this.players[player]!.civ;
+  spawnUnit(player: number, defId: string, x: number, y: number, culture?: string): Entity {
+    const civ = this.cultureCiv(player, culture) ?? this.players[player]!.civ;
     const def = civ.units.find((u) => u.id === defId);
     if (!def) throw new Error(`unknown unit ${defId}`);
     const e = this.world.create();
     this.world
-      .add(e, Kind, { category: "unit", defId, civ: this.players[player]!.kingdom })
+      .add(e, Kind, { category: "unit", defId, civ: civ === this.players[player]!.civ ? this.players[player]!.kingdom : culture! })
       .add(e, Position, { x: toFixed(x), y: toFixed(y) })
       .add(e, Ownership, { player })
       .add(e, Health, { current: unitMaxHealth(this, player, def), max: unitMaxHealth(this, player, def) })
@@ -1471,6 +1487,62 @@ export class GameSession {
       this.world.add(e, CombatState, { cooldown: 0, healCooldown: 0, target: null, chaseX: -1, chaseY: -1, lastHit: -1000 });
     }
     return e;
+  }
+
+  /** The civilization of one of a player's cultures (its own by default). */
+  cultureCiv(player: number, culture?: string): Civilization | undefined {
+    const p = this.players[player];
+    if (!p) return undefined;
+    if (!culture || culture === p.kingdom) return p.civ;
+    return p.cultures.includes(culture) ? getCivilization(culture) : undefined;
+  }
+
+  /** Raises a prepared settlement around the seat: standing buildings, resources and people. */
+  private prepareStart(player: number, start: NonNullable<PlayerSetup["start"]>, sx: number, sy: number, f: number) {
+    const p = this.players[player]!;
+    if (start.resources) p.resources = { ...start.resources };
+    for (const b of start.buildings ?? []) {
+      const civ = this.cultureCiv(player, b.civ);
+      const def = civ?.buildings.find((d) => d.id === b.building);
+      if (!civ || !def) continue;
+      for (let n = 0; n < b.count; n++) {
+        const spot = this.freeSpot(player, def, sx + f / 2, sy + f / 2, b.civ);
+        if (!spot) break;
+        const e = this.spawnCompleteBuilding(player, def.id, spot.x, spot.y, b.civ);
+        if (def.farming) initFarm(this, e);
+      }
+    }
+    const spots: [number, number][] = [];
+    for (let r = 1; r < 6 && spots.length < 120; r++)
+      for (let y = sy - r; y <= sy + f - 1 + r; y++)
+        for (let x = sx - r; x <= sx + f - 1 + r; x++) {
+          const onRing = x === sx - r || y === sy - r || x === sx + f - 1 + r || y === sy + f - 1 + r;
+          if (onRing && this.moveCost(x, y) > 0 && this.occupancy[this.map.idx(x, y)] === 0) spots.push([x, y]);
+        }
+    let k = 0;
+    for (const u of start.units ?? []) {
+      const civ = this.cultureCiv(player, u.civ);
+      if (!civ?.units.some((d) => d.id === u.unit) || spots.length === 0) continue;
+      for (let n = 0; n < u.count; n++) {
+        const [x, y] = spots[(k++ * 7) % spots.length]!;
+        this.spawnUnit(player, u.unit, x + 0.5, y + 0.5, u.civ);
+      }
+    }
+  }
+
+  /** A buildable spot for a standing building near (cx, cy), spiralling outward (deterministic). */
+  private freeSpot(player: number, def: BuildingDef, cx: number, cy: number, civ?: string): { x: number; y: number } | null {
+    for (let r = 2; r < 24; r++)
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const x = Math.floor(cx + dx - def.footprint.w / 2);
+          const y = Math.floor(cy + dy - def.footprint.h / 2);
+          const check = this.checkPlacement(player, def.id, x, y, false, civ);
+          // Prepared buildings stand already: only the ground has to allow them.
+          if (check.reasons.every((rs) => rs.startsWith("not enough") || rs.startsWith("requires age") || rs.startsWith("only one"))) return { x, y };
+        }
+    return null;
   }
 
   private spawnStartingUnits(player: number, civ: Civilization, sx: number, sy: number, f: number) {

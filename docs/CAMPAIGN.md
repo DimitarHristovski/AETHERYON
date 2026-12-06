@@ -26,7 +26,7 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 
 1. **Existing world integration** — ✅ this phase: planet hierarchy, territories, settlements, populations, ownership, rulers, planet navigation.
 2. **Founding the empire** — ✅ eligibility, willing supporters, political risks, the founding dialog and server-verified, persistent campaigns (see below).
-3. **Construction and economy** — opening a territory as a settlement map generated from its persistent data (biome → terrain, existing buildings placed), multiracial building catalogues from the resident subraces, workers and production chains (silver, copper; processing).
+3. **Construction and economy** — ✅ the capital opens as a settlement generated from its territory, with multiracial building and training and server-kept saves (see below). Still to come: processing chains (silver, copper, goods) and opening further territories.
 4. **Military and defence** — mixed-race recruitment from resident populations, defending the founding territory against AI invasions, persistent damage.
 5. **Territorial conquest** — invading neighbours on the territory graph, occupation vs integration, preserving captured buildings and peoples, cultural integration unlocking their buildings and units.
 6. **Established world simulation** — aggregated kingdom economies, armies and trade routes on the territory graph; AI wars between kingdoms; borders that move.
@@ -46,6 +46,12 @@ The campaign turns Aetheryon from match-based play into one living planet: twelv
 - **The empire starts** with the territory's people (supporters are its loyal core), buildings and resources; a negotiated founding owes tribute.
 - **Server**: `POST /campaign` checks the seed and world version, regenerates nothing (the server keeps its planet in memory after the first use), re-runs the founding rules and stores the campaign in `CAMPAIGN_DIR` (default `.data/campaigns`). `GET` and `DELETE /campaign/:id` need the campaign's token (`x-campaign-token`); only its SHA-256 hash is stored. Origins are allow-listed and foundings rate-limited.
 - **Map**: an *eligible lands* overlay coloured by path; the empire's territories painted in its banner colour with its own border.
+
+## The capital (Phase 3)
+
+- **From territory to settlement** (`world-engine/src/settlement.ts`): the map is seeded by the territory's id (so it is the same every time), sized by its population and given its climate and resource abundance. The empire's peoples become the player's **cultures** (the majority first; any people with at least 3% of the supporters). The town that already stands there is raised again, shared out among those peoples: houses in each people's style, farms, storehouse, market, smithy, barracks, mine or lumber camp, well. Workers, scouts and militia come from the empire's workforce and recruits; **each worker on the map stands for a work gang** (e.g. 1 worker ≈ 40 people).
+- **Multiracial building** (simulation): a player has `cultures`; `place` and `place-line` take a `civ`, buildings remember their people, and each people's buildings train that people's units (a troll barracks trains Spear Warriors). The build menu has a tab per people. Prepared starts (`PlayerSetup.start`) raise standing buildings, resources and people deterministically, so saves replay exactly.
+- **Persistence**: `GET`/`PUT /campaign/:id/settlement` with the campaign token. The server accepts a save only if its setup is exactly the settlement its own planet and the campaign's empire produce (no invented resources or buildings) and it replays to the checksum it claims. The capital autosaves every minute and on leaving.
 
 ## Data model
 

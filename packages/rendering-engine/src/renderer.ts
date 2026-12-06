@@ -50,7 +50,8 @@ export type RendererSettings = {
   edgeScroll: boolean;
 };
 
-export type PlacementMode = { building: string; rotated: boolean };
+/** `civ`: which of the player's peoples builds it (kingdom slug); omitted = the player's own. */
+export type PlacementMode = { building: string; rotated: boolean; civ?: string };
 
 /** Orders that need a click on the map after choosing them (button or hotkey). */
 export type CommandMode = "attack-move" | "patrol" | "guard" | "follow" | "rally" | "move" | `cast:${string}`;
@@ -1062,9 +1063,13 @@ export class GameRenderer {
 
   // ───────────── Placement ─────────────
 
+  private placementDef() {
+    return this.placement ? this.session.cultureCiv(this.player, this.placement.civ)?.buildings.find((b) => b.id === this.placement!.building) : undefined;
+  }
+
   private placementOrigin(): { x: number; y: number } | null {
     if (!this.placement || !this.hoverTile) return null;
-    const def = this.session.players[this.player]!.civ.buildings.find((b) => b.id === this.placement!.building);
+    const def = this.placementDef();
     if (!def) return null;
     const rot = this.placement.rotated && def.rotatable;
     const w = rot ? def.footprint.h : def.footprint.w;
@@ -1074,7 +1079,7 @@ export class GameRenderer {
   }
 
   private isWallPlacement() {
-    return !!this.placement && !!this.session.players[this.player]!.civ.buildings.find((b) => b.id === this.placement!.building)?.wall;
+    return !!this.placement && !!this.placementDef()?.wall;
   }
 
   private refreshPlacement(force: boolean) {
@@ -1085,7 +1090,7 @@ export class GameRenderer {
     if (this.lineStart && this.hoverTile) {
       const key = `${this.lineStart.x},${this.lineStart.y}>${this.hoverTile.x},${this.hoverTile.y}`;
       if (!force && this.lineCheck?.key === key) return;
-      const tiles = this.session.checkLine(this.player, this.placement.building, this.lineStart.x, this.lineStart.y, this.hoverTile.x, this.hoverTile.y);
+      const tiles = this.session.checkLine(this.player, this.placement.building, this.lineStart.x, this.lineStart.y, this.hoverTile.x, this.hoverTile.y, this.placement.civ);
       this.lineCheck = { key, tiles };
       const ok = tiles.filter((t) => t.ok).length;
       const firstBad = tiles.find((t) => !t.ok)?.reasons[0];
@@ -1104,7 +1109,7 @@ export class GameRenderer {
       if (force) this.callbacks.onPlacement?.(this.placement, null);
       return;
     }
-    const check = this.session.checkPlacement(this.player, this.placement.building, at.x, at.y, this.placement.rotated);
+    const check = this.session.checkPlacement(this.player, this.placement.building, at.x, at.y, this.placement.rotated, this.placement.civ);
     const key = `${at.x},${at.y},${this.placement.rotated}|${check.ok}|${check.reasons.join(";")}`;
     if (!force && this.placementCheck?.key === key) return;
     this.placementCheck = { key, at, check };
@@ -1123,6 +1128,7 @@ export class GameRenderer {
       x2: this.hoverTile.x,
       y2: this.hoverTile.y,
       builders,
+      ...(this.placement.civ ? { civ: this.placement.civ } : {}),
     });
     this.lineStart = null;
     this.lineCheck = null;
@@ -1144,8 +1150,9 @@ export class GameRenderer {
       rotated: this.placement.rotated,
       builders,
       queue: this.shiftHeld,
+      ...(this.placement.civ ? { civ: this.placement.civ } : {}),
     });
-    const name = this.session.players[this.player]!.civ.buildings.find((b) => b.id === this.placement!.building)?.name ?? "Building";
+    const name = this.placementDef()?.name ?? "Building";
     this.callbacks.onCommand?.(r.ok, r.ok ? `${name} placed` : r.reason);
     if (r.ok && !this.shiftHeld) this.setPlacement(null);
     else this.refreshPlacement(true);

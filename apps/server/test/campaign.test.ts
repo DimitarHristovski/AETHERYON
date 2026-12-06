@@ -2,7 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { assessFounding, CAMPAIGN_SEED, suggestIdentity, WORLD_VERSION, type World } from "@aetheryon/world-engine";
+import { createSave, GameSession } from "@aetheryon/simulation";
+import { assessFounding, CAMPAIGN_SEED, settlementPlan, suggestIdentity, WORLD_VERSION, type EmpireState, type World } from "@aetheryon/world-engine";
 import { GameServer } from "../src/server";
 
 const ORIGIN = "http://localhost:3000";
@@ -84,5 +85,34 @@ describe("founding campaigns on the server", () => {
   it("only answers allowed origins", async () => {
     const res = await fetch(`${url}/campaign`, { method: "POST", headers: { origin: "http://evil.example" }, body: "{}" });
     expect(res.status).toBe(403);
+  });
+});
+
+describe("the capital's settlement", () => {
+  it("stores a genuine settlement save and returns it; refuses one with an invented start", async () => {
+    const territory = pick("negotiated");
+    const res = await call("POST", "/campaign", { seed: CAMPAIGN_SEED, worldVersion: WORLD_VERSION, territory, identity: suggestIdentity(world, territory) });
+    const { campaign, token } = (await res.json()) as { campaign: { id: string; empire: EmpireState }; token: string };
+    expect((await (await call("GET", `/campaign/${campaign.id}/settlement`, undefined, token)).json())).toEqual({ ok: true, save: null });
+
+    const plan = settlementPlan(world, campaign.empire, territory);
+    const g = new GameSession(plan.setup);
+    // Multiracial: a minority people's house stands in the town.
+    expect(g.players[0]!.cultures.length).toBeGreaterThan(1);
+    g.execute({ type: "set-economy", player: 0, autoAssign: true });
+    g.runTicks(200);
+    const save = createSave(g, { name: "capital", player: 0, savedAt: 1 });
+    const put = await call("PUT", `/campaign/${campaign.id}/settlement`, save, token);
+    expect(await put.json()).toEqual({ ok: true, tick: 200 });
+    const got = (await (await call("GET", `/campaign/${campaign.id}/settlement`, undefined, token)).json()) as { save: { tick: number; checksum: string } };
+    expect(got.save).toMatchObject({ tick: 200, checksum: save.checksum });
+
+    // A save whose setup grants itself a fortune is not this campaign's settlement.
+    const rich = structuredClone(plan.setup);
+    rich.players[0]!.start!.resources!.gold = 99_999;
+    const forged = createSave(new GameSession(rich), { name: "capital", player: 0, savedAt: 1 });
+    const bad = await call("PUT", `/campaign/${campaign.id}/settlement`, forged, token);
+    expect(bad.status).toBe(422);
+    expect((await call("PUT", `/campaign/${campaign.id}/settlement`, save, "wrong")).status).toBe(404);
   });
 });

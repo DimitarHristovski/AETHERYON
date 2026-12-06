@@ -117,7 +117,7 @@ const player = z.number().int().min(0).max(MAX_PLAYERS * 2);
  * it, so malformed or hostile input can never reach (or throw inside) the simulation.
  */
 export const commandSchema = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("place"), player, building: id, x: coord, y: coord, rotated: z.boolean().optional(), builders: units.optional(), queue: z.boolean().optional() }),
+  z.strictObject({ type: z.literal("place"), player, building: id, x: coord, y: coord, rotated: z.boolean().optional(), builders: units.optional(), queue: z.boolean().optional(), civ: id.optional() }),
   z.strictObject({ type: z.literal("assign"), player, units, target: entity, queue: z.boolean().optional() }),
   z.strictObject({ type: z.literal("move"), player, units, x: coord, y: coord, queue: z.boolean().optional() }),
   z.strictObject({ type: z.literal("stop"), player, units }),
@@ -145,7 +145,7 @@ export const commandSchema = z.discriminatedUnion("type", [
     formation: z.enum(["line", "column", "square", "wedge", "loose"]).optional(),
   }),
   z.strictObject({ type: z.literal("set-rally"), player, building: entity, x: coord, y: coord }),
-  z.strictObject({ type: z.literal("place-line"), player, building: id, x1: coord, y1: coord, x2: coord, y2: coord, builders: units.optional(), queue: z.boolean().optional() }),
+  z.strictObject({ type: z.literal("place-line"), player, building: id, x1: coord, y1: coord, x2: coord, y2: coord, builders: units.optional(), queue: z.boolean().optional(), civ: id.optional() }),
   z.strictObject({ type: z.literal("set-gate"), player, building: entity, locked: z.boolean() }),
   z.strictObject({ type: z.literal("advance-age"), player }),
   z.strictObject({ type: z.literal("cancel-age"), player }),

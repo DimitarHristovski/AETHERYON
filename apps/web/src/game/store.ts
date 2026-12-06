@@ -25,6 +25,7 @@ export type SelectionInfo = NonNullable<ReturnType<GameSession["describe"]>>;
 export type PlacementState = {
   building: string;
   rotated: boolean;
+  civ?: string;
   ok: boolean | null;
   reasons: string[];
 };

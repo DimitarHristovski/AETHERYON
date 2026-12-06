@@ -7,7 +7,8 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CAMPAIGN_SEED, foundEmpire, generateWorld, WORLD_VERSION, type EmpireState, type World } from "@aetheryon/world-engine";
+import { inspectSave, SaveLoader, stableJson, type SaveGame } from "@aetheryon/simulation";
+import { CAMPAIGN_SEED, foundEmpire, generateWorld, settlementPlan, WORLD_VERSION, type EmpireState, type World } from "@aetheryon/world-engine";
 
 export type CampaignRecord = {
   format: "aetheryon-campaign";
@@ -75,16 +76,73 @@ export class CampaignService {
     return { ok: true, campaign: publicView(record) };
   }
 
+  /**
+   * Stores the capital's settlement after checking it: the save must start from exactly the
+   * settlement this campaign's territory yields (no invented resources or buildings), and must
+   * replay to the checksum it claims. Replays a slice at a time so other games keep running.
+   */
+  async saveSettlement(id: string, token: string, data: unknown): Promise<{ ok: true; tick: number } | { ok: false; status: number; reason: string }> {
+    const record = await this.load(id);
+    if (!record || record.tokenHash !== hash(token)) return { ok: false, status: 404, reason: "no such campaign" };
+    const inspected = inspectSave(data);
+    if (!inspected.ok) return { ok: false, status: 422, reason: inspected.reason };
+    const expected = settlementPlan(this.planet(), record.empire, record.empire.founding).setup;
+    if (stableJson(inspected.save.setup) !== stableJson(expected)) return { ok: false, status: 422, reason: "that is not this campaign's settlement" };
+    const loader = new SaveLoader(inspected.save);
+    for (;;) {
+      const r = loader.run(2000);
+      if (r !== null) {
+        if ("ok" in r) return { ok: false, status: 422, reason: r.reason };
+        break;
+      }
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    await this.write(`${id}.settlement.json`, inspected.save);
+    record.updatedAt = new Date().toISOString();
+    await this.save(record);
+    return { ok: true, tick: inspected.save.tick };
+  }
+
+  async loadSettlement(id: string, token: string): Promise<{ ok: true; save: SaveGame | null } | { ok: false; status: number; reason: string }> {
+    const record = await this.load(id);
+    if (!record || record.tokenHash !== hash(token)) return { ok: false, status: 404, reason: "no such campaign" };
+    const save = await this.read<SaveGame>(`${id}.settlement.json`);
+    return { ok: true, save: save ?? null };
+  }
+
   async abandon(id: string, token: string): Promise<boolean> {
     const record = await this.load(id);
     if (!record || record.tokenHash !== hash(token)) return false;
-    if (this.dir) await rm(join(this.dir, `${id}.json`), { force: true });
-    else this.memory.delete(id);
+    if (this.dir) {
+      await rm(join(this.dir, `${id}.json`), { force: true });
+      await rm(join(this.dir, `${id}.settlement.json`), { force: true });
+    } else {
+      this.memory.delete(id);
+      this.files.delete(`${id}.settlement.json`);
+    }
     this.log(`campaign ${id} abandoned`);
     return true;
   }
 
   private memory = new Map<string, CampaignRecord>();
+  private files = new Map<string, unknown>();
+
+  private async write(name: string, value: unknown) {
+    if (!this.dir) return void this.files.set(name, value);
+    await mkdir(this.dir, { recursive: true });
+    const path = join(this.dir, name);
+    await writeFile(`${path}.tmp`, JSON.stringify(value));
+    await rename(`${path}.tmp`, path);
+  }
+
+  private async read<T>(name: string): Promise<T | null> {
+    if (!this.dir) return (this.files.get(name) as T | undefined) ?? null;
+    try {
+      return JSON.parse(await readFile(join(this.dir, name), "utf8")) as T;
+    } catch {
+      return null;
+    }
+  }
 
   private async save(r: CampaignRecord) {
     if (!this.dir) return void this.memory.set(r.id, r);

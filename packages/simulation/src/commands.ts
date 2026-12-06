@@ -18,6 +18,8 @@ export type Command =
       builders?: Entity[];
       /** Append to the builders' task queues instead of replacing them. */
       queue?: boolean;
+      /** Which of the player's peoples builds it (kingdom slug); defaults to the player's own. */
+      civ?: string;
     }
   | { type: "assign"; player: number; units: Entity[]; target: Entity; queue?: boolean }
   | { type: "move"; player: number; units: Entity[]; x: number; y: number; queue?: boolean }
@@ -44,7 +46,7 @@ export type Command =
     }
   | { type: "set-rally"; player: number; building: Entity; x: number; y: number }
   /** Build a wall line (drag-to-build). */
-  | { type: "place-line"; player: number; building: string; x1: number; y1: number; x2: number; y2: number; builders?: Entity[]; queue?: boolean }
+  | { type: "place-line"; player: number; building: string; x1: number; y1: number; x2: number; y2: number; builders?: Entity[]; queue?: boolean; civ?: string }
   | { type: "set-gate"; player: number; building: Entity; locked: boolean }
   | { type: "advance-age"; player: number }
   | { type: "cancel-age"; player: number }

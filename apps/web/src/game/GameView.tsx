@@ -289,7 +289,7 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
             onCamera: (camera) => useGameUi.getState().set({ camera }),
             onPlacement: (mode, check) =>
               useGameUi.getState().set({
-                placement: mode ? { building: mode.building, rotated: mode.rotated, ok: check ? check.ok : null, reasons: check?.reasons ?? [] } : null,
+                placement: mode ? { building: mode.building, rotated: mode.rotated, civ: mode.civ, ok: check ? check.ok : null, reasons: check?.reasons ?? [] } : null,
               }),
             onCommand: (ok, message) => {
               useGameUi.getState().notify(message, ok ? "info" : "bad");
@@ -331,7 +331,7 @@ export function GameView({ session, onExit, me = 0, driver, names = NO_NAMES, st
   const res = economy?.resources ?? player.resources;
   const pop = economy?.population ?? session.population(me);
   const tile = hover ?? inspected;
-  const pickBuilding = (building: string | null) => rendererRef.current?.setPlacement(building ? { building, rotated: false } : null);
+  const pickBuilding = (building: string | null, civ?: string) => rendererRef.current?.setPlacement(building ? { building, rotated: false, ...(civ ? { civ } : {}) } : null);
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-stone-950 text-parchment">

@@ -6,6 +6,7 @@ import { NONE } from "@aetheryon/world-engine";
 import { serverUrl } from "@/game/server";
 import { count, ELIGIBLE_CODE, EMPIRE_SLOT, FOUNDING_PATHS, PATH_LABEL, STATE_LABEL } from "./format";
 import { EmpirePanel, FoundingDialog, type Campaign } from "./Founding";
+import { SettlementView } from "./Settlement";
 import { Inspector, type Selection } from "./Inspector";
 import { STATE_COLORS } from "./planetData";
 import type { CampaignWorld, WorldWorkerResult } from "./world.worker";
@@ -32,6 +33,7 @@ export function CampaignView() {
   const [political, setPolitical] = useState(true);
   const [query, setQuery] = useState("");
   const pointer = useRef({ x: 0, y: 0 });
+  const [inCapital, setInCapital] = useState(false);
   const [ready, setReady] = useState(false);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [campaignNote, setCampaignNote] = useState<string | null>(null);
@@ -83,9 +85,9 @@ export function CampaignView() {
     return () => worker.terminate();
   }, []);
 
-  // Mount the planet renderer once the world exists.
+  // Mount the planet renderer once the world exists (and again on returning from the capital).
   useEffect(() => {
-    if (!data || !hostRef.current) return;
+    if (!data || inCapital || !hostRef.current) return;
     let cancelled = false;
     let renderer: PlanetRenderer | null = null;
     const territoryAt = (cell: number | null) => (cell === null ? NONE : data.world.cells.territory[cell]!);
@@ -124,7 +126,7 @@ export function CampaignView() {
       rendererRef.current = null;
       setReady(false);
     };
-  }, [data]);
+  }, [data, inCapital]);
 
   // Selection drives the highlight.
   useEffect(() => {
@@ -210,6 +212,9 @@ export function CampaignView() {
   }, [data, query]);
 
   const hovered = hover && data ? data.world.territories[hover.territory] : null;
+
+  // The capital replaces the planet while open (the planet's renderer is unmounted meanwhile).
+  if (inCapital && data && campaign) return <SettlementView world={data.world} campaign={campaign} onExit={() => setInCapital(false)} />;
 
   return (
     <div
@@ -309,6 +314,7 @@ export function CampaignView() {
                 world={data.world}
                 campaign={campaign}
                 go={(t) => go({ level: "territory", id: t })}
+                onEnter={() => setInCapital(true)}
                 onAbandon={() => {
                   void fetch(`${serverUrl()}/campaign/${campaign.id}`, { method: "DELETE", headers: { "x-campaign-token": campaign.token } }).finally(() => {
                     localStorage.removeItem(CAMPAIGN_KEY);

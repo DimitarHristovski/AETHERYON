@@ -1,6 +1,7 @@
 "use client";
 
-import type { BuildingDef } from "@aetheryon/game-config";
+import { useState } from "react";
+import { getCivilization, type BuildingDef } from "@aetheryon/game-config";
 import type { GameSession } from "@aetheryon/simulation";
 import { useGameUi } from "./store";
 import { Cost, Panel } from "./ui";
@@ -15,18 +16,41 @@ const CATEGORY_LABEL: Record<string, string> = {
   government: "Government",
 };
 
-export function BuildMenu({ session, onPick }: { session: GameSession; onPick: (building: string | null) => void }) {
+export function BuildMenu({ session, onPick }: { session: GameSession; onPick: (building: string | null, civ?: string) => void }) {
   const placement = useGameUi((s) => s.placement);
   const economy = useGameUi((s) => s.economy);
   const me = useGameUi((s) => s.me);
   const player = session.players[me]!;
-  const defs = player.civ.buildings.filter((b) => b.buildable);
+  // A multiracial realm builds in the styles of each of its peoples.
+  const [culture, setCulture] = useState(player.kingdom);
+  const civ = session.cultureCiv(me, culture) ?? player.civ;
+  const civArg = culture === player.kingdom ? undefined : culture;
+  const defs = civ.buildings.filter((b) => b.buildable);
   const groups = new Map<string, BuildingDef[]>();
   for (const d of defs) groups.set(d.category, [...(groups.get(d.category) ?? []), d]);
   const have = economy?.resources ?? player.resources;
 
   return (
     <Panel title="Construct" className="max-h-[calc(100vh-22rem)] overflow-y-auto">
+      {player.cultures.length > 1 && (
+        <div role="tablist" aria-label="Builders" className="mb-2 flex flex-wrap gap-1">
+          {player.cultures.map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={culture === k}
+              onClick={() => {
+                setCulture(k);
+                onPick(null);
+              }}
+              className={`frame px-1.5 py-0.5 font-display text-[10px] tracking-wider ${culture === k ? "bg-stone-800 text-gold-bright" : "text-parchment-dim"}`}
+            >
+              {(getCivilization(k)?.subrace ?? k).toUpperCase()}
+            </button>
+          ))}
+        </div>
+      )}
       {placement && (
         <div className="mb-3 border-b border-bronze/40 pb-3 text-sm" role="status">
           <p className={placement.ok ? "text-[#9fe07a]" : "text-ember"}>
@@ -50,7 +74,7 @@ export function BuildMenu({ session, onPick }: { session: GameSession; onPick: (
               const cost = d.tiers[0]!.cost;
               const missing = session.missingResources(0, cost);
               const capped = d.unique && session.countBuildings(0, d.id) > 0;
-              const active = placement?.building === d.id;
+              const active = placement?.building === d.id && (placement.civ ?? undefined) === civArg;
               const disabled = !!missing || capped || d.age > player.age;
               return (
                 <li key={d.id}>
@@ -59,7 +83,7 @@ export function BuildMenu({ session, onPick }: { session: GameSession; onPick: (
                     disabled={disabled}
                     aria-pressed={active}
                     title={missing ? `Not enough ${missing}` : d.description}
-                    onClick={() => onPick(active ? null : d.id)}
+                    onClick={() => onPick(active ? null : d.id, civArg)}
                     className={`frame frame-link block w-full px-2 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-45 ${active ? "border-gold" : ""}`}
                   >
                     <span className="flex items-baseline justify-between gap-2">

@@ -312,7 +312,7 @@ function EmpireStats({ empire, compact = false }: { empire: EmpireState; compact
 }
 
 /** The player's empire. */
-export function EmpirePanel({ world, campaign, go, onAbandon }: { world: CampaignWorld; campaign: Campaign; go: (territory: number) => void; onAbandon: () => void }) {
+export function EmpirePanel({ world, campaign, go, onAbandon, onEnter }: { world: CampaignWorld; campaign: Campaign; go: (territory: number) => void; onAbandon: () => void; onEnter: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const e = campaign.empire;
   const t = world.territories[e.founding]!;
@@ -353,6 +353,9 @@ export function EmpirePanel({ world, campaign, go, onAbandon }: { world: Campaig
         <dt className="text-parchment-dim">Territories</dt>
         <dd>{e.territories.length}</dd>
       </dl>
+      <button type="button" onClick={onEnter} className={`${action} w-full text-gold-bright`}>
+        ENTER {i.capitalName.toUpperCase()}
+      </button>
       <EmpireStats empire={e} />
       <div>
         <h3 className={H}>Peoples of the empire</h3>
@@ -378,7 +381,7 @@ export function EmpirePanel({ world, campaign, go, onAbandon }: { world: Campaig
         <p className="mt-1 text-xs text-parchment-dim capitalize">Resources: {e.resources.join(", ")}</p>
       </div>
       <p className="text-xs text-parchment-dim">
-        Next: building the capital, farming, production and recruitment come with campaign Phase 3. The campaign is kept on the game server.
+        Build, farm and recruit in the capital itself: its peoples raise buildings in their own styles. The campaign and the capital are kept on the game server.
       </p>
       {confirm ? (
         <div className="frame space-y-2 p-2 text-sm">

@@ -3,3 +3,4 @@ export * from "./biomes";
 export { generateWorld } from "./generate";
 export { cellDistance } from "./grow";
 export * from "./founding";
+export * from "./settlement";

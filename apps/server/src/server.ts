@@ -223,7 +223,7 @@ export class GameServer {
     if (allowed)
       Object.assign(headers, {
         "access-control-allow-origin": origin,
-        "access-control-allow-methods": "GET, POST, DELETE",
+        "access-control-allow-methods": "GET, POST, PUT, DELETE",
         "access-control-allow-headers": "content-type, x-campaign-token",
       });
     const reply = (status: number, body: unknown) => {
@@ -232,9 +232,22 @@ export class GameServer {
     };
     if (req.method === "OPTIONS") return void (res.writeHead(allowed ? 204 : 403, headers), res.end());
     if (!allowed) return reply(403, { ok: false, reason: "origin not allowed" });
-    const id = req.url!.slice("/campaign/".length);
+    const [id, sub] = req.url!.slice("/campaign/".length).split("/");
     const token = req.headers["x-campaign-token"];
     try {
+      if (sub === "settlement") {
+        if (typeof token !== "string" || !id) return reply(401, { ok: false, reason: "campaign token required" });
+        if (req.method === "GET") {
+          const r = await this.campaigns.loadSettlement(id, token);
+          return reply(r.ok ? 200 : r.status, r);
+        }
+        if (req.method === "PUT") {
+          const r = await this.campaigns.saveSettlement(id, token, JSON.parse(await readBody(req, MAX_CHRONICLE_BODY)));
+          return reply(r.ok ? 200 : r.status, r);
+        }
+        return reply(405, { ok: false, reason: "method not allowed" });
+      }
+      if (sub !== undefined) return reply(404, { ok: false, reason: "not found" });
       if (req.method === "POST" && req.url === "/campaign") {
         const ip = req.socket.remoteAddress ?? "?";
         const now = Date.now();

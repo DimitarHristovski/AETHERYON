@@ -83,3 +83,22 @@ describe("founding the empire", () => {
     expect(foundEmpire(world, 999_999, suggestIdentity(world, t))).toMatchObject({ ok: false });
   });
 });
+
+describe("opening the capital", () => {
+  it("raises the territory's town in its peoples' styles, the same every time", async () => {
+    const { settlementPlan } = await import("../src/index");
+    const { GameSession } = await import("@aetheryon/simulation");
+    const a = all.find((x) => x.path === "negotiated" && x.supporterGroups.length > 1)!;
+    const r = foundEmpire(world, a.territory, suggestIdentity(world, a.territory));
+    if (!r.ok) throw new Error("not founded");
+    const plan = settlementPlan(world, r.empire, a.territory);
+    expect(plan.cultures[0]).toBe([...r.empire.peoples].sort((x, y) => y.count - x.count)[0]!.kingdom);
+    expect(plan.setup).toEqual(settlementPlan(world, r.empire, a.territory).setup);
+    expect(plan.setup.map.climate).toBe(world.territories[a.territory]!.climate);
+    const g = new GameSession(plan.setup);
+    expect(g.players[0]!.cultures).toEqual(plan.cultures);
+    const standing = g.world.query().map((e) => g.describe(e)).filter((d) => d?.category === "building");
+    expect(standing.length).toBeGreaterThan(3);
+    expect(plan.peoplePerWorker).toBeGreaterThan(0);
+  });
+});
